@@ -24,9 +24,9 @@
 ## Milestone 2: food tracking (v2)
 - [x] HealthKit permissions: read profile and energy, write dietary energy (2a; writing comes with logging in 2b)
 - [x] Goal setup and the calorie target (see the health guardrails) (2a)
-- [ ] Log food: usuals, photo estimate, barcode, from the plan, search (CoFID)
+- [x] Log food: photo estimate, barcode, from the plan, search (CoFID) (2b; usuals come with 2c)
 - [ ] Usuals: meals, snacks and combos, with auto-save from cooked recipes
-- [ ] Today report (2a: target, activity, macros and the logged list; filled in once logging lands in 2b)
+- [ ] Today report (2a/2b: target, activity, macros, logged list with delete; the end-of-day report comes with 2c)
 
 ## Milestone 3: fitness (v3)
 - [ ] Find out what Fitness+ links are possible (a specific workout, or just open the app)

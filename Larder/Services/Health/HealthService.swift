@@ -31,6 +31,9 @@ protocol HealthSource: Sendable {
     func needsRequest() async -> Bool
     func requestAccess() async
     func snapshot() async -> HealthSnapshot
+    /// Writes a logged food as dietary energy and macros. False if Health refused.
+    func saveFood(id: String, name: String, nutrition: Nutrition, date: Date) async -> Bool
+    func deleteFood(id: String) async
 }
 
 /// Apple Health, asking only for the types CLAUDE.md lists.
@@ -86,6 +89,52 @@ struct AppleHealth: HealthSource {
                                     birth: try? store.dateOfBirthComponents(),
                                     sex: sex(), averageActiveKcal: average,
                                     todayActiveKcal: today, todayWorkout: workout)
+    }
+
+    // MARK: Food
+
+    func saveFood(id: String, name: String, nutrition: Nutrition, date: Date) async -> Bool {
+        guard isAvailable,
+              store.authorizationStatus(for: HKQuantityType(.dietaryEnergyConsumed)) == .sharingAuthorized else { return false }
+        let metadata: [String: Any] = [
+            HKMetadataKeyFoodType: name,
+            HKMetadataKeySyncIdentifier: id,
+            HKMetadataKeySyncVersion: Int(Date.now.timeIntervalSince1970),
+        ]
+        var samples: [HKQuantitySample] = [
+            HKQuantitySample(type: HKQuantityType(.dietaryEnergyConsumed),
+                             quantity: HKQuantity(unit: .kilocalorie(), doubleValue: nutrition.kcal),
+                             start: date, end: date, metadata: metadata)
+        ]
+        let macros: [(HKQuantityTypeIdentifier, Double)] = [
+            (.dietaryProtein, nutrition.protein), (.dietaryCarbohydrates, nutrition.carbs), (.dietaryFatTotal, nutrition.fat),
+        ]
+        for (type, grams) in macros where grams > 0 && store.authorizationStatus(for: HKQuantityType(type)) == .sharingAuthorized {
+            var macroMetadata = metadata
+            macroMetadata[HKMetadataKeySyncIdentifier] = "\(id)-\(type.rawValue)"
+            samples.append(HKQuantitySample(type: HKQuantityType(type), quantity: HKQuantity(unit: .gram(), doubleValue: grams),
+                                            start: date, end: date, metadata: macroMetadata))
+        }
+        do {
+            try await store.save(samples)
+            return true
+        } catch {
+            Self.log.error("Couldn't save food to Health: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+
+    func deleteFood(id: String) async {
+        guard isAvailable else { return }
+        let ids = [id] + [HKQuantityTypeIdentifier.dietaryProtein, .dietaryCarbohydrates, .dietaryFatTotal].map { "\(id)-\($0.rawValue)" }
+        let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: ids)
+        for type in Self.writeTypes {
+            do {
+                _ = try await store.deleteObjects(of: type, predicate: predicate)
+            } catch {
+                Self.log.error("Couldn't remove food from Health: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     // MARK: Reads
@@ -169,6 +218,8 @@ struct FixtureHealth: HealthSource {
     func needsRequest() async -> Bool { false }
     func requestAccess() async {}
     func snapshot() async -> HealthSnapshot { snapshotValue }
+    func saveFood(id: String, name: String, nutrition: Nutrition, date: Date) async -> Bool { true }
+    func deleteFood(id: String) async {}
 }
 
 extension HealthSnapshot {
@@ -222,6 +273,15 @@ final class HealthModel {
     func connect() async {
         await source.requestAccess()
         await refresh()
+    }
+
+    /// Writes a logged entry to Apple Health. Logging never depends on this succeeding.
+    func save(_ entry: FoodLogEntry) async -> Bool {
+        await source.saveFood(id: entry.healthID, name: entry.name, nutrition: entry.nutrition, date: entry.loggedAt)
+    }
+
+    func remove(healthID: String) async {
+        await source.deleteFood(id: healthID)
     }
 
     static func preview(_ snapshot: HealthSnapshot = .sample) -> HealthModel {

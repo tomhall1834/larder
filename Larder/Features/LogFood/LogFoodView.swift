@@ -1,0 +1,484 @@
+import PhotosUI
+import SwiftData
+import SwiftUI
+import VisionKit
+
+/// Log food, as in the design: pick how (photo, barcode, plan, search), check the
+/// estimate and portion, edit anything that's wrong, then log it.
+/// Saved privately, and written to Apple Health as dietary energy and macros.
+/// Unfolded, the method sits beside the result.
+struct LogFoodView: View {
+    @Environment(HouseholdStore.self) private var store
+    @Environment(HealthModel.self) private var health
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    @State private var model: LogFoodModel
+    @State private var method: LogMethod
+    @State private var meal = Meal.likely()
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var showingCamera = false
+    @State private var saveError: String?
+    @FocusState private var focus: Field?
+
+    private enum Field: Hashable { case name, kcal, grams, search, barcode }
+
+    init(model: LogFoodModel = LogFoodModel(), method: LogMethod = .photo) {
+        _model = State(initialValue: model)
+        _method = State(initialValue: method)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Group {
+                    if sizeClass == .regular {
+                        HStack(alignment: .top, spacing: 24) {
+                            VStack(alignment: .leading, spacing: 16) { methods; panel }
+                            VStack(alignment: .leading, spacing: 16) { result; if showsAccuracyNote { accuracyNote } }
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: 16) {
+                            methods
+                            if model.draft == nil { panel }
+                            result
+                            if showsAccuracyNote { accuracyNote }
+                        }
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(Color.bg)
+            .navigationTitle("Log \(meal.rawValue)")
+            .toolbarTitleDisplayMode(.inlineLarge)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Picker("Meal", selection: $meal) {
+                            ForEach(Meal.allCases) { Text($0.title).tag($0) }
+                        }
+                    } label: {
+                        Label("Meal", systemImage: "fork.knife")
+                    }
+                    .accessibilityLabel("Change meal, now \(meal.title)")
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { focus = nil }
+                }
+            }
+            .safeAreaInset(edge: .bottom) { logBar }
+        }
+        .tint(.accent)
+        .onChange(of: pickedPhoto) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                    model.estimate(image)
+                } else {
+                    model.message = "Couldn't open that photo. Try another one."
+                }
+                pickedPhoto = nil
+            }
+        }
+        .fullScreenCover(isPresented: $showingCamera) {
+            CameraPicker { image in model.estimate(image) }
+                .ignoresSafeArea()
+        }
+        .alert("Couldn't log that", isPresented: .constant(saveError != nil)) {
+            Button("OK") { saveError = nil }
+        } message: {
+            Text(saveError ?? "")
+        }
+    }
+
+    // MARK: Methods
+
+    private var methods: some View {
+        HStack(spacing: 8) {
+            ForEach(LogMethod.allCases) { item in
+                let selected = method == item
+                Button {
+                    method = item
+                    model.message = nil
+                    if item == .search { focus = .search }
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: item.symbol)
+                            .font(.title3)
+                        Text(item.title)
+                            .font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(selected ? Color.accenttext : Color.ink)
+                    .frame(maxWidth: .infinity, minHeight: 64)
+                    .background(Color.surface, in: .rect(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14)
+                        .strokeBorder(selected ? Color.accent : Color.line, lineWidth: selected ? 2 : 1))
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            switch method {
+            case .photo: photoPanel
+            case .barcode: barcodePanel
+            case .plan: planPanel
+            case .search: searchPanel
+            }
+            if let message = model.message, model.draft == nil {
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(.warntext)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var photoPanel: some View {
+        VStack(spacing: 8) {
+            if model.isWorking {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("Estimating from your photo…")
+                        .font(.subheadline)
+                        .foregroundStyle(.muted)
+                }
+                .frame(maxWidth: .infinity, minHeight: 120)
+                .background(Color.surface, in: .rect(cornerRadius: 16))
+            } else {
+                if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                    Button { showingCamera = true } label: {
+                        Self.panelButton("Take a photo of your food", symbol: "camera")
+                    }
+                    .buttonStyle(.plain)
+                }
+                PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                    Self.panelButton("Choose a photo", symbol: "photo.on.rectangle")
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    nonisolated private static func panelButton(_ title: String, symbol: String) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.accenttext)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .contentShape(.rect)
+    }
+
+    private var barcodePanel: some View {
+        VStack(spacing: 8) {
+            if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
+                BarcodeScanner { code in
+                    model.barcode = code
+                    model.lookUpBarcode(code)
+                }
+                .frame(height: 200)
+                .clipShape(.rect(cornerRadius: 14))
+            }
+            HStack {
+                TextField("Type the barcode number", text: $model.barcode)
+                    .keyboardType(.numberPad)
+                    .focused($focus, equals: .barcode)
+                    .frame(minHeight: 44)
+                if model.isWorking {
+                    ProgressView()
+                } else {
+                    Button("Look up") { focus = nil; model.lookUpBarcode() }
+                        .fontWeight(.semibold)
+                        .disabled(OpenFoodFacts.normalisedBarcode(model.barcode) == nil)
+                }
+            }
+            .padding(.horizontal, 14)
+            .background(Color.surface, in: .rect(cornerRadius: 14))
+        }
+    }
+
+    private var planPanel: some View {
+        let candidates = LogFoodModel.planCandidates(store.plan)
+        return VStack(spacing: 0) {
+            if candidates.isEmpty {
+                Text("Nothing planned for today with calories worked out. Try a photo or search.")
+                    .font(.subheadline)
+                    .foregroundStyle(.muted)
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            }
+            ForEach(Array(candidates.enumerated()), id: \.offset) { index, candidate in
+                if index > 0 { Divider().overlay(Color.linesoft) }
+                choiceRow(candidate.name, detail: candidate.detail ?? "", kcal: candidate.nutrition.roundedKcal) {
+                    model.choose(candidate)
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .background(Color.surface, in: .rect(cornerRadius: 14))
+    }
+
+    private var searchPanel: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.muted)
+                TextField("Search foods, e.g. porridge", text: $model.query)
+                    .focused($focus, equals: .search)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .frame(minHeight: 44)
+            }
+            .padding(.horizontal, 14)
+            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .onChange(of: model.query) { model.search() }
+
+            if !model.results.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(model.results.prefix(12).enumerated()), id: \.element.id) { index, food in
+                        if index > 0 { Divider().overlay(Color.linesoft) }
+                        choiceRow(food.name, detail: "per 100 \(food.unit)", kcal: food.kcal) {
+                            focus = nil
+                            model.choose(food.candidate)
+                        }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .background(Color.surface, in: .rect(cornerRadius: 14))
+            } else if model.query.count >= 2 {
+                Text("No matches. Try fewer or shorter words.")
+                    .font(.footnote)
+                    .foregroundStyle(.muted)
+            }
+            Text("Generic foods from UK CoFID (McCance and Widdowson's), Open Government Licence.")
+                .font(.caption2)
+                .foregroundStyle(.muted)
+        }
+    }
+
+    private func choiceRow(_ title: String, detail: String, kcal: Int, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.ink)
+                        .multilineTextAlignment(.leading)
+                    if !detail.isEmpty {
+                        Text(detail).font(.caption).foregroundStyle(.muted)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text("\(kcal) kcal")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.muted)
+            }
+            .frame(minHeight: 52)
+            .padding(.vertical, 4)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: Result
+
+    @ViewBuilder
+    private var result: some View {
+        if let draft = model.draft {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    TextField("Name", text: draftBinding(\.name), axis: .vertical)
+                        .font(.headline)
+                        .foregroundStyle(.ink)
+                        .focused($focus, equals: .name)
+                        .accessibilityLabel("Name")
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        if draft.confidence != nil { Text("~").foregroundStyle(.muted) }
+                        TextField("kcal", value: kcalBinding, format: .number)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .focused($focus, equals: .kcal)
+                            .frame(maxWidth: 80)
+                            .accessibilityLabel("Calories")
+                        Text("kcal").font(.subheadline).foregroundStyle(.muted)
+                    }
+                    .font(.system(.title2, design: .rounded, weight: .heavy).monospacedDigit())
+                    .foregroundStyle(.ink)
+                }
+
+                estimateText(draft)
+
+                amountControl(draft)
+
+                Text("Protein \(grams(draft.nutrition.protein)) · Carbs \(grams(draft.nutrition.carbs)) · Fat \(grams(draft.nutrition.fat))")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.muted)
+
+                Button("Choose something else") {
+                    model.draft = nil
+                    model.message = nil
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.accenttext)
+                .frame(minHeight: 44)
+            }
+            .padding(16)
+            .background(Color.surface, in: .rect(cornerRadius: 16))
+        } else if sizeClass == .regular {
+            Text("Choose how to log on the left. Photo estimates show how sure they are, and you can change anything before you log it.")
+                .font(.subheadline)
+                .foregroundStyle(.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .background(Color.surface, in: .rect(cornerRadius: 16))
+        }
+    }
+
+    @ViewBuilder
+    private func estimateText(_ draft: LogDraft) -> some View {
+        if let confidence = draft.confidence {
+            (Text("Estimate from photo\(draft.candidate.detail.map { ": \($0)" } ?? ""). ")
+             + Text("\(confidence.title) confidence").bold().foregroundStyle(confidence == .low ? Color.warntext : Color.accenttext)
+             + Text(". Edit anything that's wrong."))
+                .font(.subheadline)
+                .foregroundStyle(.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if let note = model.message {
+                Text(note).font(.footnote).foregroundStyle(.muted)
+            }
+        } else if let detail = draft.candidate.detail {
+            Text(detail).font(.subheadline).foregroundStyle(.muted)
+        }
+    }
+
+    @ViewBuilder
+    private func amountControl(_ draft: LogDraft) -> some View {
+        switch draft.candidate.amount {
+        case .portion:
+            HStack(spacing: 8) {
+                ForEach(PortionChoice.multipliers, id: \.self) { value in
+                    let selected = draft.quantity == value
+                    Button { model.draft?.setQuantity(value) } label: {
+                        Text(PortionChoice.label(value))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(selected ? Color.onaccent : Color.ink)
+                            .frame(maxWidth: value == 1 ? .infinity : 64, minHeight: 44)
+                            .background(selected ? Color.accent : Color.seg, in: .rect(cornerRadius: 12))
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(value == 1 ? "1 portion" : "\(value.formatted()) portions")
+                    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+        case .per100(let unit):
+            HStack(spacing: 8) {
+                ForEach([50.0, 100, 200], id: \.self) { value in
+                    Button("\(Int(value))") { model.draft?.setQuantity(value) }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minWidth: 44, minHeight: 36)
+                        .background(Color.seg, in: .rect(cornerRadius: 10))
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(Int(value)) \(unit)")
+                }
+                Spacer(minLength: 8)
+                TextField(unit, value: Binding(get: { Int(draft.quantity.rounded()) },
+                                               set: { model.draft?.setQuantity(Double($0)) }), format: .number)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .font(.body.monospacedDigit().weight(.semibold))
+                    .focused($focus, equals: .grams)
+                    .frame(width: 64)
+                    .accessibilityLabel("Amount in \(unit)")
+                Text(unit).foregroundStyle(.muted)
+            }
+        }
+    }
+
+    private var showsAccuracyNote: Bool {
+        if let draft = model.draft { return draft.confidence != nil }
+        return method == .photo
+    }
+
+    private var accuracyNote: some View {
+        Text("Photo estimates can be out by 20% or more. Barcode or the meal plan are more accurate.")
+            .font(.footnote)
+            .foregroundStyle(.muted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var logBar: some View {
+        let kcal = model.draft?.nutrition.roundedKcal ?? 0
+        let enabled = model.draft?.isLoggable == true
+        return Button(action: log) {
+            Text(enabled ? "Log \(kcal.formatted()) kcal" : "Log food")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.onaccent)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(enabled ? Color.accent : Color.linestrong, in: .rect(cornerRadius: 14))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .background(Color.bg)
+    }
+
+    // MARK: Actions
+
+    private func draftBinding<T>(_ keyPath: WritableKeyPath<LogDraft, T>) -> Binding<T> {
+        Binding(get: { model.draft![keyPath: keyPath] }, set: { model.draft?[keyPath: keyPath] = $0 })
+    }
+
+    private var kcalBinding: Binding<Int> {
+        Binding(get: { model.draft?.nutrition.roundedKcal ?? 0 },
+                set: { model.draft?.kcalOverride = $0 })
+    }
+
+    private func grams(_ value: Double) -> String {
+        "\(value.formatted(.number.precision(.fractionLength(0)))) g"
+    }
+
+    private func log() {
+        guard let draft = model.draft, draft.isLoggable else { return }
+        let entry = draft.entry(meal: meal)
+        context.insert(entry)
+        do {
+            try context.save()
+        } catch {
+            context.delete(entry)
+            saveError = "It wasn't saved. Please try again."
+            return
+        }
+        Task { _ = await health.save(entry) }
+        dismiss()
+    }
+}
+
+#Preview("Log food · photo · light") {
+    LogFoodView(model: .preview(with: PhotoEstimate(
+        name: "Chicken & spinach wrap", components: ["tortilla", "chicken", "spinach", "cheese", "mayo"],
+        nutrition: Nutrition(kcal: 540, protein: 38, carbs: 48, fat: 20), confidence: .medium, note: nil).candidate))
+        .environment(HouseholdStore.preview(withPlan: true))
+        .environment(HealthModel.preview())
+        .modelContainer(PrivateStore.preview())
+        .preferredColorScheme(.light)
+}
+
+#Preview("Log food · search · dark") {
+    LogFoodView(model: .preview(with: CoFIDFood(code: "11-788", name: "Porridge oats, unfortified", kcal: 381,
+                                                protein: 10.9, fat: 8.1, carbs: 70.7).candidate), method: .search)
+        .environment(HouseholdStore.preview(withPlan: true))
+        .environment(HealthModel.preview())
+        .modelContainer(PrivateStore.preview())
+        .preferredColorScheme(.dark)
+}

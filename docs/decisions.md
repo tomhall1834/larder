@@ -89,3 +89,12 @@ CKSyncEngine would keep one persistence framework, but for two people and a few 
   - Each save adds a `GoalRecord` with `reviewAt` 14 days later, for the 2-weekly review in Milestone 3.
 - **Apple Health** (`HealthService.swift`): asks only for the CLAUDE.md types (read weight, height, date of birth, sex, active and basal energy, workouts; write dietary energy, protein, carbs, fat). HealthKit doesn't reveal read permission, so every read falls back to nil and Goal setup asks for the number instead. "Exercise" on Today is today's workout minutes, since Exercise Time and the Move goal aren't on the permitted list. Activity is shown for information only; it never adds to the day's target.
 - Goal setup opens as a sheet, which is compact width even unfolded, so it stays one column there.
+
+## 5. Logging food (Milestone 2b)
+
+- **CoFID:** `Larder/Resources/cofid-2021.json` is trimmed from the 2021 integrated dataset on gov.uk ("1.3 Proximates" sheet): code, name, group, kcal, protein, fat and carbohydrate per 100 g (per 100 ml for alcoholic drinks, groups Q*). "Tr" (trace) is stored as 0, "N" (not measured) as missing. 2,854 foods, 282 KB. Rebuild with `tools/cofid/extract.py` (stdlib only, no openpyxl). Open Government Licence v3.0; credited in Settings and under the search box.
+- **Search:** every typed word must start a word in the food name (singular or plural, accents ignored). Names starting with the first word rank first, then "average" entries, then shorter names. Searched foods are logged in grams.
+- **Photo estimates:** Claude vision with `Services/Prompts/food-photo.txt` and its schema. The reply is validated and clamped (max 5,000 kcal; negative values become 0), and an unknown confidence counts as **low**. The result always shows its confidence and the components seen, every number can be edited (macros follow an edited kcal in proportion), and portions are ½, 1 or 1½.
+- **Barcodes:** Open Food Facts nutriments, per serving if the label has one, otherwise per 100 g (kJ converted to kcal if that's all there is).
+- **From the plan:** one serving of anything planned today with `kcalPerServing`. The ideas prompt doesn't give macros, so those are 0 for now.
+- **Apple Health:** each entry is saved as dietary energy plus any macros with a sync identifier (`FoodLogEntry.healthID`), so deleting an entry on Today (long press) removes its Health samples too. Logging never waits on Health; if writing is refused the entry is still kept.

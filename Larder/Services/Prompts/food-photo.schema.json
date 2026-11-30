@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "properties": {
+    "name": { "type": "string" },
+    "components": { "type": "array", "items": { "type": "string" } },
+    "kcal": { "type": "number" },
+    "protein_g": { "type": "number" },
+    "carbs_g": { "type": "number" },
+    "fat_g": { "type": "number" },
+    "confidence": { "type": "string", "enum": ["low", "medium", "high"] },
+    "note": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+  },
+  "required": ["name", "components", "kcal", "protein_g", "carbs_g", "fat_g", "confidence", "note"],
+  "additionalProperties": false
+}

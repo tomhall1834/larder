@@ -51,6 +51,12 @@ final class FoodLogEntry {
     var meal: String = "snack"
     /// How it was logged, e.g. "From your usuals", "Photo estimate", "Barcode".
     var source: String = ""
+    /// For photo estimates: "low", "medium" or "high". Shown wherever the entry is.
+    var confidence: String?
+    /// e.g. "1½ portions", "150 g".
+    var amount: String?
+    /// Ties the entry to its Apple Health samples (sync identifier), so deleting it removes them.
+    var healthID: String = UUID().uuidString
 
     init(name: String, kcal: Int, proteinG: Double = 0, carbsG: Double = 0, fatG: Double = 0,
          meal: String = "snack", source: String = "", loggedAt: Date = .now) {
@@ -66,8 +72,13 @@ final class FoodLogEntry {
 
     var detail: String {
         let mealName = meal.prefix(1).uppercased() + meal.dropFirst()
-        return source.isEmpty ? mealName : "\(mealName) · \(source)"
+        var parts = [mealName]
+        if !source.isEmpty { parts.append(source) }
+        if let confidence { parts.append("\(confidence) confidence") }
+        return parts.joined(separator: " · ")
     }
+
+    var nutrition: Nutrition { Nutrition(kcal: Double(kcal), protein: proteinG, carbs: carbsG, fat: fatG) }
 }
 
 /// The private SwiftData store: goals and food logs, never shared with the household.

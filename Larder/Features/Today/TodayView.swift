@@ -11,6 +11,8 @@ struct TodayView: View {
     @Query(sort: \GoalRecord.createdAt, order: .reverse) private var goals: [GoalRecord]
     @Query private var logged: [FoodLogEntry]
     @SceneStorage("today.showingGoal") private var showingGoal = false
+    @SceneStorage("today.showingLog") private var showingLog = false
+    @Environment(\.modelContext) private var context
 
     init(day: Date = .now) {
         let start = Calendar.current.startOfDay(for: day)
@@ -47,6 +49,7 @@ struct TodayView: View {
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await health.refresh() }
             .sheet(isPresented: $showingGoal) { GoalView() }
+            .sheet(isPresented: $showingLog) { LogFoodView() }
         }
         .task { await health.refresh() }
         .onChange(of: scenePhase) { _, phase in
@@ -67,6 +70,17 @@ struct TodayView: View {
                     .foregroundStyle(.muted)
             }
             Spacer(minLength: 0)
+            Button { showingLog = true } label: {
+                Label("Log", systemImage: "plus")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.onaccent)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .background(Color.accent, in: .capsule)
+                    .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Log food")
             Button { showingGoal = true } label: {
                 Image(systemName: "target")
                     .font(.title3)
@@ -255,7 +269,7 @@ struct TodayView: View {
                 .foregroundStyle(.muted)
             VStack(spacing: 0) {
                 if logged.isEmpty {
-                    Text("Nothing logged yet today.")
+                    Text("Nothing logged yet today. Tap Log to add something.")
                         .font(.subheadline)
                         .foregroundStyle(.muted)
                         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
@@ -276,13 +290,25 @@ struct TodayView: View {
                             .foregroundStyle(.ink)
                     }
                     .frame(minHeight: 52)
+                    .contentShape(.rect)
                     .accessibilityElement(children: .combine)
+                    .contextMenu {
+                        Button("Delete", systemImage: "trash", role: .destructive) { delete(entry) }
+                    }
+                    .accessibilityAction(named: "Delete") { delete(entry) }
                     if entry.id != logged.last?.id { Divider().overlay(Color.linesoft) }
                 }
             }
             .padding(.horizontal, 14)
             .background(Color.surface, in: .rect(cornerRadius: 16))
         }
+    }
+
+    private func delete(_ entry: FoodLogEntry) {
+        let healthID = entry.healthID
+        context.delete(entry)
+        try? context.save()
+        Task { await health.remove(healthID: healthID) }
     }
 
     private var note: some View {
@@ -296,6 +322,7 @@ struct TodayView: View {
 #Preview("Today · light") {
     TodayView()
         .environment(HealthModel.preview())
+        .environment(HouseholdStore.preview(withPlan: true))
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.light)
 }
@@ -303,6 +330,7 @@ struct TodayView: View {
 #Preview("Today · dark") {
     TodayView()
         .environment(HealthModel.preview())
+        .environment(HouseholdStore.preview(withPlan: true))
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
 }
@@ -310,5 +338,6 @@ struct TodayView: View {
 #Preview("Today · no goal") {
     TodayView()
         .environment(HealthModel.preview(HealthSnapshot()))
+        .environment(HouseholdStore.preview())
         .modelContainer(PrivateStore.preview(withGoal: false, withLogs: false))
 }

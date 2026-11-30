@@ -8,6 +8,7 @@ struct OpenFoodFacts: Sendable {
         case notFound
         case offline
         case badResponse
+        case noNutrition
 
         var message: String {
             switch self {
@@ -15,6 +16,7 @@ struct OpenFoodFacts: Sendable {
             case .notFound: "That barcode isn't on Open Food Facts yet. You can add the item by hand."
             case .offline: "Couldn't reach Open Food Facts. Check your connection and try again."
             case .badResponse: "Open Food Facts sent something unexpected. Try again, or add the item by hand."
+            case .noNutrition: "Open Food Facts has this product but not its calories. Try searching for it instead."
             }
         }
     }
@@ -22,6 +24,7 @@ struct OpenFoodFacts: Sendable {
     /// Open Food Facts asks every app to identify itself. Deliberately no personal contact details.
     static let userAgent = "Larder/0.1 (iOS; personal use)"
     static let fields = "code,product_name,product_name_en,generic_name,brands,quantity,product_quantity,product_quantity_unit"
+    static let nutritionFields = "code,product_name,product_name_en,generic_name,brands,serving_size,serving_quantity,nutriments"
 
     var session: URLSession = .shared
     private static let log = Logger(subsystem: "com.tommyhall.Larder", category: "OpenFoodFacts")
@@ -35,8 +38,20 @@ struct OpenFoodFacts: Sendable {
 
     func lookUp(_ rawBarcode: String, location: StorageLocation) async throws(LookupError) -> PantryItem {
         guard let barcode = Self.normalisedBarcode(rawBarcode) else { throw .invalidBarcode }
+        let data = try await productData(barcode, fields: Self.fields)
+        return try Self.item(from: data, barcode: barcode, location: location)
+    }
+
+    /// For food logging: energy and macros per serving if the label gives one, else per 100 g.
+    func lookUpNutrition(_ rawBarcode: String) async throws(LookupError) -> FoodCandidate {
+        guard let barcode = Self.normalisedBarcode(rawBarcode) else { throw .invalidBarcode }
+        let data = try await productData(barcode, fields: Self.nutritionFields)
+        return try Self.candidate(from: data)
+    }
+
+    private func productData(_ barcode: String, fields: String) async throws(LookupError) -> Data {
         var components = URLComponents(string: "https://world.openfoodfacts.org/api/v2/product/\(barcode)")!
-        components.queryItems = [URLQueryItem(name: "fields", value: Self.fields)]
+        components.queryItems = [URLQueryItem(name: "fields", value: fields)]
 
         var request = URLRequest(url: components.url!, timeoutInterval: 20)
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
@@ -55,7 +70,7 @@ struct OpenFoodFacts: Sendable {
             Self.log.error("Open Food Facts returned HTTP \(status, privacy: .public)")
             throw .badResponse
         }
-        return try Self.item(from: data, barcode: barcode, location: location)
+        return data
     }
 
     /// Maps an Open Food Facts product response to a pantry item. Pure, so it's tested.
@@ -136,5 +151,45 @@ struct OpenFoodFacts: Sendable {
             guard let unit = PantryUnit(loose: unitText), unit != .count else { return nil }
             return (value, unit)
         }
+    }
+}
+
+extension OpenFoodFacts {
+    /// Maps a product's nutriments to something to log. Pure, so it's tested.
+    /// Uses the label's serving when there is one (logged in portions), else per 100 g (logged in grams).
+    static func candidate(from data: Data) throws(LookupError) -> FoodCandidate {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw .badResponse }
+        guard (object["status"] as? NSNumber)?.intValue == 1, let product = object["product"] as? [String: Any] else {
+            throw .notFound
+        }
+        let nutriments = product["nutriments"] as? [String: Any] ?? [:]
+        func value(_ key: String) -> Double? {
+            if let number = nutriments[key] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() { return number.doubleValue }
+            if let text = nutriments[key] as? String { return Double(text.replacingOccurrences(of: ",", with: ".")) }
+            return nil
+        }
+        // kcal, or kJ / 4.184 when only kJ is on the label.
+        func energy(_ suffix: String) -> Double? {
+            value("energy-kcal_\(suffix)") ?? value("energy-kj_\(suffix)").map { $0 / 4.184 }
+        }
+        func nutrition(_ suffix: String) -> Nutrition? {
+            guard let kcal = energy(suffix) else { return nil }
+            return FoodLimits.clean(Nutrition(kcal: kcal, protein: value("proteins_\(suffix)") ?? 0,
+                                              carbs: value("carbohydrates_\(suffix)") ?? 0, fat: value("fat_\(suffix)") ?? 0))
+        }
+
+        let name = Self.name(from: product)
+        let brand = (product["brands"] as? String)?.split(separator: ",").first
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        let displayName = name.isEmpty ? "Scanned item" : name
+
+        if let perServing = nutrition("serving"), perServing.kcal > 0 {
+            let size = (product["serving_size"] as? String)?.trimmingCharacters(in: .whitespaces)
+            let detail = [brand, size.map { "per serving (\($0))" } ?? "per serving"].compactMap(\.self).joined(separator: " · ")
+            return FoodCandidate(name: displayName, nutrition: perServing, source: .barcode, amount: .portion, detail: detail)
+        }
+        guard let per100 = nutrition("100g") else { throw .noNutrition }
+        let detail = [brand, "per 100 g"].compactMap(\.self).joined(separator: " · ")
+        return FoodCandidate(name: displayName, nutrition: per100, source: .barcode, amount: .per100(unit: "g"), detail: detail)
     }
 }
