@@ -75,3 +75,17 @@ CKSyncEngine would keep one persistence framework, but for two people and a few 
 - **Reminders rules** (`ReminderPlanner`): one reminder per item to buy, marked "Added by Larder" in its notes. Larder only edits or removes reminders it made, and never removes ticked ones, so reminders you type yourself are safe (CLAUDE.md). Ticked in Reminders → bought in Larder; ticked in Larder → ticked in Reminders. A reminder you delete in Reminders isn't made again. Items are linked by the reminder's external identifier, which is the same on every device.
 - **The Reminders list is chosen per phone** (list ids differ between devices) and remembered in UserDefaults. After the first "Send to Reminders", the Shop tab syncs whenever it opens.
 - **Known risk:** if both phones sync the same tick at the same moment, before CloudKit has passed the "bought" state across, the item could be added to the pantry twice. Worth watching once sharing is on.
+
+## 4. Goal, calorie target and private data (Milestone 2a)
+
+- **Private store:** goals (`GoalRecord`) and food logs (`FoodLogEntry`) are SwiftData models in `Larder/Models/Health/PrivateModels.swift`, every property defaulted, no unique constraints. With `LARDER_CLOUDKIT = YES` they sync to the person's own private database in a **separate container, `iCloud.com.tommyhall.Larder.Private`**. Core Data's household mirroring and SwiftData both use the default `com.apple.coredata.cloudkit.zone`, and neither lets us pick the zone, so sharing one container would put two stores' records in the same zone. The second container is in `CloudKit.entitlements`; it needs creating in the developer portal when the account is active.
+- **Calorie target** (`CalorieTarget`, tested in `LarderTests/CalorieTargetTests.swift`):
+  - Resting energy: Mifflin–St Jeor from the 7-day average weight, height, age and sex ("Other" uses the midpoint).
+  - Maintenance: BMR × 1.1 (digesting food) + average daily active energy from Apple Health over the last 4 weeks, counting only days with data and only if there are at least 7. Without that, BMR × 1.375 (lightly active).
+  - Target: maintenance − rate × 7,700 kcal / 7, rounded to 10. Rates 0.25 / 0.5 / 0.75 kg a week, hard cap 1 kg.
+  - Floor: `CalorieTarget.minimumDailyKcal` = 1,200 (women) / 1,500 (men, and "Other"), confirmed by Tommy on 30 Nov 2026 (Harvard Health Publishing; NICE treats very low-calorie diets as needing supervision). When the floor applies, Goal setup says so and shows the slower rate it means.
+  - Refused: goals under BMI 18.5 for the height (says the lowest goal it will plan), under-18s, and out-of-range numbers.
+  - Macros: 27% protein, 42% carbs, 31% fat, matching the Today design.
+  - Each save adds a `GoalRecord` with `reviewAt` 14 days later, for the 2-weekly review in Milestone 3.
+- **Apple Health** (`HealthService.swift`): asks only for the CLAUDE.md types (read weight, height, date of birth, sex, active and basal energy, workouts; write dietary energy, protein, carbs, fat). HealthKit doesn't reveal read permission, so every read falls back to nil and Goal setup asks for the number instead. "Exercise" on Today is today's workout minutes, since Exercise Time and the Move goal aren't on the permitted list. Activity is shown for information only; it never adds to the day's target.
+- Goal setup opens as a sheet, which is compact width even unfolded, so it stays one column there.

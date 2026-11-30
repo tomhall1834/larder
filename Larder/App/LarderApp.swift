@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 @main
@@ -7,6 +8,9 @@ struct LarderApp: App {
     // Meal ideas last for the session, across tabs and fold/unfold.
     @State private var ideas = IdeasModel()
     @State private var reminders = ShoppingReminders()
+    // Private to this person: goals and food logs (SwiftData), and Apple Health.
+    @State private var health = HealthModel()
+    private let privateStore = PrivateStore.makeContainer()
 
     var body: some Scene {
         WindowGroup {
@@ -14,6 +18,8 @@ struct LarderApp: App {
                 .environment(household)
                 .environment(ideas)
                 .environment(reminders)
+                .environment(health)
+                .modelContainer(privateStore)
         }
     }
 }
@@ -28,7 +34,7 @@ struct RootView: View {
             Tab("Kitchen", systemImage: "house", value: "kitchen") { KitchenView() }
             Tab("Plan", systemImage: "calendar", value: "plan") { PlanView() }
             Tab("Shop", systemImage: "cart", value: "shop") { ShoppingView() }
-            Tab("Today", systemImage: "clock", value: "today") { placeholder("Today") }
+            Tab("Today", systemImage: "clock", value: "today") { TodayView() }
             Tab("Train", systemImage: "dumbbell", value: "train") { placeholder("Fitness plan") }
         }
         .tint(.accent)
@@ -49,6 +55,8 @@ struct RootView: View {
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(ShoppingReminders())
+        .environment(HealthModel.preview())
+        .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.light)
 }
 
@@ -57,6 +65,8 @@ struct RootView: View {
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(ShoppingReminders())
+        .environment(HealthModel.preview())
+        .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
 }
 

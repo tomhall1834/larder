@@ -1,0 +1,188 @@
+import Foundation
+
+enum BiologicalSex: String, Codable, CaseIterable, Identifiable, Sendable {
+    case female, male, other
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .female: "Female"
+        case .male: "Male"
+        case .other: "Other"
+        }
+    }
+}
+
+/// The three speeds Goal setup offers (docs/health-guardrails.md, rule 1).
+enum WeightLossRate: Double, CaseIterable, Identifiable, Codable, Sendable {
+    case steady = 0.25
+    case balanced = 0.5
+    case faster = 0.75
+
+    var id: Self { self }
+    static let recommended = WeightLossRate.balanced
+
+    var title: String {
+        switch self {
+        case .steady: "Steady · 0.25 kg a week"
+        case .balanced: "Balanced · 0.5 kg a week"
+        case .faster: "Faster · 0.75 kg a week"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .steady: "Easiest to stick to"
+        case .balanced: "A good default for most people"
+        case .faster: "Harder. Expect to feel hungrier."
+        }
+    }
+}
+
+/// What the target is worked out from. Comes from Apple Health, or is typed in.
+struct BodyProfile: Equatable, Sendable {
+    /// The 7-day average, not a single weigh-in (guardrails, rule on weekly averages).
+    var weightKg: Double
+    var heightCm: Double
+    var age: Int
+    var sex: BiologicalSex
+}
+
+struct CaloriePlan: Equatable, Sendable {
+    enum Problem: Error, Equatable, Sendable {
+        /// Goal weight would be a BMI under 18.5.
+        case goalBelowHealthyWeight(minimumKg: Double)
+        case under18
+        case outOfRange
+    }
+
+    /// Calories a day to stay the same weight, including usual activity.
+    var maintenanceKcal: Int
+    var targetKcal: Int
+    /// True when the target was raised to the minimum floor.
+    var floorApplied: Bool
+    /// kg a week the target actually aims for (lower than chosen if the floor applied).
+    var expectedKgPerWeek: Double
+    /// Whole weeks to the goal at that rate, if losing.
+    var weeksToGoal: Int?
+    /// Goal at or above current weight: the target is to maintain.
+    var isMaintaining: Bool
+}
+
+/// The daily calorie target. Pure, so it's tested (LarderTests/CalorieTargetTests).
+///
+/// Maintenance = Mifflin–St Jeor BMR × 1.1 (digesting food) + average daily active energy
+/// from Apple Health over the last 4 weeks. With no activity data, BMR × 1.375 (lightly active).
+/// Target = maintenance − the chosen rate (7,700 kcal per kg of fat), never below the floor.
+enum CalorieTarget {
+    /// The lowest daily target Larder will ever set, by sex.
+    ///
+    /// Source: Harvard Health Publishing, "Calorie counting made easy" (2020): calorie intake
+    /// should not fall below 1,200 a day for women or 1,500 a day for men, except under the
+    /// supervision of a health professional. NICE (CG189) likewise treats diets under 800 kcal
+    /// as needing medical supervision. Confirmed with Tommy on 30 Nov 2026.
+    /// For "other" or unknown sex the higher (safer) figure applies.
+    static let minimumDailyKcal: (female: Int, male: Int) = (1_200, 1_500)
+
+    /// Never plan faster than this (guardrails, rule 1).
+    static let maximumKgPerWeek = 1.0
+    static let kcalPerKg = 7_700.0
+    /// BMI below this is underweight (NHS).
+    static let minimumHealthyBMI = 18.5
+
+    static func floor(for sex: BiologicalSex) -> Int {
+        sex == .female ? minimumDailyKcal.female : minimumDailyKcal.male
+    }
+
+    /// Mifflin–St Jeor resting energy.
+    static func bmr(_ profile: BodyProfile) -> Double {
+        let base = 10 * profile.weightKg + 6.25 * profile.heightCm - 5 * Double(profile.age)
+        switch profile.sex {
+        case .male: return base + 5
+        case .female: return base - 161
+        case .other: return base - 78 // halfway between
+        }
+    }
+
+    static func maintenance(_ profile: BodyProfile, averageActiveKcal: Double?) -> Double {
+        let bmr = bmr(profile)
+        if let active = averageActiveKcal, active > 0 { return bmr * 1.1 + active }
+        return bmr * 1.375
+    }
+
+    static func minimumHealthyWeight(heightCm: Double) -> Double {
+        let metres = heightCm / 100
+        return (minimumHealthyBMI * metres * metres * 10).rounded(.up) / 10
+    }
+
+    static func plan(profile: BodyProfile, goalWeightKg: Double, rate: WeightLossRate,
+                     averageActiveKcal: Double?) -> Result<CaloriePlan, CaloriePlan.Problem> {
+        guard (30...300).contains(profile.weightKg), (120...230).contains(profile.heightCm),
+              (30...300).contains(goalWeightKg), profile.age <= 110 else { return .failure(.outOfRange) }
+        guard profile.age >= 18 else { return .failure(.under18) }
+        let minimumKg = minimumHealthyWeight(heightCm: profile.heightCm)
+        guard goalWeightKg >= minimumKg else { return .failure(.goalBelowHealthyWeight(minimumKg: minimumKg)) }
+
+        let maintenance = maintenance(profile, averageActiveKcal: averageActiveKcal)
+        let maintenanceKcal = roundTo10(maintenance)
+        let floor = floor(for: profile.sex)
+
+        if goalWeightKg >= profile.weightKg - 0.1 {
+            return .success(CaloriePlan(maintenanceKcal: maintenanceKcal, targetKcal: max(maintenanceKcal, floor),
+                                        floorApplied: maintenanceKcal < floor, expectedKgPerWeek: 0,
+                                        weeksToGoal: nil, isMaintaining: true))
+        }
+
+        let kgPerWeek = min(rate.rawValue, maximumKgPerWeek)
+        let raw = maintenance - kgPerWeek * kcalPerKg / 7
+        let floorApplied = raw < Double(floor)
+        let target = floorApplied ? floor : roundTo10(raw)
+        let expected = max(0, (maintenance - Double(target)) * 7 / kcalPerKg)
+        let rounded = (expected * 100).rounded() / 100
+        let weeks = rounded > 0 ? Int(((profile.weightKg - goalWeightKg) / rounded).rounded(.up)) : nil
+        return .success(CaloriePlan(maintenanceKcal: maintenanceKcal, targetKcal: target, floorApplied: floorApplied,
+                                    expectedKgPerWeek: rounded, weeksToGoal: weeks, isMaintaining: false))
+    }
+
+    /// Daily macro targets in grams: 27% of calories from protein, 42% carbs, 31% fat
+    /// (the split in the Today design; protein on the high side helps keep muscle while losing weight).
+    static func macros(targetKcal: Int) -> MacroGrams {
+        let kcal = Double(targetKcal)
+        return MacroGrams(protein: Int((kcal * 0.27 / 4).rounded()),
+                          carbs: Int((kcal * 0.42 / 4).rounded()),
+                          fat: Int((kcal * 0.31 / 9).rounded()))
+    }
+
+    static func age(birth: DateComponents, on date: Date = .now, calendar: Calendar = .current) -> Int? {
+        guard let born = calendar.date(from: birth) else { return nil }
+        return calendar.dateComponents([.year], from: born, to: date).year
+    }
+
+    private static func roundTo10(_ value: Double) -> Int { Int((value / 10).rounded()) * 10 }
+}
+
+/// A weigh-in from Apple Health.
+struct WeightSample: Equatable, Sendable {
+    var date: Date
+    var kg: Double
+}
+
+/// Weight shown as weekly averages, never single weigh-ins (guardrails). Pure, so it's tested.
+enum WeightTrend {
+    /// Average of the last 7 days' weigh-ins; if there are none, the most recent week that has some.
+    static func currentAverage(_ samples: [WeightSample], now: Date = .now, calendar: Calendar = .current) -> Double? {
+        guard let latest = samples.map(\.date).max() else { return nil }
+        let end = min(now, latest)
+        guard let start = calendar.date(byAdding: .day, value: -7, to: end) else { return nil }
+        let week = samples.filter { $0.date > start && $0.date <= end }
+        guard !week.isEmpty else { return nil }
+        let average = week.map(\.kg).reduce(0, +) / Double(week.count)
+        return (average * 10).rounded() / 10
+    }
+}
+
+struct MacroGrams: Equatable, Sendable {
+    var protein: Int
+    var carbs: Int
+    var fat: Int
+}

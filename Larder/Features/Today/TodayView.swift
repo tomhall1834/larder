@@ -1,0 +1,314 @@
+import SwiftData
+import SwiftUI
+
+/// Today, as in the design: calories left against the daily target, activity from
+/// Apple Health (for information only: it doesn't add to the target), macros, and what's logged.
+/// Unfolded, the logged list sits beside the numbers.
+struct TodayView: View {
+    @Environment(HealthModel.self) private var health
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
+    @Query(sort: \GoalRecord.createdAt, order: .reverse) private var goals: [GoalRecord]
+    @Query private var logged: [FoodLogEntry]
+    @SceneStorage("today.showingGoal") private var showingGoal = false
+
+    init(day: Date = .now) {
+        let start = Calendar.current.startOfDay(for: day)
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? day
+        _logged = Query(filter: #Predicate<FoodLogEntry> { $0.loggedAt >= start && $0.loggedAt < end },
+                        sort: \.loggedAt)
+    }
+
+    private var goal: GoalRecord? { goals.first }
+    private var eaten: Int { logged.reduce(0) { $0 + $1.kcal } }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    header
+                    if sizeClass == .regular {
+                        HStack(alignment: .top, spacing: 20) {
+                            VStack(alignment: .leading, spacing: 14) { ringCard; tiles; macros }
+                            VStack(alignment: .leading, spacing: 14) { loggedList; note }
+                        }
+                    } else {
+                        ringCard
+                        tiles
+                        macros
+                        loggedList
+                        note
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+            }
+            .background(Color.bg)
+            .toolbar(.hidden, for: .navigationBar)
+            .refreshable { await health.refresh() }
+            .sheet(isPresented: $showingGoal) { GoalView() }
+        }
+        .task { await health.refresh() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await health.refresh() } }
+        }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Today")
+                    .font(.larderTitle)
+                    .foregroundStyle(.ink)
+                Text("\(Date.now.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(Locale(identifier: "en_GB")))) · \(healthLine)")
+                    .font(.subheadline)
+                    .foregroundStyle(.muted)
+            }
+            Spacer(minLength: 0)
+            Button { showingGoal = true } label: {
+                Image(systemName: "target")
+                    .font(.title3)
+                    .foregroundStyle(.ink)
+                    .frame(width: 44, height: 44)
+                    .background(Color.surface, in: .circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(goal == nil ? "Set your goal" : "Edit your goal")
+        }
+    }
+
+    private var healthLine: String {
+        switch health.status {
+        case .unavailable: "Apple Health isn't available"
+        case .notAsked: "Apple Health not connected"
+        case .asked: health.snapshot.isEmpty ? "No Apple Health data yet" : "Apple Health connected"
+        }
+    }
+
+    // MARK: Ring
+
+    @ViewBuilder
+    private var ringCard: some View {
+        if let goal {
+            let target = goal.targetKcal
+            let left = target - eaten
+            HStack(spacing: 20) {
+                ZStack {
+                    Circle().stroke(Color.linesoft, lineWidth: 12)
+                    Circle()
+                        .trim(from: 0, to: min(1, Double(eaten) / Double(max(target, 1))))
+                        .stroke(Color.accent, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(.snappy, value: eaten)
+                    VStack(spacing: 0) {
+                        Text(abs(left).formatted())
+                            .font(.system(.title, design: .rounded, weight: .heavy))
+                            .foregroundStyle(.ink)
+                            .contentTransition(.numericText())
+                        Text(left >= 0 ? "kcal left" : "kcal over")
+                            .font(.caption)
+                            .foregroundStyle(.muted)
+                    }
+                }
+                .frame(width: 128, height: 128)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(left >= 0 ? "\(left) kilocalories left" : "\(-left) kilocalories over")
+
+                VStack(alignment: .leading, spacing: 14) {
+                    stat("Eaten", "\(eaten.formatted()) kcal")
+                    stat("Daily target", "\(target.formatted()) kcal")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(18)
+            .background(Color.surface, in: .rect(cornerRadius: 20))
+        } else {
+            Button { showingGoal = true } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("SET YOUR GOAL")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.onaccent.opacity(0.7))
+                    Text("Get a daily calorie target")
+                        .font(.system(.title2, design: .rounded, weight: .heavy))
+                        .foregroundStyle(Color.onaccent)
+                    Text("Worked out from Apple Health and your usual activity, at a pace you choose.")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.onaccent.opacity(0.85))
+                        .multilineTextAlignment(.leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(18)
+                .background(Color.hero, in: .rect(cornerRadius: 20))
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func stat(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.muted)
+            Text(value)
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(.ink)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Activity
+
+    private var tiles: some View {
+        HStack(spacing: 10) {
+            tile("Active (Watch)",
+                 value: health.snapshot.todayActiveKcal.map { "\(Int($0.rounded()).formatted()) kcal" } ?? "–",
+                 detail: "Not added to your target")
+            tile("Exercise",
+                 value: health.snapshot.todayWorkout.map { "\($0.minutes) min" } ?? "–",
+                 detail: health.snapshot.todayWorkout?.name ?? "No workouts yet")
+        }
+        .overlay {
+            if health.status == .notAsked {
+                Button { Task { await health.connect() } } label: {
+                    Label("Connect Apple Health", systemImage: "heart.text.square")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.accenttext)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color.surface.opacity(0.94), in: .rect(cornerRadius: 14))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func tile(_ title: String, value: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.muted)
+            Text(value)
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(.ink)
+            Text(detail)
+                .font(.caption)
+                .foregroundStyle(.muted)
+                .lineLimit(2, reservesSpace: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color.surface, in: .rect(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Macros
+
+    @ViewBuilder
+    private var macros: some View {
+        if let goal {
+            let targets = goal.macros
+            let protein = logged.reduce(0) { $0 + $1.proteinG }
+            let carbs = logged.reduce(0) { $0 + $1.carbsG }
+            let fat = logged.reduce(0) { $0 + $1.fatG }
+            VStack(spacing: 12) {
+                macroBar("Protein", eaten: protein, target: targets.protein)
+                macroBar("Carbs", eaten: carbs, target: targets.carbs)
+                macroBar("Fat", eaten: fat, target: targets.fat)
+            }
+            .padding(16)
+            .background(Color.surface, in: .rect(cornerRadius: 16))
+        }
+    }
+
+    private func macroBar(_ name: String, eaten: Double, target: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(name)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.ink)
+                Spacer()
+                Text("\(Int(eaten.rounded())) / \(target) g")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.muted)
+            }
+            GeometryReader { proxy in
+                Capsule().fill(Color.linesoft)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(Color.accent)
+                            .frame(width: proxy.size.width * min(1, eaten / Double(max(target, 1))))
+                    }
+            }
+            .frame(height: 8)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name): \(Int(eaten.rounded())) of \(target) grams")
+    }
+
+    // MARK: Logged
+
+    private var loggedList: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("LOGGED")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.muted)
+            VStack(spacing: 0) {
+                if logged.isEmpty {
+                    Text("Nothing logged yet today.")
+                        .font(.subheadline)
+                        .foregroundStyle(.muted)
+                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                }
+                ForEach(logged) { entry in
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.name)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.ink)
+                            Text(entry.detail)
+                                .font(.caption)
+                                .foregroundStyle(.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(entry.kcal.formatted())
+                            .font(.subheadline.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(.ink)
+                    }
+                    .frame(minHeight: 52)
+                    .accessibilityElement(children: .combine)
+                    if entry.id != logged.last?.id { Divider().overlay(Color.linesoft) }
+                }
+            }
+            .padding(.horizontal, 14)
+            .background(Color.surface, in: .rect(cornerRadius: 16))
+        }
+    }
+
+    private var note: some View {
+        Text("Calories burned come from your Apple Watch. Your target already includes your usual activity, so a typical day needs no adjustment.")
+            .font(.footnote)
+            .foregroundStyle(.muted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+#Preview("Today · light") {
+    TodayView()
+        .environment(HealthModel.preview())
+        .modelContainer(PrivateStore.preview())
+        .preferredColorScheme(.light)
+}
+
+#Preview("Today · dark") {
+    TodayView()
+        .environment(HealthModel.preview())
+        .modelContainer(PrivateStore.preview())
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Today · no goal") {
+    TodayView()
+        .environment(HealthModel.preview(HealthSnapshot()))
+        .modelContainer(PrivateStore.preview(withGoal: false, withLogs: false))
+}

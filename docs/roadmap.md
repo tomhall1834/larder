@@ -22,11 +22,11 @@
 - On a real phone: a real Claude scan and real meal ideas with your key, the camera, the VisionKit barcode scanner, dragging plan rows, and a Reminders list shared between two Apple IDs.
 
 ## Milestone 2: food tracking (v2)
-- [ ] HealthKit permissions: read profile and energy, write dietary energy
-- [ ] Goal setup and the calorie target (see the health guardrails)
+- [x] HealthKit permissions: read profile and energy, write dietary energy (2a; writing comes with logging in 2b)
+- [x] Goal setup and the calorie target (see the health guardrails) (2a)
 - [ ] Log food: usuals, photo estimate, barcode, from the plan, search (CoFID)
 - [ ] Usuals: meals, snacks and combos, with auto-save from cooked recipes
-- [ ] Today report
+- [ ] Today report (2a: target, activity, macros and the logged list; filled in once logging lands in 2b)
 
 ## Milestone 3: fitness (v3)
 - [ ] Find out what Fitness+ links are possible (a specific workout, or just open the app)

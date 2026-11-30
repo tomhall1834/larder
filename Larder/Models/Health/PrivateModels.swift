@@ -1,0 +1,124 @@
+import Foundation
+import SwiftData
+
+/// A saved goal. Private to this person (SwiftData, CloudKit private database).
+/// Every property is defaulted, and there are no unique constraints, so CloudKit can mirror it.
+/// Each save adds a record, so the 2-weekly review can look back at earlier targets.
+@Model
+final class GoalRecord {
+    var createdAt: Date = Date.now
+    var startWeightKg: Double = 0
+    var goalWeightKg: Double = 0
+    var heightCm: Double = 0
+    var age: Int = 0
+    var sexRaw: String = BiologicalSex.other.rawValue
+    var rateKgPerWeek: Double = WeightLossRate.recommended.rawValue
+    var maintenanceKcal: Int = 0
+    var targetKcal: Int = 0
+    var floorApplied: Bool = false
+    /// When the target is next compared with the weight trend (every 2 weeks).
+    var reviewAt: Date = Date.now
+
+    init(profile: BodyProfile, goalWeightKg: Double, rate: WeightLossRate, plan: CaloriePlan, now: Date = .now) {
+        createdAt = now
+        startWeightKg = profile.weightKg
+        self.goalWeightKg = goalWeightKg
+        heightCm = profile.heightCm
+        age = profile.age
+        sexRaw = profile.sex.rawValue
+        rateKgPerWeek = rate.rawValue
+        maintenanceKcal = plan.maintenanceKcal
+        targetKcal = plan.targetKcal
+        floorApplied = plan.floorApplied
+        reviewAt = Calendar.current.date(byAdding: .day, value: 14, to: now) ?? now
+    }
+
+    var sex: BiologicalSex { BiologicalSex(rawValue: sexRaw) ?? .other }
+    var rate: WeightLossRate { WeightLossRate(rawValue: rateKgPerWeek) ?? .recommended }
+    var macros: MacroGrams { CalorieTarget.macros(targetKcal: targetKcal) }
+}
+
+/// One thing eaten. Private. Logging arrives in slice 2b; Today already adds these up.
+@Model
+final class FoodLogEntry {
+    var loggedAt: Date = Date.now
+    var name: String = ""
+    var kcal: Int = 0
+    var proteinG: Double = 0
+    var carbsG: Double = 0
+    var fatG: Double = 0
+    /// "breakfast", "lunch", "dinner", "snack"
+    var meal: String = "snack"
+    /// How it was logged, e.g. "From your usuals", "Photo estimate", "Barcode".
+    var source: String = ""
+
+    init(name: String, kcal: Int, proteinG: Double = 0, carbsG: Double = 0, fatG: Double = 0,
+         meal: String = "snack", source: String = "", loggedAt: Date = .now) {
+        self.name = name
+        self.kcal = kcal
+        self.proteinG = proteinG
+        self.carbsG = carbsG
+        self.fatG = fatG
+        self.meal = meal
+        self.source = source
+        self.loggedAt = loggedAt
+    }
+
+    var detail: String {
+        let mealName = meal.prefix(1).uppercased() + meal.dropFirst()
+        return source.isEmpty ? mealName : "\(mealName) · \(source)"
+    }
+}
+
+/// The private SwiftData store: goals and food logs, never shared with the household.
+///
+/// With `LARDER_CLOUDKIT = YES` it syncs to the person's own CloudKit private database, in a
+/// separate container (`iCloud.com.tommyhall.Larder.Private`) so it never shares a zone with
+/// the Core Data household store (docs/decisions.md, section 4).
+enum PrivateStore {
+    static let cloudKitContainerID = "iCloud.com.tommyhall.Larder.Private"
+    static let schema = Schema([GoalRecord.self, FoodLogEntry.self])
+
+    @MainActor
+    static func makeContainer(inMemory: Bool = false) -> ModelContainer {
+        #if CLOUDKIT
+        let cloudKit: ModelConfiguration.CloudKitDatabase = inMemory ? .none : .private(cloudKitContainerID)
+        #else
+        let cloudKit: ModelConfiguration.CloudKitDatabase = .none
+        #endif
+        let configuration = ModelConfiguration("Private", schema: schema, isStoredInMemoryOnly: inMemory,
+                                               cloudKitDatabase: cloudKit)
+        do {
+            return try ModelContainer(for: schema, configurations: configuration)
+        } catch {
+            // Fall back to memory so the app still opens; nothing private is lost from disk.
+            let memory = ModelConfiguration("Private", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+            // swiftlint:disable:next force_try
+            return try! ModelContainer(for: schema, configurations: memory)
+        }
+    }
+
+    /// In memory, with a goal and a day's logging, for previews.
+    @MainActor
+    static func preview(withGoal: Bool = true, withLogs: Bool = true) -> ModelContainer {
+        let container = makeContainer(inMemory: true)
+        let context = container.mainContext
+        if withGoal {
+            let profile = BodyProfile(weightKg: 84.6, heightCm: 180, age: 35, sex: .male)
+            if case .success(let plan) = CalorieTarget.plan(profile: profile, goalWeightKg: 78, rate: .balanced,
+                                                              averageActiveKcal: 420) {
+                context.insert(GoalRecord(profile: profile, goalWeightKg: 78, rate: .balanced, plan: plan))
+            }
+        }
+        if withLogs {
+            let today = Calendar.current.startOfDay(for: .now)
+            context.insert(FoodLogEntry(name: "Porridge & banana", kcal: 380, proteinG: 12, carbsG: 64, fatG: 8,
+                                        meal: "breakfast", source: "From your usuals",
+                                        loggedAt: today.addingTimeInterval(8 * 3600)))
+            context.insert(FoodLogEntry(name: "Chicken & spinach wrap", kcal: 540, proteinG: 38, carbsG: 48, fatG: 18,
+                                        meal: "lunch", source: "Photo estimate",
+                                        loggedAt: today.addingTimeInterval(13 * 3600)))
+        }
+        return container
+    }
+}
