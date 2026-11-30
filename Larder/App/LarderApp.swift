@@ -10,7 +10,12 @@ struct LarderApp: App {
     @State private var reminders = ShoppingReminders()
     // Private to this person: goals and food logs (SwiftData), and Apple Health.
     @State private var health = HealthModel()
-    private let privateStore = PrivateStore.makeContainer()
+    private let privateStore: ModelContainer
+
+    init() {
+        privateStore = PrivateStore.makeContainer()
+        PrivateStore.seedUsualsIfAsked(in: privateStore)
+    }
 
     var body: some Scene {
         WindowGroup {

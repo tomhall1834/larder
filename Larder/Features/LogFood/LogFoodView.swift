@@ -20,6 +20,8 @@ struct LogFoodView: View {
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var showingCamera = false
     @State private var saveError: String?
+    @State private var saveAsUsual = false
+    @Query private var usuals: [Usual]
     @FocusState private var focus: Field?
 
     private enum Field: Hashable { case name, kcal, grams, search, barcode }
@@ -34,15 +36,24 @@ struct LogFoodView: View {
             ScrollView {
                 Group {
                     if sizeClass == .regular {
-                        HStack(alignment: .top, spacing: 24) {
-                            VStack(alignment: .leading, spacing: 16) { methods; panel }
-                            VStack(alignment: .leading, spacing: 16) { result; if showsAccuracyNote { accuracyNote } }
+                        VStack(alignment: .leading, spacing: 16) {
+                            usualChips
+                            HStack(alignment: .top, spacing: 24) {
+                                VStack(alignment: .leading, spacing: 16) { methods; panel }
+                                VStack(alignment: .leading, spacing: 16) {
+                                    result
+                                    if model.draft != nil { saveToggle }
+                                    if showsAccuracyNote { accuracyNote }
+                                }
+                            }
                         }
                     } else {
                         VStack(alignment: .leading, spacing: 16) {
+                            if model.draft == nil { usualChips }
                             methods
                             if model.draft == nil { panel }
                             result
+                            if model.draft != nil { saveToggle }
                             if showsAccuracyNote { accuracyNote }
                         }
                     }
@@ -74,6 +85,13 @@ struct LogFoodView: View {
             .safeAreaInset(edge: .bottom) { logBar }
         }
         .tint(.accent)
+        .onChange(of: model.draft?.candidate) { _, candidate in
+            // The design suggests saving photo and barcode entries; cooked recipes save themselves.
+            switch candidate?.source {
+            case .photo, .barcode: saveAsUsual = true
+            default: saveAsUsual = false
+            }
+        }
         .onChange(of: pickedPhoto) { _, item in
             guard let item else { return }
             Task {
@@ -94,6 +112,46 @@ struct LogFoodView: View {
         } message: {
             Text(saveError ?? "")
         }
+    }
+
+    // MARK: Usuals
+
+    @ViewBuilder
+    private var usualChips: some View {
+        let chips = UsualBook.chips(usuals)
+        if !chips.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("YOUR USUALS · ONE TAP")
+                        .font(.caption.weight(.semibold))
+                        .tracking(0.5)
+                        .foregroundStyle(.muted)
+                    Spacer()
+                    NavigationLink("Edit") { UsualsView(meal: meal) }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.accenttext)
+                        .frame(minHeight: 44)
+                }
+                FlowLayout(spacing: 8) {
+                    ForEach(chips) { usual in
+                        UsualChip(usual: usual) { log(usual) }
+                    }
+                }
+            }
+        }
+    }
+
+    private var saveToggle: some View {
+        Toggle(isOn: $saveAsUsual) {
+            Text("Save as a usual, so you can log it in one tap next time")
+                .font(.subheadline)
+                .foregroundStyle(.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(minHeight: 44)
+        .background(Color.surface, in: .rect(cornerRadius: 12))
     }
 
     // MARK: Methods
@@ -452,15 +510,27 @@ struct LogFoodView: View {
         guard let draft = model.draft, draft.isLoggable else { return }
         let entry = draft.entry(meal: meal)
         context.insert(entry)
+        if saveAsUsual, let usual = UsualBook.save(draft, meal: meal, into: usuals) {
+            context.insert(usual)
+        }
         do {
             try context.save()
         } catch {
-            context.delete(entry)
+            context.rollback()
             saveError = "It wasn't saved. Please try again."
             return
         }
         Task { _ = await health.save(entry) }
         dismiss()
+    }
+
+    private func log(_ usual: Usual) {
+        do throws(UsualLogging.Failure) {
+            try UsualLogging.log(usual, meal: meal, context: context, health: health)
+            dismiss()
+        } catch {
+            saveError = "It wasn't saved. Please try again."
+        }
     }
 }
 

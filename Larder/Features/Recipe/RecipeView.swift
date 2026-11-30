@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// One recipe: what you have and what to buy, the method, and "Cooked it".
@@ -6,6 +7,7 @@ struct RecipeView: View {
     let route: RecipeRoute
 
     @Environment(HouseholdStore.self) private var store
+    @Environment(\.modelContext) private var privateContext
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var servings: Int
     @State private var cooking: CookingSheetItem?
@@ -57,6 +59,7 @@ struct RecipeView: View {
             CookedItSheet(changes: item.changes) { confirmed in
                 do {
                     try store.cooked(changes: confirmed, planEntry: entry?.id)
+                    saveAsUsual(recipe)
                     let taken = confirmed.filter { $0.action != .keep }.count
                     message = taken == 0 ? "Marked as cooked." : "Updated \(taken) item\(taken == 1 ? "" : "s") in the pantry."
                 } catch {
@@ -67,6 +70,14 @@ struct RecipeView: View {
         .alert(message ?? "", isPresented: .constant(message != nil)) {
             Button("OK") { message = nil }
         }
+    }
+
+    /// Cooked recipes become usuals (one portion), so they can be logged in one tap.
+    /// Usuals are private, so this goes to this person's own store, not the household's.
+    private func saveAsUsual(_ recipe: Recipe) {
+        let usuals = (try? privateContext.fetch(FetchDescriptor<Usual>())) ?? []
+        if let usual = UsualBook.save(recipe: recipe, into: usuals) { privateContext.insert(usual) }
+        try? privateContext.save()
     }
 
     private var header: some View {
@@ -285,6 +296,7 @@ private struct IngredientRow: View {
     NavigationStack { RecipeView(route: RecipeRoute(recipe: Recipe.samples[0])) }
         .environment(HouseholdStore.preview())
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.light)
 }
 
@@ -292,5 +304,6 @@ private struct IngredientRow: View {
     NavigationStack { RecipeView(route: RecipeRoute(recipe: Recipe.samples[0])) }
         .environment(HouseholdStore.preview())
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
 }

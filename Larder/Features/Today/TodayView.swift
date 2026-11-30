@@ -293,6 +293,9 @@ struct TodayView: View {
                     .contentShape(.rect)
                     .accessibilityElement(children: .combine)
                     .contextMenu {
+                        if entry.source != UsualBook.logSource {
+                            Button("Save as a usual", systemImage: "star") { saveAsUsual(entry) }
+                        }
                         Button("Delete", systemImage: "trash", role: .destructive) { delete(entry) }
                     }
                     .accessibilityAction(named: "Delete") { delete(entry) }
@@ -302,6 +305,12 @@ struct TodayView: View {
             .padding(.horizontal, 14)
             .background(Color.surface, in: .rect(cornerRadius: 16))
         }
+    }
+
+    private func saveAsUsual(_ entry: FoodLogEntry) {
+        let usuals = (try? context.fetch(FetchDescriptor<Usual>())) ?? []
+        if let usual = UsualBook.save(entry: entry, into: usuals) { context.insert(usual) }
+        try? context.save()
     }
 
     private func delete(_ entry: FoodLogEntry) {

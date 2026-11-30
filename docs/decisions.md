@@ -98,3 +98,12 @@ CKSyncEngine would keep one persistence framework, but for two people and a few 
 - **Barcodes:** Open Food Facts nutriments, per serving if the label has one, otherwise per 100 g (kJ converted to kcal if that's all there is).
 - **From the plan:** one serving of anything planned today with `kcalPerServing`. The ideas prompt doesn't give macros, so those are 0 for now.
 - **Apple Health:** each entry is saved as dietary energy plus any macros with a sync identifier (`FoodLogEntry.healthID`), so deleting an entry on Today (long press) removes its Health samples too. Logging never waits on Health; if writing is refused the entry is still kept.
+
+## 6. Usuals (Milestone 2c)
+
+- **Private, not household.** Usuals are what *you* eat, so they live in the private SwiftData store (`Usual`) next to food logs, not in the shared Core Data store. "Cooked it" is a household action, but it saves the recipe as a usual only for the person who tapped it.
+- **No unique constraints**, as CloudKit needs. Duplicates are avoided in code: saving matches on the name (ignoring case, accents and spaces) and updates the existing usual; cooked recipes match on the recipe ID first.
+- **Combos** keep a snapshot of their parts as JSON, not a relationship to other usuals. Editing or deleting a snack later doesn't silently change a combo, and CloudKit doesn't have to keep a many-to-many relationship in step. Logging a combo writes one entry per part, so Today and Apple Health show what was actually eaten.
+- **One tap logs straight away** (chips on Log food and the + on Your usuals). A mistaken tap is undone by deleting the entry on Today, which also removes it from Health.
+- **"Save as a usual"** is on by default for photo and barcode entries (as the design says) and off for search and the plan. Log food shows the four most-used usuals as chips; the design shows four.
+- **Today report:** the design's Today screen *is* the intake report (target, eaten, activity, macros, logged list, note), and it was built in 2a/2b. 2c adds "From your usuals" entries and "Save as a usual" on logged items. There's no separate end-of-day report in the designs, so none was built.

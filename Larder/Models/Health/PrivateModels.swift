@@ -88,7 +88,7 @@ final class FoodLogEntry {
 /// the Core Data household store (docs/decisions.md, section 4).
 enum PrivateStore {
     static let cloudKitContainerID = "iCloud.com.tommyhall.Larder.Private"
-    static let schema = Schema([GoalRecord.self, FoodLogEntry.self])
+    static let schema = Schema([GoalRecord.self, FoodLogEntry.self, Usual.self])
 
     @MainActor
     static func makeContainer(inMemory: Bool = false) -> ModelContainer {
@@ -109,9 +109,19 @@ enum PrivateStore {
         }
     }
 
+    /// `-LarderUsualsFixture` (Debug only) adds the design's sample usuals when there are none.
+    @MainActor
+    static func seedUsualsIfAsked(in container: ModelContainer) {
+        guard ClaudeFixtures.enabled("-LarderUsualsFixture") else { return }
+        let context = container.mainContext
+        guard ((try? context.fetchCount(FetchDescriptor<Usual>())) ?? 0) == 0 else { return }
+        for usual in Usual.samples { context.insert(usual) }
+        try? context.save()
+    }
+
     /// In memory, with a goal and a day's logging, for previews.
     @MainActor
-    static func preview(withGoal: Bool = true, withLogs: Bool = true) -> ModelContainer {
+    static func preview(withGoal: Bool = true, withLogs: Bool = true, withUsuals: Bool = true) -> ModelContainer {
         let container = makeContainer(inMemory: true)
         let context = container.mainContext
         if withGoal {
@@ -129,6 +139,9 @@ enum PrivateStore {
             context.insert(FoodLogEntry(name: "Chicken & spinach wrap", kcal: 540, proteinG: 38, carbsG: 48, fatG: 18,
                                         meal: "lunch", source: "Photo estimate",
                                         loggedAt: today.addingTimeInterval(13 * 3600)))
+        }
+        if withUsuals {
+            for usual in Usual.samples { context.insert(usual) }
         }
         return container
     }
