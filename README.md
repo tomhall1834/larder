@@ -1,0 +1,34 @@
+# Larder
+
+A personal iPhone app for the kitchen and your health: scan the fridge and freezer, plan meals for two, build the shopping list, track what you eat against Apple Health, and follow a fitness plan.
+
+Personal use only, not for the App Store.
+
+Designs: [Larder – Lifestyle App Designs](https://claude.ai/artifact/6jc54QebbACG4Khk6WfjiR) (light and dark)
+
+## Versions
+
+| Version | What | Screens |
+|---|---|---|
+| **v1: Kitchen loop** | Scan → pantry → meal ideas → week plan → shopping list (to Reminders) | Kitchen, Scan, Pantry, Ideas, Plan, Recipe, Shopping |
+| **v2: Food tracking** | Log meals (usuals, photo, barcode, plan, search), daily intake vs target, Apple Health | Today, Log food, Usuals, Goal |
+| **v3: Fitness** | Weekly plan, workouts with animated diagrams, Fitness+ links, progress | Fitness, Workout, Progress |
+
+## Stack
+
+- SwiftUI, iOS 18+. iPhone first, and it must work on iPhone Duo (folded and unfolded). A Watch app may come later.
+- SwiftData for the pantry, plans, logs and usuals. CloudKit sync can be switched on when the developer account is active.
+- **Claude API** (vision) for fridge scans, meal photos and recipe ideas. The key is stored in Keychain.
+- **HealthKit** for weight, active and resting energy, workouts, and writing dietary energy.
+- **EventKit** to write the shopping list to a shared Reminders list.
+- **Open Food Facts** for barcode lookups. **UK CoFID** (McCance & Widdowson) for generic food nutrition.
+- Project generated with XcodeGen from `project.yml`.
+
+## Getting started
+
+```sh
+xcodegen generate
+open Larder.xcodeproj
+```
+
+See `docs/roadmap.md` for milestones.

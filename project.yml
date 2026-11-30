@@ -1,0 +1,35 @@
+name: Larder
+options:
+  bundleIdPrefix: com.tommyhall
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    DEVELOPMENT_TEAM: "" # set your Apple Team ID here
+    LARDER_CLOUDKIT: "NO" # switch to YES once the developer account is active
+targets:
+  Larder:
+    type: application
+    platform: iOS
+    sources: [Larder]
+    info:
+      path: Larder/Info.plist
+      properties:
+        CFBundleDisplayName: Larder
+        UILaunchScreen: {}
+        NSCameraUsageDescription: Scan your fridge, freezer and barcodes.
+        NSPhotoLibraryUsageDescription: Log a meal from a photo.
+        NSHealthShareUsageDescription: Read your weight, activity and workouts to set your daily target.
+        NSHealthUpdateUsageDescription: Save the food you log to Apple Health.
+        NSRemindersFullAccessUsageDescription: Add your shopping list to Reminders.
+    entitlements:
+      path: Larder/Larder.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+  LarderTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [LarderTests]
+    dependencies:
+      - target: Larder
