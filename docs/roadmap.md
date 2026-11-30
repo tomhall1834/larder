@@ -4,7 +4,9 @@
 - [ ] Generate the project with XcodeGen, then run it in the simulator, including the iPhone Duo simulator (Xcode 27.1)
 - [ ] Colour asset catalogue from `docs/design.md`, with light and dark
 - [ ] Keychain storage for the Claude API key, and a Settings screen
-- [ ] Ask now: does your wife need to **edit the pantry and plan on her own phone**? If so, we'll need CloudKit sharing (CKShare) and should design for it from the start. The Reminders shopping list is already shared.
+- [x] Decision: Tommy's wife edits the pantry and plan on her own phone, so shared household data uses iCloud sharing from the start (see CLAUDE.md)
+- [ ] Spike: prove two Apple IDs can share and edit one pantry (needs the paid developer account, and installs on both phones via TestFlight or Xcode)
+- [ ] Settings: invite a household member, see who's in the household, and leave
 
 ## Milestone 1: kitchen loop (v1)
 - [ ] Pantry model (item, location, quantity, use-by, source) and Pantry screen
