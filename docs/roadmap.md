@@ -1,12 +1,13 @@
 # Roadmap
 
 ## Milestone 0: setup
-- [ ] Generate the project with XcodeGen, then run it in the simulator, including the iPhone Duo simulator (Xcode 27.1)
-- [ ] Colour asset catalogue from `docs/design.md`, with light and dark
-- [ ] Keychain storage for the Claude API key, and a Settings screen
+- [x] Generate the project with XcodeGen, then run it in the simulator, including the iPhone Duo simulator (checked on Xcode 27.2: folded, half open and unfolded, light and dark)
+- [x] Colour asset catalogue from `docs/design.md`, with light and dark
+- [x] Keychain storage for the Claude API key, and a Settings screen
 - [x] Decision: Tommy's wife edits the pantry and plan on her own phone, so shared household data uses iCloud sharing from the start (see CLAUDE.md)
-- [ ] Spike: prove two Apple IDs can share and edit one pantry (needs the paid developer account, and installs on both phones via TestFlight or Xcode)
-- [ ] Settings: invite a household member, see who's in the household, and leave
+- [x] Research the sharing options and choose one: Core Data + NSPersistentCloudKitContainer for the shared household store (see `docs/decisions.md`)
+- [ ] Spike: prove two Apple IDs can share and edit one pantry (needs the paid developer account, and installs on both phones via TestFlight or Xcode). Steps in `docs/decisions.md`.
+- [ ] Settings: invite a household member, see who's in the household, and leave. *UI is in (members list, Invite, Leave); wiring to CKShare waits for the spike.*
 
 ## Milestone 1: kitchen loop (v1)
 - [ ] Pantry model (item, location, quantity, use-by, source) and Pantry screen

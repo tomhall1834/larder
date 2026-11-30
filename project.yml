@@ -6,8 +6,27 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    DEVELOPMENT_TEAM: "" # set your Apple Team ID here
-    LARDER_CLOUDKIT: "NO" # switch to YES once the developer account is active
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: "" # set your Apple Team ID here (then run `xcodegen generate`)
+    TARGETED_DEVICE_FAMILY: "1" # iPhone only (including iPhone Duo)
+
+    # iCloud sync switch, same pattern as Day Skipper. NO = SwiftData stays on
+    # this device and the app is signed to run locally (no developer team
+    # needed). YES = CloudKit sync and household sharing, iCloud + push
+    # entitlements, automatic signing with DEVELOPMENT_TEAM.
+    LARDER_CLOUDKIT: "NO"
+
+settingGroups:
+  signing: # target-level, so it overrides XcodeGen's iOS signing preset
+    base:
+      LARDER_SIGN_STYLE_NO: Manual
+      LARDER_SIGN_STYLE_YES: Automatic
+      CODE_SIGN_STYLE: $(LARDER_SIGN_STYLE_$(LARDER_CLOUDKIT))
+      LARDER_SIGN_IDENTITY_NO: "-"
+      LARDER_SIGN_IDENTITY_YES: Apple Development
+      CODE_SIGN_IDENTITY: $(LARDER_SIGN_IDENTITY_$(LARDER_CLOUDKIT))
+      "CODE_SIGN_IDENTITY[sdk=iphoneos*]": $(LARDER_SIGN_IDENTITY_$(LARDER_CLOUDKIT))
+
 targets:
   Larder:
     type: application
@@ -17,19 +36,33 @@ targets:
       path: Larder/Info.plist
       properties:
         CFBundleDisplayName: Larder
-        UILaunchScreen: {}
+        UILaunchScreen:
+          UIColorName: bg
+        CKSharingSupported: true
+        UIBackgroundModes: [remote-notification] # CloudKit change pushes
         NSCameraUsageDescription: Scan your fridge, freezer and barcodes.
         NSPhotoLibraryUsageDescription: Log a meal from a photo.
         NSHealthShareUsageDescription: Read your weight, activity and workouts to set your daily target.
         NSHealthUpdateUsageDescription: Save the food you log to Apple Health.
         NSRemindersFullAccessUsageDescription: Add your shopping list to Reminders.
-    entitlements:
-      path: Larder/Larder.entitlements
-      properties:
-        com.apple.developer.healthkit: true
+    settings:
+      groups: [signing]
+      base:
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: accent
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+        LARDER_ENTITLEMENTS_NO: Larder/Entitlements/Local.entitlements
+        LARDER_ENTITLEMENTS_YES: Larder/Entitlements/CloudKit.entitlements
+        CODE_SIGN_ENTITLEMENTS: $(LARDER_ENTITLEMENTS_$(LARDER_CLOUDKIT))
+        LARDER_SWIFT_CONDITION_NO: ""
+        LARDER_SWIFT_CONDITION_YES: CLOUDKIT
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(LARDER_SWIFT_CONDITION_$(LARDER_CLOUDKIT))
   LarderTests:
     type: bundle.unit-test
     platform: iOS
     sources: [LarderTests]
+    settings:
+      groups: [signing]
+      base:
+        GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: Larder
