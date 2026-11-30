@@ -35,4 +35,4 @@ See `docs/roadmap.md` for milestones.
 
 ### Without an API key
 
-In Debug builds, launch with `-LarderFixtures` (Edit Scheme → Arguments) to get canned Claude replies for fridge scans and meal ideas, so every screen can be checked in the simulator. `-LarderScanFixture` and `-LarderIdeasFixture` turn on just one.
+In Debug builds, launch with `-LarderFixtures` (Edit Scheme → Arguments) to get canned Claude replies for fridge scans and meal ideas, so every screen can be checked in the simulator. `-LarderScanFixture` and `-LarderIdeasFixture` turn on just one. Reminders works in the simulator; grant access with `xcrun simctl privacy booted grant reminders com.tommyhall.Larder`.

@@ -162,17 +162,31 @@ struct RecipeView: View {
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background(Color.accenttint, in: .rect(cornerRadius: 14))
             } else {
-                Button {
-                    cooking = CookingSheetItem(changes: PantryDeduction.changes(for: ingredients, pantry: store.pantry))
-                } label: {
-                    Text("Cooked it")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.onaccent)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Color.accent, in: .rect(cornerRadius: 14))
-                        .contentShape(.rect)
+                HStack(spacing: 10) {
+                    if !RecipeMatching.missing(ingredients, in: store.pantry).isEmpty {
+                        Button(action: addMissing) {
+                            Text("Add missing")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.ink)
+                                .frame(maxWidth: .infinity, minHeight: 50)
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.ink, lineWidth: 1))
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Adds what you don't have to the shopping list")
+                    }
+                    Button {
+                        cooking = CookingSheetItem(changes: PantryDeduction.changes(for: ingredients, pantry: store.pantry))
+                    } label: {
+                        Text("Cooked it")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.onaccent)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .background(Color.accent, in: .rect(cornerRadius: 14))
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
                 Text("\"Cooked it\" takes the ingredients off your pantry")
                     .font(.caption)
                     .foregroundStyle(.muted)
@@ -182,6 +196,24 @@ struct RecipeView: View {
         .padding(.top, 8)
         .padding(.bottom, 4)
         .background(Color.bg)
+    }
+}
+
+extension RecipeView {
+    /// "Add missing": what this recipe needs that the pantry doesn't have, onto the shopping list.
+    fileprivate func addMissing() {
+        let reason = entry.map { "\($0.day.formatted(.dateTime.weekday(.wide))) · \(recipe.title)" } ?? recipe.title
+        let items = RecipeMatching.missing(ingredients, in: store.pantry).map { ingredient in
+            ShoppingItem(name: ingredient.name,
+                         quantity: ingredient.quantity.map { ShoppingPlanner.roundUp($0, unit: ingredient.unit) },
+                         unit: ingredient.unit, aisle: ShoppingAisle.classify(ingredient.name), note: reason, origin: .manual)
+        }
+        do {
+            let added = try store.addToShopping(items)
+            message = added == 0 ? "They're already on the shopping list." : "Added \(added) to the shopping list."
+        } catch {
+            message = "Your shopping list wasn't changed. Please try again."
+        }
     }
 }
 

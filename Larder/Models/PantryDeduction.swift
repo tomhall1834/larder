@@ -24,6 +24,16 @@ enum PantryUnits {
         }
     }
 
+    /// Converts between two free-text units ("g" → "kg", "sheet" → "sheet"), or nil if they don't compare.
+    static func convert(_ quantity: Double, from: String, toText to: String) -> Double? {
+        if let (fromDim, fromScale) = measure(from), let (toDim, toScale) = measure(to) {
+            return fromDim == toDim ? quantity * fromScale / toScale : nil
+        }
+        let a = from.trimmingCharacters(in: .whitespaces).lowercased()
+        let b = to.trimmingCharacters(in: .whitespaces).lowercased()
+        return !a.isEmpty && (a == b || a + "s" == b || a == b + "s") ? quantity : nil
+    }
+
     /// Converts `quantity` in `from` to the pantry unit `to`, or nil if they don't compare.
     static func convert(_ quantity: Double, from: String, to: PantryUnit) -> Double? {
         guard let (fromDim, fromScale) = measure(from), let (toDim, toScale) = measure(to.rawValue),

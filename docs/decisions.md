@@ -63,3 +63,15 @@ CKSyncEngine would keep one persistence framework, but for two people and a few 
 - **"Cooked it" asks first.** It converts units where they compare (g/kg, ml/l, counts) and suggests what's left; anything it can't compare (20 g from "1 pack" of butter) is left alone and marked "Check this one". Nothing changes until the person taps "Update pantry".
 - **Week = today plus six days**, not Monday to Sunday, so the plan always looks forward. Reordering swaps days; "Move to" swaps with whatever is planned there, so nothing is lost.
 - **Calorie numbers are Claude's rough estimate**, shown as "~650 kcal each". They aren't used for any target yet (Milestone 2 will decide how, with the health guardrails).
+
+## 3. Shopping list and Reminders (Milestone 1c)
+
+*Decided 30 Nov 2026.*
+
+- **The list lives in the shared household store** (`ShoppingItem`), so both phones see the same list and ticks. Reminders is a convenience on top, not the source of truth.
+- **Built from the plan, kept in step by a diff** (`ShoppingPlanner`, `ShoppingDiff`). It covers this week's uncooked meals from today, adds amounts up across meals (6 eggs + 3 eggs), takes off what the pantry has where units compare, and rounds whole things up. Anything in the pantry whose amount can't be compared counts as covered. Plan items still needed are updated, plan items no longer needed go, swiped-away ones stay hidden, and typed-in or ticked items are never touched.
+- **Aisles are a keyword list**, checked in a fixed order so "chicken stock" is Cupboard rather than Fresh. No Claude call needed.
+- **Ticking = into the pantry.** A ticked item becomes a pantry item (fridge for fresh and chilled, freezer, cupboard), with no use-by date. Unticking takes it back out. "Clear" removes ticked items from the list only.
+- **Reminders rules** (`ReminderPlanner`): one reminder per item to buy, marked "Added by Larder" in its notes. Larder only edits or removes reminders it made, and never removes ticked ones, so reminders you type yourself are safe (CLAUDE.md). Ticked in Reminders → bought in Larder; ticked in Larder → ticked in Reminders. A reminder you delete in Reminders isn't made again. Items are linked by the reminder's external identifier, which is the same on every device.
+- **The Reminders list is chosen per phone** (list ids differ between devices) and remembered in UserDefaults. After the first "Send to Reminders", the Shop tab syncs whenever it opens.
+- **Known risk:** if both phones sync the same tick at the same moment, before CloudKit has passed the "bought" state across, the item could be added to the pantry twice. Worth watching once sharing is on.

@@ -60,15 +60,34 @@ enum HouseholdSchema {
             attribute("cookedAt", .dateAttributeType),
         ]
 
+        let shopping = NSEntityDescription()
+        shopping.name = "ShoppingItem"
+        shopping.managedObjectClassName = NSStringFromClass(ShoppingItemEntity.self)
+        shopping.properties = [
+            attribute("id", .UUIDAttributeType),
+            attribute("name", .stringAttributeType, default: ""),
+            attribute("quantity", .doubleAttributeType, default: 0.0), // 0 = no amount
+            attribute("unit", .stringAttributeType, default: "count"),
+            attribute("aisle", .stringAttributeType, default: ShoppingAisle.other.rawValue),
+            attribute("note", .stringAttributeType),
+            attribute("origin", .stringAttributeType, default: ShoppingOrigin.manual.rawValue),
+            attribute("isDismissed", .booleanAttributeType, default: false),
+            attribute("boughtAt", .dateAttributeType),
+            attribute("pantryItemID", .UUIDAttributeType),
+            attribute("reminderID", .stringAttributeType),
+            attribute("createdAt", .dateAttributeType),
+        ]
+
         // Everything household-owned hangs off Household (same share zone).
         link(household, "pantryItems", toMany: item, "household", deleteRule: .cascadeDeleteRule)
         link(household, "recipes", toMany: recipe, "household", deleteRule: .cascadeDeleteRule)
         link(household, "planEntries", toMany: entry, "household", deleteRule: .cascadeDeleteRule)
+        link(household, "shoppingItems", toMany: shopping, "household", deleteRule: .cascadeDeleteRule)
         // A recipe can be planned more than once; deleting a plan entry keeps the recipe.
         link(recipe, "planEntries", toMany: entry, "recipe", deleteRule: .nullifyDeleteRule)
 
         let model = NSManagedObjectModel()
-        model.entities = [household, item, recipe, entry]
+        model.entities = [household, item, recipe, entry, shopping]
         return model
     }()
 
@@ -115,6 +134,7 @@ final class HouseholdEntity: NSManagedObject {
     @NSManaged var pantryItems: Set<PantryItemEntity>?
     @NSManaged var recipes: Set<RecipeEntity>?
     @NSManaged var planEntries: Set<PlanEntryEntity>?
+    @NSManaged var shoppingItems: Set<ShoppingItemEntity>?
 }
 
 @objc(PantryItemEntity)
@@ -211,5 +231,52 @@ final class PlanEntryEntity: NSManagedObject {
                   recipe: recipe?.value,
                   note: note,
                   cookedAt: cookedAt)
+    }
+}
+
+@objc(ShoppingItemEntity)
+final class ShoppingItemEntity: NSManagedObject {
+    @NSManaged var id: UUID?
+    @NSManaged var name: String?
+    @NSManaged var quantity: Double
+    @NSManaged var unit: String?
+    @NSManaged var aisle: String?
+    @NSManaged var note: String?
+    @NSManaged var origin: String?
+    @NSManaged var isDismissed: Bool
+    @NSManaged var boughtAt: Date?
+    @NSManaged var pantryItemID: UUID?
+    @NSManaged var reminderID: String?
+    @NSManaged var createdAt: Date?
+    @NSManaged var household: HouseholdEntity?
+
+    var value: ShoppingItem {
+        ShoppingItem(id: id ?? UUID(),
+                     name: name ?? "",
+                     quantity: quantity > 0 ? quantity : nil,
+                     unit: unit ?? "count",
+                     aisle: aisle.flatMap(ShoppingAisle.init(rawValue:)) ?? .other,
+                     note: note,
+                     origin: origin.flatMap(ShoppingOrigin.init(rawValue:)) ?? .manual,
+                     isDismissed: isDismissed,
+                     boughtAt: boughtAt,
+                     pantryItemID: pantryItemID,
+                     reminderID: reminderID,
+                     createdAt: createdAt ?? .distantPast)
+    }
+
+    func apply(_ item: ShoppingItem) {
+        if id != item.id { id = item.id }
+        name = item.name
+        quantity = item.quantity ?? 0
+        unit = item.unit
+        aisle = item.aisle.rawValue
+        note = item.note
+        origin = item.origin.rawValue
+        isDismissed = item.isDismissed
+        boughtAt = item.boughtAt
+        pantryItemID = item.pantryItemID
+        reminderID = item.reminderID
+        createdAt = item.createdAt
     }
 }

@@ -5,6 +5,7 @@ import SwiftUI
 struct PlanView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.openTab) private var openTab
     @SceneStorage("plan.slot") private var slotRaw = MealSlot.dinner.rawValue
 
     @State private var route: RecipeRoute?
@@ -101,12 +102,33 @@ struct PlanView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .safeAreaInset(edge: .bottom) { shoppingButton }
         .confirmationDialog(choosingFor.map { "\($0.formatted(.dateTime.weekday(.wide))) \(slot.singular)" } ?? "",
                             isPresented: Binding(get: { choosingFor != nil }, set: { if !$0 { choosingFor = nil } }),
                             titleVisibility: .visible, presenting: choosingFor) { day in
             Button("Ideas from my pantry") { ideasTarget = PlanTarget(day: day, slot: slot) }
             Button("Eating out or takeaway") { change { try store.skip(day: day, slot: slot) } }
         }
+    }
+
+    /// "Build shopping list · 7 items": updates the list from the plan and opens the Shop tab.
+    private var shoppingButton: some View {
+        let count = ShoppingPlanner.plan(store.plan, pantry: store.pantry, days: WeekPlan.days()).needs.count
+        return Button {
+            change { try store.updateShoppingFromPlan() }
+            openTab("shop")
+        } label: {
+            Text(count == 0 ? "Shopping list · nothing to buy" : "Build shopping list · \(count) item\(count == 1 ? "" : "s")")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.onaccent)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(Color.accent, in: .rect(cornerRadius: 14))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .background(Color.bg)
     }
 
     @ViewBuilder
@@ -243,6 +265,7 @@ private struct PlanRow: View {
     PlanView()
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(ShoppingReminders())
         .preferredColorScheme(.light)
 }
 
@@ -250,5 +273,6 @@ private struct PlanRow: View {
     PlanView()
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(ShoppingReminders())
         .preferredColorScheme(.dark)
 }

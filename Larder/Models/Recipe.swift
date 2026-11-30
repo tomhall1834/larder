@@ -71,13 +71,22 @@ enum RecipeMatching {
 
     static func match(_ ingredient: Ingredient, in pantry: [PantryItem]) -> PantryItem? {
         if let id = ingredient.pantryID, let item = pantry.first(where: { $0.id == id }) { return item }
+        return candidates(ingredient, in: pantry).first
+    }
+
+    /// Every pantry item this ingredient could be, to use first at the front.
+    static func candidates(_ ingredient: Ingredient, in pantry: [PantryItem]) -> [PantryItem] {
         let key = normalised(ingredient.name)
-        guard !key.isEmpty else { return nil }
-        let candidates = pantry.filter { item in
+        let byName = key.isEmpty ? [] : pantry.filter { item in
             let name = normalised(item.name)
             return !name.isEmpty && (name == key || containsWord(name, key) || containsWord(key, name))
         }
-        return PantrySorting.sorted(candidates).first
+        var result = PantrySorting.sorted(byName)
+        if let id = ingredient.pantryID, let item = pantry.first(where: { $0.id == id }) {
+            result.removeAll { $0.id == id }
+            result.insert(item, at: 0)
+        }
+        return result
     }
 
     /// Ingredients to buy for this recipe at these servings.

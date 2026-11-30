@@ -48,7 +48,8 @@ enum PantryUnit: String, Codable, CaseIterable, Identifiable, Sendable {
 }
 
 enum PantrySource: String, Codable, CaseIterable, Sendable {
-    case scan, barcode, manual
+    /// `shopping`: ticked off the shopping list.
+    case scan, barcode, manual, shopping
 }
 
 /// A pantry item as the app sees it: a plain value, safe to pass between actors.

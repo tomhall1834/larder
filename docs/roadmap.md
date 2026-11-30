@@ -14,8 +14,12 @@
 - [x] Scan: camera → Claude vision → JSON item list → confirm or edit → add. Barcode fallback via Open Food Facts. *Checked in the simulator with a canned reply (`-LarderScanFixture`) and the live Open Food Facts API; a real Claude scan still needs a valid API key on a device.*
 - [x] Meal ideas from the pantry (Claude), servings for 2, using up the oldest items first. *Filters (use it up, under 30 min, nothing to buy) and "More ideas". Checked in the simulator with canned ideas (`-LarderFixtures`); a real Claude request still needs a valid API key.*
 - [x] Week plan, Recipe, "Cooked it" (takes the ingredients off the pantry). *Rolling week from today, dinners and lunches, move meals by drag or "Move to", skip a day. Recipe scales servings; "Cooked it" shows what will change and asks before touching the pantry. "Add missing" and "Build shopping list" come with the shopping list.*
-- [ ] Shopping list diff, then write it to Reminders (EventKit). Ticked items go back into the pantry.
-- [ ] Kitchen home screen
+- [x] Shopping list diff, then write it to Reminders (EventKit). Ticked items go back into the pantry. *Built from this week's uncooked meals minus the pantry (amounts added up across meals, only the shortfall bought), grouped by aisle, plus typed-in items and a recipe's "Add missing". "Send to Reminders" writes to the list you pick (default "Shopping", made if missing) and keeps it in step: ticked in either place → into the pantry. Checked in the simulator's Reminders app; sharing the list between two phones isn't tested.*
+- [x] Kitchen home screen. *Tonight, Use soon (next 7 days), This week, shopping count. Two columns unfolded.*
+
+### Still to do for Milestone 1
+- Household sharing (the Milestone 0 spike and the invite/leave wiring). Until then the pantry, plan and list live on one phone.
+- On a real phone: a real Claude scan and real meal ideas with your key, the camera, the VisionKit barcode scanner, dragging plan rows, and a Reminders list shared between two Apple IDs.
 
 ## Milestone 2: food tracking (v2)
 - [ ] HealthKit permissions: read profile and energy, write dietary energy

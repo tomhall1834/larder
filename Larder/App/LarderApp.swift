@@ -6,12 +6,14 @@ struct LarderApp: App {
     @State private var household = HouseholdStore()
     // Meal ideas last for the session, across tabs and fold/unfold.
     @State private var ideas = IdeasModel()
+    @State private var reminders = ShoppingReminders()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(household)
                 .environment(ideas)
+                .environment(reminders)
         }
     }
 }
@@ -25,11 +27,12 @@ struct RootView: View {
         TabView(selection: $tab) {
             Tab("Kitchen", systemImage: "house", value: "kitchen") { KitchenView() }
             Tab("Plan", systemImage: "calendar", value: "plan") { PlanView() }
-            Tab("Shop", systemImage: "cart", value: "shop") { placeholder("Shopping list") }
+            Tab("Shop", systemImage: "cart", value: "shop") { ShoppingView() }
             Tab("Today", systemImage: "clock", value: "today") { placeholder("Today") }
             Tab("Train", systemImage: "dumbbell", value: "train") { placeholder("Fitness plan") }
         }
         .tint(.accent)
+        .environment(\.openTab, { tab = $0 })
     }
 
     private func placeholder(_ title: String) -> some View {
@@ -45,6 +48,7 @@ struct RootView: View {
     RootView()
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(ShoppingReminders())
         .preferredColorScheme(.light)
 }
 
@@ -52,5 +56,11 @@ struct RootView: View {
     RootView()
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(ShoppingReminders())
         .preferredColorScheme(.dark)
+}
+
+extension EnvironmentValues {
+    /// Switches the root tab ("kitchen", "plan", "shop"...), e.g. "Build shopping list" on the Plan tab.
+    @Entry var openTab: @MainActor (String) -> Void = { _ in }
 }

@@ -27,6 +27,9 @@ final class HouseholdStore {
 
     private(set) var pantry: [PantryItem] = []
     private(set) var plan: [PlanEntry] = []
+    private(set) var shopping: [ShoppingItem] = []
+    /// From the last "Update from plan": things left off because the pantry has them.
+    private(set) var shoppingCovered: [String] = []
     private(set) var loadError: String?
 
     @ObservationIgnored private let container: NSPersistentCloudKitContainer
@@ -132,6 +135,9 @@ final class HouseholdStore {
             let planRequest = NSFetchRequest<PlanEntryEntity>(entityName: "PlanEntry")
             planRequest.sortDescriptors = [NSSortDescriptor(key: "day", ascending: true)]
             plan = try context.fetch(planRequest).map(\.value)
+            let shoppingRequest = NSFetchRequest<ShoppingItemEntity>(entityName: "ShoppingItem")
+            shoppingRequest.sortDescriptors = [NSSortDescriptor(key: "createdAt", ascending: true)]
+            shopping = try context.fetch(shoppingRequest).map(\.value)
         } catch {
             Self.log.error("Household fetch failed: \(error.localizedDescription, privacy: .public)")
         }
@@ -247,6 +253,107 @@ final class HouseholdStore {
         try save()
     }
 
+    // MARK: Shopping
+
+    /// Brings plan items on the list in step with this week's plan and the pantry.
+    @discardableResult
+    func updateShoppingFromPlan(now: Date = .now, calendar: Calendar = .current) throws -> ShoppingChanges {
+        let result = ShoppingPlanner.plan(plan, pantry: pantry, days: WeekPlan.days(from: now, calendar: calendar),
+                                          calendar: calendar)
+        shoppingCovered = result.covered
+        let changes = ShoppingDiff.changes(needs: result.needs, existing: shopping, now: now)
+        guard !changes.isEmpty else { return changes }
+        let household = currentHousehold()
+        for item in changes.inserts {
+            let entity: ShoppingItemEntity = insert("ShoppingItem", in: household)
+            entity.apply(item)
+            entity.household = household
+        }
+        for item in changes.updates {
+            let entity: ShoppingItemEntity? = fetchOne("ShoppingItem", id: item.id)
+            entity?.apply(item)
+        }
+        for id in changes.deletes {
+            if let entity: ShoppingItemEntity = fetchOne("ShoppingItem", id: id) { context.delete(entity) }
+        }
+        try save()
+        return changes
+    }
+
+    /// Typed-in items, or a recipe's "Add missing". Skips anything already on the list and not yet bought.
+    @discardableResult
+    func addToShopping(_ items: [ShoppingItem]) throws -> Int {
+        let onList = Set(shopping.filter(\.isActive).map(\.key))
+        var added = 0
+        let household = currentHousehold()
+        for item in items where !onList.contains(item.key) && !item.key.isEmpty {
+            let entity: ShoppingItemEntity = insert("ShoppingItem", in: household)
+            entity.apply(item)
+            entity.household = household
+            added += 1
+        }
+        // A swiped-away plan item that's now asked for again comes back.
+        for entity in shoppingEntities() where entity.isDismissed && items.contains(where: { $0.key == entity.value.key }) {
+            entity.isDismissed = false
+            added += 1
+        }
+        try save()
+        return added
+    }
+
+    /// Ticked: into the basket and into the pantry. Unticked: back out of the pantry.
+    func setBought(_ id: ShoppingItem.ID, _ bought: Bool, now: Date = .now) throws {
+        guard let entity: ShoppingItemEntity = fetchOne("ShoppingItem", id: id) else { return }
+        let item = entity.value
+        if bought {
+            guard !item.isBought else { return }
+            let pantryItem = item.pantryItem(now: now)
+            let household = currentHousehold()
+            let pantryEntity: PantryItemEntity = insert("PantryItem", in: household)
+            pantryEntity.apply(pantryItem)
+            pantryEntity.household = household
+            entity.boughtAt = now
+            entity.pantryItemID = pantryItem.id
+        } else {
+            guard item.isBought else { return }
+            if let pantryID = item.pantryItemID, let pantryEntity = self.entity(for: pantryID) {
+                context.delete(pantryEntity)
+            }
+            entity.boughtAt = nil
+            entity.pantryItemID = nil
+        }
+        try save()
+    }
+
+    /// Swipe to remove. Plan items are hidden (so "Update from plan" doesn't add them back); typed ones are deleted.
+    func removeFromShopping(_ id: ShoppingItem.ID) throws {
+        guard let entity: ShoppingItemEntity = fetchOne("ShoppingItem", id: id) else { return }
+        if entity.value.origin == .plan, !entity.value.isBought {
+            entity.isDismissed = true
+        } else {
+            context.delete(entity)
+        }
+        try save()
+    }
+
+    /// "Clear" on the basket: bought items leave the list (they're already in the pantry).
+    func clearBought() throws {
+        for entity in shoppingEntities() where entity.boughtAt != nil { context.delete(entity) }
+        try save()
+    }
+
+    func setReminderIDs(_ ids: [ShoppingItem.ID: String]) throws {
+        for (id, reminderID) in ids {
+            let entity: ShoppingItemEntity? = fetchOne("ShoppingItem", id: id)
+            entity?.reminderID = reminderID
+        }
+        try save()
+    }
+
+    private func shoppingEntities() -> [ShoppingItemEntity] {
+        (try? context.fetch(NSFetchRequest<ShoppingItemEntity>(entityName: "ShoppingItem"))) ?? []
+    }
+
     private func clear(day: Date, slot: MealSlot, calendar: Calendar) {
         let request = NSFetchRequest<PlanEntryEntity>(entityName: "PlanEntry")
         let start = calendar.startOfDay(for: day)
@@ -288,6 +395,8 @@ extension HouseholdStore {
                 try? store.addToPlan(recipe, on: days[index == 2 ? 3 : index])
             }
             try? store.skip(day: days[4])
+            try? store.updateShoppingFromPlan()
+            try? store.addToShopping([ShoppingItem(name: "Chicken stock cubes", aisle: .cupboard, note: "Running low")])
         }
         return store
     }
