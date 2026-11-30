@@ -51,3 +51,15 @@ CKSyncEngine would keep one persistence framework, but for two people and a few 
 3. Phone B accepts, sees the item, edits it; phone A sees the edit. Both add items at the same time.
 4. Phone B leaves; check its local copy is removed and phone A keeps the data.
 5. Check private food logs on each phone never appear on the other.
+
+## 2. Meal ideas, recipes and "Cooked it" (Milestone 1b)
+
+*Decided 30 Nov 2026.*
+
+- **One Claude call gives whole recipes.** Each idea comes back with ingredients and method, so opening a recipe or planning it needs no second call. Prompt and schema: `Services/Prompts/meal-ideas.*`. Structured outputs, then every field is checked again in `IdeasParser`.
+- **Pantry references.** Claude sees the pantry as `[p1] Chicken thighs, 6, fridge, use within 1 day`, soonest use-by first, and names the item each ingredient comes from. Unknown ids are dropped. If an item has gone since, the app falls back to matching by name and picks the item to use first.
+- **"Have" and "Buy" are worked out live** against the current pantry, not stored, so they stay right after a scan or a "Cooked it".
+- **Recipes are stored in the household store** (`Recipe` entity, ingredients and method as JSON text) only once they're in the plan, so both phones see the same plan. Unplanned ideas live for the session only. A recipe is deleted when nothing plans it any more.
+- **"Cooked it" asks first.** It converts units where they compare (g/kg, ml/l, counts) and suggests what's left; anything it can't compare (20 g from "1 pack" of butter) is left alone and marked "Check this one". Nothing changes until the person taps "Update pantry".
+- **Week = today plus six days**, not Monday to Sunday, so the plan always looks forward. Reordering swaps days; "Move to" swaps with whatever is planned there, so nothing is lost.
+- **Calorie numbers are Claude's rough estimate**, shown as "~650 kcal each". They aren't used for any target yet (Milestone 2 will decide how, with the health guardrails).

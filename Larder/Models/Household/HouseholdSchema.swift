@@ -34,31 +34,68 @@ enum HouseholdSchema {
             attribute("barcode", .stringAttributeType),
         ]
 
-        let items = NSRelationshipDescription()
-        items.name = "pantryItems"
-        items.destinationEntity = item
-        items.isOptional = true
-        items.minCount = 0
-        items.maxCount = 0 // to-many
-        items.deleteRule = .cascadeDeleteRule
+        let recipe = NSEntityDescription()
+        recipe.name = "Recipe"
+        recipe.managedObjectClassName = NSStringFromClass(RecipeEntity.self)
+        recipe.properties = [
+            attribute("id", .UUIDAttributeType),
+            attribute("title", .stringAttributeType, default: ""),
+            attribute("minutes", .integer64AttributeType, default: 0),
+            attribute("kcalPerServing", .integer64AttributeType, default: 0),
+            attribute("servings", .integer64AttributeType, default: 2),
+            // Ingredients and method as JSON text: one record per recipe keeps CloudKit sync simple.
+            attribute("ingredientsJSON", .stringAttributeType),
+            attribute("methodJSON", .stringAttributeType),
+            attribute("createdAt", .dateAttributeType),
+        ]
 
-        let owner = NSRelationshipDescription()
-        owner.name = "household"
-        owner.destinationEntity = household
-        owner.isOptional = true
-        owner.minCount = 0
-        owner.maxCount = 1
-        owner.deleteRule = .nullifyDeleteRule
+        let entry = NSEntityDescription()
+        entry.name = "PlanEntry"
+        entry.managedObjectClassName = NSStringFromClass(PlanEntryEntity.self)
+        entry.properties = [
+            attribute("id", .UUIDAttributeType),
+            attribute("day", .dateAttributeType),
+            attribute("slot", .stringAttributeType, default: MealSlot.dinner.rawValue),
+            attribute("note", .stringAttributeType),
+            attribute("cookedAt", .dateAttributeType),
+        ]
 
-        items.inverseRelationship = owner
-        owner.inverseRelationship = items
-        household.properties.append(items)
-        item.properties.append(owner)
+        // Everything household-owned hangs off Household (same share zone).
+        link(household, "pantryItems", toMany: item, "household", deleteRule: .cascadeDeleteRule)
+        link(household, "recipes", toMany: recipe, "household", deleteRule: .cascadeDeleteRule)
+        link(household, "planEntries", toMany: entry, "household", deleteRule: .cascadeDeleteRule)
+        // A recipe can be planned more than once; deleting a plan entry keeps the recipe.
+        link(recipe, "planEntries", toMany: entry, "recipe", deleteRule: .nullifyDeleteRule)
 
         let model = NSManagedObjectModel()
-        model.entities = [household, item]
+        model.entities = [household, item, recipe, entry]
         return model
     }()
+
+    /// A to-many relationship and its to-one inverse, both optional (CloudKit rule).
+    private static func link(_ parent: NSEntityDescription, _ many: String, toMany child: NSEntityDescription,
+                             _ one: String, deleteRule: NSDeleteRule) {
+        let toMany = NSRelationshipDescription()
+        toMany.name = many
+        toMany.destinationEntity = child
+        toMany.isOptional = true
+        toMany.minCount = 0
+        toMany.maxCount = 0
+        toMany.deleteRule = deleteRule
+
+        let toOne = NSRelationshipDescription()
+        toOne.name = one
+        toOne.destinationEntity = parent
+        toOne.isOptional = true
+        toOne.minCount = 0
+        toOne.maxCount = 1
+        toOne.deleteRule = .nullifyDeleteRule
+
+        toMany.inverseRelationship = toOne
+        toOne.inverseRelationship = toMany
+        parent.properties.append(toMany)
+        child.properties.append(toOne)
+    }
 
     private static func attribute(_ name: String, _ type: NSAttributeType, default value: Any? = nil) -> NSAttributeDescription {
         let attribute = NSAttributeDescription()
@@ -76,6 +113,8 @@ final class HouseholdEntity: NSManagedObject {
     @NSManaged var name: String?
     @NSManaged var createdAt: Date?
     @NSManaged var pantryItems: Set<PantryItemEntity>?
+    @NSManaged var recipes: Set<RecipeEntity>?
+    @NSManaged var planEntries: Set<PlanEntryEntity>?
 }
 
 @objc(PantryItemEntity)
@@ -113,5 +152,64 @@ final class PantryItemEntity: NSManagedObject {
         source = item.source.rawValue
         addedAt = item.addedAt
         barcode = item.barcode
+    }
+}
+
+@objc(RecipeEntity)
+final class RecipeEntity: NSManagedObject {
+    @NSManaged var id: UUID?
+    @NSManaged var title: String?
+    @NSManaged var minutes: Int64
+    @NSManaged var kcalPerServing: Int64
+    @NSManaged var servings: Int64
+    @NSManaged var ingredientsJSON: String?
+    @NSManaged var methodJSON: String?
+    @NSManaged var createdAt: Date?
+    @NSManaged var household: HouseholdEntity?
+    @NSManaged var planEntries: Set<PlanEntryEntity>?
+
+    var value: Recipe {
+        let decoder = JSONDecoder()
+        let ingredients = ingredientsJSON.flatMap { try? decoder.decode([Ingredient].self, from: Data($0.utf8)) } ?? []
+        let method = methodJSON.flatMap { try? decoder.decode([String].self, from: Data($0.utf8)) } ?? []
+        return Recipe(id: id ?? UUID(),
+                      title: title ?? "",
+                      minutes: minutes > 0 ? Int(minutes) : nil,
+                      kcalPerServing: kcalPerServing > 0 ? Int(kcalPerServing) : nil,
+                      servings: servings > 0 ? Int(servings) : 2,
+                      ingredients: ingredients,
+                      method: method)
+    }
+
+    func apply(_ recipe: Recipe) {
+        if id != recipe.id { id = recipe.id }
+        title = recipe.title
+        minutes = Int64(recipe.minutes ?? 0)
+        kcalPerServing = Int64(recipe.kcalPerServing ?? 0)
+        servings = Int64(recipe.servings)
+        let encoder = JSONEncoder()
+        ingredientsJSON = (try? encoder.encode(recipe.ingredients)).flatMap { String(data: $0, encoding: .utf8) }
+        methodJSON = (try? encoder.encode(recipe.method)).flatMap { String(data: $0, encoding: .utf8) }
+        if createdAt == nil { createdAt = .now }
+    }
+}
+
+@objc(PlanEntryEntity)
+final class PlanEntryEntity: NSManagedObject {
+    @NSManaged var id: UUID?
+    @NSManaged var day: Date?
+    @NSManaged var slot: String?
+    @NSManaged var note: String?
+    @NSManaged var cookedAt: Date?
+    @NSManaged var household: HouseholdEntity?
+    @NSManaged var recipe: RecipeEntity?
+
+    var value: PlanEntry {
+        PlanEntry(id: id ?? UUID(),
+                  day: day ?? .distantPast,
+                  slot: slot.flatMap(MealSlot.init(rawValue:)) ?? .dinner,
+                  recipe: recipe?.value,
+                  note: note,
+                  cookedAt: cookedAt)
     }
 }

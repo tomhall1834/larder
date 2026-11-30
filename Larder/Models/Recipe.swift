@@ -1,0 +1,165 @@
+import Foundation
+
+/// One ingredient line. `unit` is free text because recipes use spoons and sheets
+/// as well as the pantry's units; `PantryUnits` converts where it can.
+struct Ingredient: Identifiable, Hashable, Codable, Sendable {
+    var id = UUID()
+    var name: String
+    /// Nil for "to taste" amounts.
+    var quantity: Double?
+    var unit: String = "count"
+    /// The pantry item Claude said this uses, if it still exists.
+    var pantryID: UUID?
+    /// Salt, pepper, oil and the like: assumed to be in, never on the shopping list.
+    var isStaple = false
+
+    /// "Chicken thighs, 4", "Mushrooms, 200 g", "Olive oil, 1 tbsp", "Salt".
+    var displayText: String {
+        guard let quantity else { return name }
+        let number = quantity.formatted(.number.precision(.fractionLength(0...2)))
+        switch PantryUnit(loose: unit) {
+        case .count: return "\(name), \(number)"
+        case .pack: return "\(name), \(quantity == 1 ? "1 pack" : "\(number) packs")"
+        case .portion: return "\(name), \(quantity == 1 ? "1 portion" : "\(number) portions")"
+        case .g, .kg, .ml, .l: return "\(name), \(number) \(PantryUnit(loose: unit)!.rawValue)"
+        case nil: return "\(name), \(number) \(PantryUnits.plural(unit, quantity))"
+        }
+    }
+
+    func scaled(by factor: Double) -> Ingredient {
+        var copy = self
+        copy.quantity = quantity.map { PantryUnits.tidy($0 * factor, unit: unit) }
+        return copy
+    }
+}
+
+/// A recipe from Claude. Kept as a value; stored as a `RecipeEntity` once it's in the plan.
+struct Recipe: Identifiable, Hashable, Codable, Sendable {
+    var id = UUID()
+    var title: String
+    var minutes: Int?
+    /// Claude's estimate, shown as "~650 kcal each".
+    var kcalPerServing: Int?
+    /// The servings the ingredient amounts are written for.
+    var servings: Int = 2
+    var ingredients: [Ingredient]
+    var method: [String]
+
+    /// Ingredients for a different number of servings.
+    func ingredients(forServings target: Int) -> [Ingredient] {
+        guard target != servings, servings > 0 else { return ingredients }
+        let factor = Double(target) / Double(servings)
+        return ingredients.map { $0.scaled(by: factor) }
+    }
+}
+
+/// Whether an ingredient is in the pantry right now.
+enum IngredientStatus: Equatable, Sendable {
+    case have(PantryItem)
+    case staple
+    case buy
+}
+
+/// Matches recipe ingredients to what's in the pantry now. Pure, so it's tested.
+enum RecipeMatching {
+    /// Claude's pantry reference wins if that item still exists; otherwise match by name,
+    /// picking the item to use first (soonest use-by).
+    static func status(of ingredient: Ingredient, in pantry: [PantryItem]) -> IngredientStatus {
+        if let item = match(ingredient, in: pantry) { return .have(item) }
+        return ingredient.isStaple ? .staple : .buy
+    }
+
+    static func match(_ ingredient: Ingredient, in pantry: [PantryItem]) -> PantryItem? {
+        if let id = ingredient.pantryID, let item = pantry.first(where: { $0.id == id }) { return item }
+        let key = normalised(ingredient.name)
+        guard !key.isEmpty else { return nil }
+        let candidates = pantry.filter { item in
+            let name = normalised(item.name)
+            return !name.isEmpty && (name == key || containsWord(name, key) || containsWord(key, name))
+        }
+        return PantrySorting.sorted(candidates).first
+    }
+
+    /// Ingredients to buy for this recipe at these servings.
+    static func missing(_ ingredients: [Ingredient], in pantry: [PantryItem]) -> [Ingredient] {
+        ingredients.filter { status(of: $0, in: pantry) == .buy }
+    }
+
+    /// "Uses: chicken, leeks, mushrooms": the pantry items this recipe uses up.
+    static func usesLine(_ ingredients: [Ingredient], in pantry: [PantryItem]) -> String? {
+        var seen = Set<UUID>()
+        let names = ingredients.compactMap { ingredient -> String? in
+            guard case .have(let item) = status(of: ingredient, in: pantry), seen.insert(item.id).inserted else { return nil }
+            return item.name.lowercased()
+        }
+        return names.isEmpty ? nil : "Uses: " + names.joined(separator: ", ")
+    }
+
+    /// "Nothing to buy" or "Buy: puff pastry, parmesan".
+    static func needLine(_ ingredients: [Ingredient], in pantry: [PantryItem]) -> String {
+        let buy = missing(ingredients, in: pantry).map { $0.name.lowercased() }
+        return buy.isEmpty ? "Nothing to buy" : "Buy: " + buy.joined(separator: ", ")
+    }
+
+    /// Lower-cased, diacritics folded, simple plural "s" dropped from each word,
+    /// and brackets removed: "Leeks (trimmed)" → "leek".
+    static func normalised(_ name: String) -> String {
+        let folded = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .init(identifier: "en_GB"))
+        let noBrackets = folded.replacing(/\(.*?\)/, with: "")
+        let words = noBrackets
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .map { word -> String in
+                var w = String(word)
+                if w.count > 3, w.hasSuffix("es"), ["oes", "hes", "ses", "xes"].contains(where: w.hasSuffix) { w.removeLast(2) }
+                else if w.count > 3, w.hasSuffix("s"), !w.hasSuffix("ss") { w.removeLast() }
+                return w
+            }
+        return words.joined(separator: " ")
+    }
+
+    /// True when `phrase` appears in `text` on word boundaries ("chicken" in "chicken thigh").
+    private static func containsWord(_ text: String, _ phrase: String) -> Bool {
+        (" " + text + " ").contains(" " + phrase + " ")
+    }
+}
+
+extension Recipe {
+    static let samples: [Recipe] = [
+        Recipe(title: "Chicken, leek & mushroom pie", minutes: 45, kcalPerServing: 650, servings: 2,
+               ingredients: [
+                   Ingredient(name: "Chicken thighs", quantity: 4, unit: "count"),
+                   Ingredient(name: "Leeks", quantity: 2, unit: "count"),
+                   Ingredient(name: "Mushrooms", quantity: 200, unit: "g"),
+                   Ingredient(name: "Double cream", quantity: 150, unit: "ml"),
+                   Ingredient(name: "Butter", quantity: 20, unit: "g"),
+                   Ingredient(name: "Puff pastry", quantity: 1, unit: "sheet"),
+                   Ingredient(name: "Salt and pepper", quantity: nil, unit: "", isStaple: true),
+               ],
+               method: [
+                   "Brown the chicken in the butter, then set it aside.",
+                   "Soften the leeks and mushrooms for 8 minutes. Return the chicken, add the cream and season.",
+                   "Tip into a dish, top with the pastry and bake at 200°C for 25 minutes.",
+               ]),
+        Recipe(title: "Spinach & cheddar frittata", minutes: 20, kcalPerServing: 420, servings: 2,
+               ingredients: [
+                   Ingredient(name: "Eggs", quantity: 6, unit: "count"),
+                   Ingredient(name: "Spinach", quantity: 1, unit: "pack"),
+                   Ingredient(name: "Cheddar", quantity: 80, unit: "g"),
+                   Ingredient(name: "Olive oil", quantity: 1, unit: "tbsp", isStaple: true),
+               ],
+               method: [
+                   "Wilt the spinach in a little oil in an ovenproof pan.",
+                   "Beat the eggs with most of the cheddar, season and pour over the spinach.",
+                   "Cook gently for 5 minutes, scatter the rest of the cheese on top and grill until set.",
+               ]),
+        Recipe(title: "Beef chilli & rice", minutes: 25, kcalPerServing: 610, servings: 2,
+               ingredients: [
+                   Ingredient(name: "Beef chilli (homemade)", quantity: 2, unit: "portion"),
+                   Ingredient(name: "Basmati rice", quantity: 150, unit: "g"),
+               ],
+               method: [
+                   "Defrost the chilli in the fridge overnight, or in the microwave.",
+                   "Cook the rice, then reheat the chilli until piping hot.",
+               ]),
+    ]
+}

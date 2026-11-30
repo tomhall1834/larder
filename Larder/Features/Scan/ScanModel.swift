@@ -27,10 +27,7 @@ final class ScanModel {
     }
 
     static var defaultService: any FridgeScanService {
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-LarderScanFixture") { return FixtureFridgeScanService() }
-        #endif
-        return ClaudeFridgeScanService()
+        ClaudeFixtures.enabled("-LarderScanFixture") ? FixtureFridgeScanService() : ClaudeFridgeScanService()
     }
 
     var unsureCount: Int { items.filter { !$0.isConfident }.count }

@@ -1,0 +1,254 @@
+import SwiftUI
+
+/// The week plan: today and the next six days, dinners or lunches for 2.
+/// Drag rows to move meals between days. Unfolded, meal ideas sit alongside.
+struct PlanView: View {
+    @Environment(HouseholdStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @SceneStorage("plan.slot") private var slotRaw = MealSlot.dinner.rawValue
+
+    @State private var route: RecipeRoute?
+    @State private var ideasTarget: PlanTarget?
+    @State private var showingIdeas = false
+    @State private var choosingFor: Date?
+    @State private var saveError: String?
+
+    private var slot: MealSlot { MealSlot(rawValue: slotRaw) ?? .dinner }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if sizeClass == .regular {
+                    HStack(spacing: 0) {
+                        week
+                        Divider().overlay(Color.line)
+                        IdeasView(embedded: true)
+                    }
+                } else {
+                    week
+                }
+            }
+            .background(Color.bg)
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(item: $route) { RecipeView(route: $0) }
+            .navigationDestination(item: $ideasTarget) { IdeasView(target: $0) }
+            .navigationDestination(isPresented: $showingIdeas) { IdeasView() }
+        }
+        .alert("Couldn't change the plan", isPresented: .constant(saveError != nil)) {
+            Button("OK") { saveError = nil }
+        } message: {
+            Text(saveError ?? "")
+        }
+    }
+
+    private var week: some View {
+        let days = WeekPlan.days()
+        let rows = WeekPlan.rows(store.plan, slot: slot, days: days)
+        return List {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("This week")
+                            .font(.larderTitle)
+                            .foregroundStyle(.ink)
+                        Text("\(slot.title) for 2 · \(WeekPlan.rangeText(days))")
+                            .font(.subheadline)
+                            .foregroundStyle(.muted)
+                    }
+                    Picker("Meal", selection: $slotRaw) {
+                        ForEach(MealSlot.allCases) { Text($0.title).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 10, trailing: 20))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
+
+            Section {
+                ForEach(Array(zip(days, rows)), id: \.0) { day, entry in
+                    row(day: day, entry: entry, rows: rows, days: days)
+                }
+                .onMove { source, destination in
+                    move(rows: rows, days: days, source: source, destination: destination)
+                }
+                Text("Drag a meal to another day, or touch and hold it for more.")
+                    .font(.footnote)
+                    .foregroundStyle(.muted)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 24, bottom: 0, trailing: 20))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .moveDisabled(true)
+            }
+
+            if sizeClass != .regular {
+                Section {
+                    Button { showingIdeas = true } label: {
+                        Text(rows.contains(where: { $0 == nil }) ? "Fill the empty days from my pantry" : "More ideas from my pantry")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.accenttext)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .overlay(RoundedRectangle(cornerRadius: 12)
+                                .strokeBorder(Color.accentline, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .confirmationDialog(choosingFor.map { "\($0.formatted(.dateTime.weekday(.wide))) \(slot.singular)" } ?? "",
+                            isPresented: Binding(get: { choosingFor != nil }, set: { if !$0 { choosingFor = nil } }),
+                            titleVisibility: .visible, presenting: choosingFor) { day in
+            Button("Ideas from my pantry") { ideasTarget = PlanTarget(day: day, slot: slot) }
+            Button("Eating out or takeaway") { change { try store.skip(day: day, slot: slot) } }
+        }
+    }
+
+    @ViewBuilder
+    private func row(day: Date, entry: PlanEntry?, rows: [PlanEntry?], days: [Date]) -> some View {
+        Button {
+            if let entry, let recipe = entry.recipe {
+                route = RecipeRoute(recipe: recipe, planEntry: entry.id)
+            } else {
+                choosingFor = day
+            }
+        } label: {
+            PlanRow(day: day, entry: entry, pantry: store.pantry)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .background { rowBackground(entry) }
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 3, leading: 20, bottom: 3, trailing: 20))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .moveDisabled(entry == nil)
+        .contextMenu {
+            if let entry {
+                Menu("Move to", systemImage: "arrow.up.arrow.down") {
+                    ForEach(days.filter { !Calendar.current.isDate($0, inSameDayAs: day) }, id: \.self) { other in
+                        Button(other.formatted(.dateTime.weekday(.wide).day())) {
+                            let moves = WeekPlan.moveTo(entry, day: other, rows: rows, days: days)
+                            change { try store.moveEntries(moves) }
+                        }
+                    }
+                }
+                if entry.recipe != nil {
+                    Button("Eating out instead", systemImage: "fork.knife") {
+                        change { try store.skip(day: day, slot: slot) }
+                    }
+                }
+                Button("Remove", systemImage: "trash", role: .destructive) {
+                    change { try store.removePlanEntry(entry.id) }
+                }
+            }
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            if let entry {
+                Button("Remove", systemImage: "trash", role: .destructive) {
+                    change { try store.removePlanEntry(entry.id) }
+                }
+                .tint(.danger)
+                if entry.recipe != nil {
+                    Button("Eating out", systemImage: "fork.knife") {
+                        change { try store.skip(day: day, slot: slot) }
+                    }
+                    .tint(.muted)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func rowBackground(_ entry: PlanEntry?) -> some View {
+        if entry?.recipe != nil {
+            RoundedRectangle(cornerRadius: 12).fill(Color.surface)
+        } else {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(Color.linestrong, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+        }
+    }
+
+    private func move(rows: [PlanEntry?], days: [Date], source: IndexSet, destination: Int) {
+        let moves = WeekPlan.move(rows, days: days, fromOffsets: source, toOffset: destination)
+        guard !moves.isEmpty else { return }
+        change { try store.moveEntries(moves) }
+    }
+
+    private func change(_ action: () throws -> Void) {
+        do { try action() } catch { saveError = "Your plan wasn't changed. Please try again." }
+    }
+}
+
+private struct PlanRow: View {
+    let day: Date
+    let entry: PlanEntry?
+    let pantry: [PantryItem]
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(day.formatted(.dateTime.weekday(.abbreviated)))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.ink)
+                Text(day.formatted(.dateTime.day()))
+                    .font(.caption)
+                    .foregroundStyle(.muted)
+            }
+            .frame(width: 40, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry?.title ?? "Empty")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(entry?.recipe != nil ? Color.ink : Color.muted)
+                Text(note)
+                    .font(.caption)
+                    .foregroundStyle(noteColour)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if entry != nil {
+                Image(systemName: "line.3.horizontal")
+                    .foregroundStyle(.muted)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: 46)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide).day())): \(entry?.title ?? "nothing planned"). \(note)")
+    }
+
+    private var note: String {
+        guard let entry else { return "Tap to add" }
+        guard let recipe = entry.recipe else { return "Skipped" }
+        if entry.cookedAt != nil { return "Cooked" }
+        return RecipeMatching.needLine(recipe.ingredients, in: pantry)
+    }
+
+    private var noteColour: Color {
+        guard let entry, entry.recipe != nil else { return .muted }
+        if entry.cookedAt != nil { return .accenttext }
+        return note == "Nothing to buy" ? .muted : .dangertext
+    }
+}
+
+#Preview("Plan · light") {
+    PlanView()
+        .environment(HouseholdStore.preview(withPlan: true))
+        .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .preferredColorScheme(.light)
+}
+
+#Preview("Plan · dark") {
+    PlanView()
+        .environment(HouseholdStore.preview(withPlan: true))
+        .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .preferredColorScheme(.dark)
+}

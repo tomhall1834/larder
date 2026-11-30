@@ -4,11 +4,14 @@ import SwiftUI
 struct LarderApp: App {
     // Household data (pantry for now) lives in Core Data; see docs/decisions.md.
     @State private var household = HouseholdStore()
+    // Meal ideas last for the session, across tabs and fold/unfold.
+    @State private var ideas = IdeasModel()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(household)
+                .environment(ideas)
         }
     }
 }
@@ -21,7 +24,7 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab("Kitchen", systemImage: "house", value: "kitchen") { KitchenView() }
-            Tab("Plan", systemImage: "calendar", value: "plan") { placeholder("Week plan") }
+            Tab("Plan", systemImage: "calendar", value: "plan") { PlanView() }
             Tab("Shop", systemImage: "cart", value: "shop") { placeholder("Shopping list") }
             Tab("Today", systemImage: "clock", value: "today") { placeholder("Today") }
             Tab("Train", systemImage: "dumbbell", value: "train") { placeholder("Fitness plan") }
@@ -40,12 +43,14 @@ struct RootView: View {
 
 #Preview("Root · light") {
     RootView()
-        .environment(HouseholdStore.preview())
+        .environment(HouseholdStore.preview(withPlan: true))
+        .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
         .preferredColorScheme(.light)
 }
 
 #Preview("Root · dark") {
     RootView()
-        .environment(HouseholdStore.preview())
+        .environment(HouseholdStore.preview(withPlan: true))
+        .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
         .preferredColorScheme(.dark)
 }

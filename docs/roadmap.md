@@ -12,8 +12,8 @@
 ## Milestone 1: kitchen loop (v1)
 - [x] Pantry model (item, location, quantity, use-by, source) and Pantry screen. *Core Data household store (local-only until the sharing spike); grouped by location, use-by first, swipe to edit/delete, manual add.*
 - [x] Scan: camera → Claude vision → JSON item list → confirm or edit → add. Barcode fallback via Open Food Facts. *Checked in the simulator with a canned reply (`-LarderScanFixture`) and the live Open Food Facts API; a real Claude scan still needs a valid API key on a device.*
-- [ ] Meal ideas from the pantry (Claude), servings for 2, using up the oldest items first
-- [ ] Week plan, Recipe, "Cooked it" (takes the ingredients off the pantry)
+- [x] Meal ideas from the pantry (Claude), servings for 2, using up the oldest items first. *Filters (use it up, under 30 min, nothing to buy) and "More ideas". Checked in the simulator with canned ideas (`-LarderFixtures`); a real Claude request still needs a valid API key.*
+- [x] Week plan, Recipe, "Cooked it" (takes the ingredients off the pantry). *Rolling week from today, dinners and lunches, move meals by drag or "Move to", skip a day. Recipe scales servings; "Cooked it" shows what will change and asks before touching the pantry. "Add missing" and "Build shopping list" come with the shopping list.*
 - [ ] Shopping list diff, then write it to Reminders (EventKit). Ticked items go back into the pantry.
 - [ ] Kitchen home screen
 

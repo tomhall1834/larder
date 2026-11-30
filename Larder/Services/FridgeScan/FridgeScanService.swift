@@ -12,6 +12,8 @@ enum FridgeScanError: Error, Equatable {
 
     var message: String {
         switch self {
+        case .claude(.refused): "Claude couldn't help with this photo. Try another one."
+        case .claude(.truncated): "The photo had too much in it to finish. Try a closer photo of one shelf."
         case .claude(let error): error.message
         case .unreadable: ClaudeError.unreadableReply.message
         }
@@ -64,6 +66,19 @@ struct FixtureFridgeScanService: FridgeScanService {
     func scan(jpeg: Data, location: StorageLocation) async throws(FridgeScanError) -> ScanParseResult {
         try? await Task.sleep(for: delay)
         do { return try ScanResultParser.parse(Self.reply) } catch { throw .unreadable }
+    }
+}
+
+/// Canned Claude replies in DEBUG builds, so screens can be checked in the simulator
+/// without an API key. `-LarderFixtures` turns on all of them; `-LarderScanFixture` still works for scans.
+enum ClaudeFixtures {
+    static func enabled(_ flag: String) -> Bool {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.contains("-LarderFixtures") || arguments.contains(flag)
+        #else
+        return false
+        #endif
     }
 }
 

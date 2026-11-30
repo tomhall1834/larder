@@ -1,19 +1,22 @@
 import SwiftUI
 
-/// Kitchen home. For now: header, Settings, and the way into Pantry and Scan.
-/// The full "Tonight", "Use soon" and "This week" home arrives later in Milestone 1.
+/// Kitchen home. For now: header, Settings, tonight's meal, and the way into Pantry and Scan.
+/// The full "Use soon" and "This week" home arrives later in Milestone 1.
 struct KitchenView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     @SceneStorage("kitchen.showingSettings") private var showingSettings = false
     @SceneStorage("kitchen.showingPantry") private var showingPantry = false
     @SceneStorage("kitchen.showingScan") private var showingScan = false
+    @SceneStorage("kitchen.showingIdeas") private var showingIdeas = false
+    @State private var route: RecipeRoute?
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     header
+                    tonightCard
                     if sizeClass == .regular {
                         // Unfolded iPhone Duo: two columns.
                         HStack(alignment: .top, spacing: 14) {
@@ -24,7 +27,6 @@ struct KitchenView: View {
                         pantryCard
                         scanCard
                     }
-                    placeholder("Tonight", systemImage: "fork.knife")
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -37,6 +39,10 @@ struct KitchenView: View {
             .navigationDestination(isPresented: $showingPantry) {
                 PantryView()
             }
+            .navigationDestination(isPresented: $showingIdeas) {
+                IdeasView()
+            }
+            .navigationDestination(item: $route) { RecipeView(route: $0) }
             .fullScreenCover(isPresented: $showingScan) {
                 ScanView(location: .fridge)
             }
@@ -115,29 +121,61 @@ struct KitchenView: View {
         .buttonStyle(.plain)
     }
 
-    private func placeholder(_ title: String, systemImage: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: systemImage)
-                .font(.headline)
-                .foregroundStyle(.ink)
-            Text("Coming soon")
-                .font(.subheadline)
-                .foregroundStyle(.muted)
+    /// The design's dark "Tonight" card: tonight's planned dinner, or a way into ideas.
+    private var tonightCard: some View {
+        let tonight = store.plan.first { $0.slot == .dinner && Calendar.current.isDateInToday($0.day) }
+        return Button {
+            if let tonight, let recipe = tonight.recipe {
+                route = RecipeRoute(recipe: recipe, planEntry: tonight.id)
+            } else {
+                showingIdeas = true
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("TONIGHT")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.onaccent.opacity(0.7))
+                Text(tonight?.title ?? "What can I cook?")
+                    .font(.system(.title2, design: .rounded, weight: .heavy))
+                    .foregroundStyle(Color.onaccent)
+                    .multilineTextAlignment(.leading)
+                Text(tonightDetail(tonight))
+                    .font(.subheadline)
+                    .foregroundStyle(Color.onaccent.opacity(0.85))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(Color.hero, in: .rect(cornerRadius: 20))
+            .contentShape(.rect)
         }
-        .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
-        .padding(16)
-        .background(Color.surface, in: .rect(cornerRadius: 16))
+        .buttonStyle(.plain)
+    }
+
+    private func tonightDetail(_ tonight: PlanEntry?) -> String {
+        guard let tonight else { return "Ideas from your pantry, using up the oldest things first" }
+        guard let recipe = tonight.recipe else { return "Eating out" }
+        if tonight.cookedAt != nil { return "Cooked" }
+        let ingredients = recipe.ingredients
+        let have = Set(ingredients.compactMap { RecipeMatching.match($0, in: store.pantry)?.id }).count
+        let buy = RecipeMatching.missing(ingredients, in: store.pantry).count
+        var parts: [String] = []
+        if let minutes = recipe.minutes { parts.append("\(minutes) min") }
+        parts.append("uses \(have) thing\(have == 1 ? "" : "s") you have")
+        parts.append(buy == 0 ? "nothing to buy" : "\(buy) to buy")
+        return parts.joined(separator: " · ")
     }
 }
 
 #Preview("Kitchen · light") {
     KitchenView()
-        .environment(HouseholdStore.preview())
+        .environment(HouseholdStore.preview(withPlan: true))
+        .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
         .preferredColorScheme(.light)
 }
 
 #Preview("Kitchen · dark") {
     KitchenView()
-        .environment(HouseholdStore.preview())
+        .environment(HouseholdStore.preview(withPlan: true))
+        .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
         .preferredColorScheme(.dark)
 }

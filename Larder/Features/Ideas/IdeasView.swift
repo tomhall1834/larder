@@ -1,0 +1,292 @@
+import SwiftUI
+
+/// Where a screen opened from the plan should put a meal: a day and slot.
+struct PlanTarget: Hashable {
+    var day: Date
+    var slot: MealSlot
+}
+
+/// Opens a recipe, from an idea or from the plan.
+struct RecipeRoute: Hashable {
+    var recipe: Recipe
+    var planEntry: PlanEntry.ID?
+}
+
+/// "What can I cook?": meal ideas from the pantry, for 2, oldest items first.
+/// Unfolded, the cards sit in two columns; inside the unfolded Plan tab it's the right-hand pane.
+struct IdeasView: View {
+    /// When set (opened from an empty day, or Swap), "Add to plan" goes straight there.
+    var target: PlanTarget?
+    /// True inside the Plan tab's second column: no back button, compact header.
+    var embedded = false
+
+    @Environment(HouseholdStore.self) private var store
+    @Environment(IdeasModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var route: RecipeRoute?
+    @State private var added: [Recipe.ID: Date] = [:]
+    @State private var saveError: String?
+
+    private let columns = [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                filterChips
+                content
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+        }
+        .background(Color.bg)
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(embedded ? .hidden : .automatic, for: .navigationBar)
+        .navigationDestination(item: $route) { route in
+            RecipeView(route: route)
+        }
+        .task {
+            if model.ideas.isEmpty, model.phase == .idle, !store.pantry.isEmpty {
+                model.refresh(pantry: store.pantry)
+            }
+        }
+        .alert("Couldn't add to the plan", isPresented: .constant(saveError != nil)) {
+            Button("OK") { saveError = nil }
+        } message: {
+            Text(saveError ?? "")
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("What can I cook?")
+                .font(.larderSection)
+                .foregroundStyle(.ink)
+            Text(subtitle)
+                .font(.subheadline)
+                .foregroundStyle(.muted)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var subtitle: String {
+        if let target {
+            return "For \(target.day.formatted(.dateTime.weekday(.wide))) \(target.slot.singular) · for \(model.servings)"
+        }
+        return "For \(model.servings) · using up the oldest items first"
+    }
+
+    private var filterChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(IdeaFilter.allCases) { filter in
+                    let selected = model.filters.contains(filter)
+                    Button {
+                        model.toggle(filter, pantry: store.pantry)
+                    } label: {
+                        Text(filter.title)
+                            .font(.subheadline.weight(selected ? .semibold : .regular))
+                            .foregroundStyle(selected ? Color.onaccent : Color.ink)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 36)
+                            .background(selected ? Color.hero : Color.surface, in: .capsule)
+                            .frame(minHeight: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(store.pantry.isEmpty)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if store.pantry.isEmpty {
+            ContentUnavailableView("Nothing in the pantry yet", systemImage: "refrigerator",
+                                   description: Text("Scan your fridge or add food by hand, then come back for ideas."))
+        } else {
+            LazyVGrid(columns: columns, spacing: 12) {
+                ForEach(model.ideas) { idea in
+                    IdeaCard(recipe: idea, pantry: store.pantry, addedOn: added[idea.id],
+                             addButton: { addButton(idea) },
+                             open: { route = RecipeRoute(recipe: idea, planEntry: nil) })
+                }
+                if model.isLoading {
+                    ForEach(0..<(model.ideas.isEmpty ? 3 : 1), id: \.self) { _ in IdeaPlaceholder() }
+                }
+            }
+            if case .failed(let message) = model.phase {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(message)
+                        .font(.subheadline)
+                        .foregroundStyle(.dangertext)
+                    Button("Try again") { model.refresh(pantry: store.pantry) }
+                        .frame(minHeight: 44)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.dangertint, in: .rect(cornerRadius: 14))
+            }
+            if !model.ideas.isEmpty {
+                Button {
+                    model.more(pantry: store.pantry)
+                } label: {
+                    Text("More ideas")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.ink)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.ink, lineWidth: 1))
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(model.isLoading)
+                .padding(.top, 4)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func addButton(_ idea: Recipe) -> some View {
+        if let target {
+            Button { add(idea, on: target.day, slot: target.slot) } label: {
+                IdeaButtonLabel(title: "Plan for \(target.day.formatted(.dateTime.weekday(.abbreviated)))", prominent: true)
+            }
+            .buttonStyle(.plain)
+        } else {
+            let days = WeekPlan.days()
+            let rows = WeekPlan.rows(store.plan, slot: .dinner, days: days)
+            Menu {
+                Section("Dinner on…") {
+                    ForEach(Array(zip(days, rows)), id: \.0) { day, entry in
+                        Button { add(idea, on: day, slot: .dinner) } label: {
+                            Text(dayLabel(day))
+                            if let entry { Text("Replaces \(entry.title)") }
+                        }
+                    }
+                }
+            } label: {
+                IdeaButtonLabel(title: "Add to plan", prominent: true)
+            }
+        }
+    }
+
+    private func dayLabel(_ day: Date) -> String {
+        Calendar.current.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.wide).day())
+    }
+
+    private func add(_ idea: Recipe, on day: Date, slot: MealSlot) {
+        do {
+            try store.addToPlan(idea, on: day, slot: slot)
+            added[idea.id] = day
+            if target != nil { dismiss() }
+        } catch {
+            saveError = "Your plan wasn't changed. Please try again."
+        }
+    }
+}
+
+private struct IdeaCard<AddButton: View>: View {
+    let recipe: Recipe
+    let pantry: [PantryItem]
+    let addedOn: Date?
+    @ViewBuilder var addButton: () -> AddButton
+    var open: () -> Void
+
+    var body: some View {
+        let need = RecipeMatching.needLine(recipe.ingredients, in: pantry)
+        VStack(alignment: .leading, spacing: 6) {
+            Button(action: open) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(recipe.title)
+                        .font(.system(.headline, design: .rounded, weight: .heavy))
+                        .foregroundStyle(.ink)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let minutes = recipe.minutes {
+                        Text("\(minutes) min")
+                            .font(.subheadline)
+                            .foregroundStyle(.muted)
+                    }
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+
+            if let uses = RecipeMatching.usesLine(recipe.ingredients, in: pantry) {
+                Text(uses)
+                    .font(.subheadline)
+                    .foregroundStyle(.accenttext)
+            }
+            Text(need)
+                .font(.subheadline)
+                .foregroundStyle(need == "Nothing to buy" ? Color.accenttext : Color.dangertext)
+            if let addedOn {
+                Label("In the plan for \(addedOn.formatted(.dateTime.weekday(.wide)))", systemImage: "checkmark.circle.fill")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.accenttext)
+            }
+            HStack(spacing: 8) {
+                addButton()
+                Button(action: open) {
+                    IdeaButtonLabel(title: "Recipe", prominent: false)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.top, 4)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.surface, in: .rect(cornerRadius: 16))
+    }
+}
+
+private struct IdeaButtonLabel: View {
+    let title: String
+    let prominent: Bool
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(prominent ? Color.accenttext : Color.ink)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(prominent ? Color.accenttint : Color.clear, in: .rect(cornerRadius: 10))
+            .overlay {
+                if !prominent { RoundedRectangle(cornerRadius: 10).stroke(Color.line, lineWidth: 1) }
+            }
+            .contentShape(.rect)
+    }
+}
+
+/// Grey card shown while Claude is thinking.
+private struct IdeaPlaceholder: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            RoundedRectangle(cornerRadius: 6).fill(Color.seg).frame(height: 20).padding(.trailing, 60)
+            RoundedRectangle(cornerRadius: 6).fill(Color.seg).frame(height: 14).padding(.trailing, 20)
+            RoundedRectangle(cornerRadius: 6).fill(Color.seg).frame(height: 14).padding(.trailing, 120)
+            RoundedRectangle(cornerRadius: 10).fill(Color.seg).frame(height: 44).padding(.top, 4)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.surface, in: .rect(cornerRadius: 16))
+        .accessibilityLabel("Thinking of ideas")
+    }
+}
+
+#Preview("Ideas · light") {
+    NavigationStack { IdeasView() }
+        .environment(HouseholdStore.preview())
+        .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .preferredColorScheme(.light)
+}
+
+#Preview("Ideas · dark") {
+    NavigationStack { IdeasView() }
+        .environment(HouseholdStore.preview())
+        .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .preferredColorScheme(.dark)
+}

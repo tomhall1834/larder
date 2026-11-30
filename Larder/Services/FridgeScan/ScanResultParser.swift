@@ -45,7 +45,7 @@ enum ScanResultParser {
     static let maxUseByDays = 365
 
     static func parse(_ text: String) throws(ScanParseError) -> ScanParseResult {
-        guard let data = stripCodeFence(text).data(using: .utf8),
+        guard let data = JSONText.stripCodeFence(text).data(using: .utf8),
               let root = try? JSONSerialization.jsonObject(with: data),
               let object = root as? [String: Any]
         else { throw .notJSON }
@@ -86,14 +86,5 @@ enum ScanResultParser {
 
         return ScannedItem(name: name, quantity: quantity, unit: unit, isConfident: isConfident,
                            useByDays: useByDays, note: note?.isEmpty == false ? note : nil)
-    }
-
-    /// Structured outputs shouldn't wrap JSON in ``` fences, but tolerate it.
-    private static func stripCodeFence(_ text: String) -> String {
-        var trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.hasPrefix("```") else { return trimmed }
-        if let firstNewline = trimmed.firstIndex(of: "\n") { trimmed = String(trimmed[firstNewline...]) }
-        if trimmed.hasSuffix("```") { trimmed.removeLast(3) }
-        return trimmed.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

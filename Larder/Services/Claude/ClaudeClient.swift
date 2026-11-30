@@ -25,13 +25,13 @@ enum ClaudeError: Error, Equatable {
     /// Plain-English message for the scan screen.
     var message: String {
         switch self {
-        case .missingKey: "Add your Claude API key in Settings to scan photos."
+        case .missingKey: "Add your Claude API key in Settings first."
         case .invalidKey: "Claude didn't accept the API key. Check it in Settings."
         case .rateLimited: "Claude is busy right now. Wait a minute and try again."
         case .overloaded: "Claude is having trouble right now. Try again in a moment."
         case .offline: "Couldn't reach Claude. Check your connection and try again."
-        case .refused: "Claude couldn't help with this photo. Try another one."
-        case .truncated: "The photo had too much in it to finish. Try a closer photo of one shelf."
+        case .refused: "Claude couldn't help with this one. Try again."
+        case .truncated: "Claude's reply was too long to finish. Try again."
         case .badResponse: "Something went wrong talking to Claude. Try again."
         case .unreadableReply: "Claude's reply couldn't be read, so nothing was added. Try again, or add items by hand."
         }
@@ -50,6 +50,19 @@ struct ClaudeClient: Sendable {
     /// constrained to `schema` with structured outputs.
     func jsonReply(system: String, imageJPEG: Data, text: String, schemaJSON: Data,
                    effort: String = "medium", maxTokens: Int = 16_000) async throws(ClaudeError) -> String {
+        try await send(system: system, image: imageJPEG, text: text, schemaJSON: schemaJSON,
+                       effort: effort, maxTokens: maxTokens)
+    }
+
+    /// Text-only version, for meal ideas.
+    func jsonReply(system: String, text: String, schemaJSON: Data,
+                   effort: String = "medium", maxTokens: Int = 16_000) async throws(ClaudeError) -> String {
+        try await send(system: system, image: nil, text: text, schemaJSON: schemaJSON,
+                       effort: effort, maxTokens: maxTokens)
+    }
+
+    private func send(system: String, image: Data?, text: String, schemaJSON: Data,
+                      effort: String, maxTokens: Int) async throws(ClaudeError) -> String {
         let key: String
         do {
             guard let stored = try apiKey.load(), !stored.isEmpty else { throw ClaudeError.missingKey }
@@ -59,6 +72,12 @@ struct ClaudeClient: Sendable {
         }
 
         guard let schema = try? JSONSerialization.jsonObject(with: schemaJSON) else { throw .badResponse }
+        var content: [[String: Any]] = []
+        if let image {
+            content.append(["type": "image", "source": ["type": "base64", "media_type": "image/jpeg",
+                                                        "data": image.base64EncodedString()]])
+        }
+        content.append(["type": "text", "text": text])
         let body: [String: Any] = [
             "model": ClaudeConfig.model,
             "max_tokens": maxTokens,
@@ -70,11 +89,7 @@ struct ClaudeClient: Sendable {
             ],
             "messages": [[
                 "role": "user",
-                "content": [
-                    ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg",
-                                                 "data": imageJPEG.base64EncodedString()]],
-                    ["type": "text", "text": text],
-                ],
+                "content": content,
             ]],
         ]
 
