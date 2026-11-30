@@ -1,0 +1,140 @@
+import Foundation
+import os
+
+/// Barcode lookups on Open Food Facts (data under the ODbL; attribution is in Settings).
+struct OpenFoodFacts: Sendable {
+    enum LookupError: Error, Equatable {
+        case invalidBarcode
+        case notFound
+        case offline
+        case badResponse
+
+        var message: String {
+            switch self {
+            case .invalidBarcode: "Barcodes are 8 to 14 digits. Check the number and try again."
+            case .notFound: "That barcode isn't on Open Food Facts yet. You can add the item by hand."
+            case .offline: "Couldn't reach Open Food Facts. Check your connection and try again."
+            case .badResponse: "Open Food Facts sent something unexpected. Try again, or add the item by hand."
+            }
+        }
+    }
+
+    /// Open Food Facts asks every app to identify itself. Deliberately no personal contact details.
+    static let userAgent = "Larder/0.1 (iOS; personal use)"
+    static let fields = "code,product_name,product_name_en,generic_name,brands,quantity,product_quantity,product_quantity_unit"
+
+    var session: URLSession = .shared
+    private static let log = Logger(subsystem: "com.tommyhall.Larder", category: "OpenFoodFacts")
+
+    /// Digits only, 8–14 long (EAN-8, UPC-A, EAN-13, GTIN-14). Spaces and dashes are ignored.
+    static func normalisedBarcode(_ raw: String) -> String? {
+        let digits = raw.filter { !$0.isWhitespace && $0 != "-" }
+        guard (8...14).contains(digits.count), digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return digits
+    }
+
+    func lookUp(_ rawBarcode: String, location: StorageLocation) async throws(LookupError) -> PantryItem {
+        guard let barcode = Self.normalisedBarcode(rawBarcode) else { throw .invalidBarcode }
+        var components = URLComponents(string: "https://world.openfoodfacts.org/api/v2/product/\(barcode)")!
+        components.queryItems = [URLQueryItem(name: "fields", value: Self.fields)]
+
+        var request = URLRequest(url: components.url!, timeoutInterval: 20)
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw .offline
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        // v2 answers 404 with {"status":0} for unknown products.
+        guard status == 200 || status == 404 else {
+            Self.log.error("Open Food Facts returned HTTP \(status, privacy: .public)")
+            throw .badResponse
+        }
+        return try Self.item(from: data, barcode: barcode, location: location)
+    }
+
+    /// Maps an Open Food Facts product response to a pantry item. Pure, so it's tested.
+    static func item(from data: Data, barcode: String, location: StorageLocation,
+                     now: Date = .now) throws(LookupError) -> PantryItem {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw .badResponse }
+        let found = (object["status"] as? NSNumber)?.intValue == 1
+        guard found, let product = object["product"] as? [String: Any] else { throw .notFound }
+
+        let (quantity, unit) = amount(from: product)
+        return PantryItem(name: name(from: product),
+                          location: location,
+                          quantity: quantity,
+                          unit: unit,
+                          useBy: nil,
+                          source: .barcode,
+                          addedAt: now,
+                          barcode: barcode)
+    }
+
+    /// English name if there is one, else the main name, else the generic name, else the brand.
+    static func name(from product: [String: Any]) -> String {
+        let candidates = ["product_name_en", "product_name", "generic_name"]
+            .compactMap { (product[$0] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if let name = candidates.first(where: { !$0.isEmpty }) { return String(name.prefix(80)) }
+        let brand = (product["brands"] as? String)?
+            .split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        return brand
+    }
+
+    /// Uses the structured product_quantity/unit fields when present, else parses
+    /// the free-text "quantity" ("415 g", "1L", "4 x 125 g", "6 eggs"). Falls back to 1 pack.
+    static func amount(from product: [String: Any]) -> (Double, PantryUnit) {
+        let structuredQuantity: Double? = {
+            if let number = product["product_quantity"] as? NSNumber { return number.doubleValue }
+            if let text = product["product_quantity"] as? String { return Double(text.replacingOccurrences(of: ",", with: ".")) }
+            return nil
+        }()
+        if let value = structuredQuantity, value > 0,
+           let unitText = product["product_quantity_unit"] as? String,
+           let converted = convert(value, unitText) {
+            return converted
+        }
+        if let text = product["quantity"] as? String, let parsed = parse(quantityText: text) {
+            return parsed
+        }
+        return (1, .pack)
+    }
+
+    static func parse(quantityText: String) -> (Double, PantryUnit)? {
+        let text = quantityText.lowercased().replacingOccurrences(of: ",", with: ".")
+        let number = #"(\d+(?:\.\d+)?)"#
+        // Multipacks: "4 x 125 g" → 500 g.
+        if let match = text.firstMatch(of: try! Regex(#"(\d+)\s*[x×]\s*"# + number + #"\s*([a-z]+)"#)),
+           let count = Double(match.output[1].substring ?? ""),
+           let each = Double(match.output[2].substring ?? ""),
+           let unit = match.output[3].substring,
+           let converted = convert(count * each, String(unit)) {
+            return converted
+        }
+        if let match = text.firstMatch(of: try! Regex(number + #"\s*([a-z]+)"#)),
+           let value = Double(match.output[1].substring ?? ""),
+           let unit = match.output[2].substring {
+            if let converted = convert(value, String(unit)) { return converted }
+            // "6 eggs", "12 rolls": a count of things.
+            return value > 0 ? (value, .count) : nil
+        }
+        return nil
+    }
+
+    private static func convert(_ value: Double, _ unitText: String) -> (Double, PantryUnit)? {
+        guard value > 0, value.isFinite else { return nil }
+        switch unitText.lowercased() {
+        case "cl": return (value * 10, .ml)
+        case "dl": return (value * 100, .ml)
+        case "mg": return nil
+        default:
+            guard let unit = PantryUnit(loose: unitText), unit != .count else { return nil }
+            return (value, unit)
+        }
+    }
+}

@@ -10,8 +10,8 @@
 - [ ] Settings: invite a household member, see who's in the household, and leave. *UI is in (members list, Invite, Leave); wiring to CKShare waits for the spike.*
 
 ## Milestone 1: kitchen loop (v1)
-- [ ] Pantry model (item, location, quantity, use-by, source) and Pantry screen
-- [ ] Scan: camera → Claude vision → JSON item list → confirm or edit → add. Barcode fallback via Open Food Facts.
+- [x] Pantry model (item, location, quantity, use-by, source) and Pantry screen. *Core Data household store (local-only until the sharing spike); grouped by location, use-by first, swipe to edit/delete, manual add.*
+- [x] Scan: camera → Claude vision → JSON item list → confirm or edit → add. Barcode fallback via Open Food Facts. *Checked in the simulator with a canned reply (`-LarderScanFixture`) and the live Open Food Facts API; a real Claude scan still needs a valid API key on a device.*
 - [ ] Meal ideas from the pantry (Claude), servings for 2, using up the oldest items first
 - [ ] Week plan, Recipe, "Cooked it" (takes the ingredients off the pantry)
 - [ ] Shopping list diff, then write it to Reminders (EventKit). Ticked items go back into the pantry.

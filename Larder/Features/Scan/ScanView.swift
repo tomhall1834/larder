@@ -1,0 +1,400 @@
+import PhotosUI
+import SwiftUI
+
+/// Scan: photo → Claude vision → confirm or edit → add to pantry.
+/// Folded it stacks the photo above the results; unfolded they sit side by side.
+struct ScanView: View {
+    @Environment(HouseholdStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    @State private var model: ScanModel
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var showingCamera = false
+    @State private var showingBarcode = false
+    @State private var editing: ScannedItem?
+    @State private var saveError: String?
+
+    init(location: StorageLocation, service: (any FridgeScanService)? = nil) {
+        _model = State(initialValue: ScanModel(location: location, service: service))
+    }
+
+    var body: some View {
+        Group {
+            if sizeClass == .regular {
+                HStack(spacing: 0) {
+                    photoPanel.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    resultsPanel.frame(maxWidth: .infinity)
+                }
+            } else {
+                VStack(spacing: 0) {
+                    photoPanel.frame(height: model.phase == .choosing ? 240 : 220)
+                    resultsPanel
+                }
+            }
+        }
+        .background(Color.bg)
+        .tint(.accent)
+        .onChange(of: pickedPhoto) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                    model.scan(image)
+                } else {
+                    model.retake()
+                    saveError = "That photo couldn't be opened. Try another one."
+                }
+                pickedPhoto = nil
+            }
+        }
+        .fullScreenCover(isPresented: $showingCamera) {
+            CameraPicker { image in model.scan(image) }
+                .ignoresSafeArea()
+        }
+        .sheet(isPresented: $showingBarcode) {
+            BarcodeView(location: model.location) { item in
+                model.items.append(ScannedItem(item, scanLocation: model.location))
+            }
+        }
+        .sheet(item: $editing) { scanned in
+            PantryItemEditor(item: scanned.pantryItem(location: model.location), mode: .reviewScan,
+                             onSave: { edited in
+                                 var updated = scanned
+                                 updated.apply(edited, scanLocation: model.location)
+                                 model.update(updated)
+                             },
+                             onDelete: { model.remove(scanned.id) })
+        }
+        .alert("Something went wrong", isPresented: .constant(saveError != nil)) {
+            Button("OK") { saveError = nil }
+        } message: {
+            Text(saveError ?? "")
+        }
+    }
+
+    // MARK: Photo panel (dark, as in the design)
+
+    private var photoPanel: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .background(.white.opacity(0.12), in: .circle)
+                }
+                .accessibilityLabel("Close")
+                Spacer(minLength: 0)
+                Picker("Location", selection: $model.location) {
+                    ForEach(StorageLocation.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 320)
+                .environment(\.colorScheme, .dark)
+            }
+            .foregroundStyle(Color.onaccent)
+
+            ZStack {
+                RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.08))
+                if let photo = model.photo {
+                    Image(uiImage: photo)
+                        .resizable()
+                        .scaledToFit()
+                        .clipShape(.rect(cornerRadius: 14))
+                        .accessibilityLabel("Photo being scanned")
+                    if model.phase == .scanning {
+                        RoundedRectangle(cornerRadius: 14).fill(.black.opacity(0.4))
+                        ProgressView("Looking for food…")
+                            .tint(.white)
+                            .foregroundStyle(.white)
+                    }
+                } else {
+                    VStack(spacing: 8) {
+                        Image(systemName: "refrigerator")
+                            .font(.largeTitle)
+                        Text("Take a photo of one shelf or the whole \(model.location.title.lowercased()).")
+                            .font(.subheadline)
+                            .multilineTextAlignment(.center)
+                    }
+                    .foregroundStyle(.white.opacity(0.75))
+                    .padding()
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(Color.hero)
+    }
+
+    // MARK: Results panel
+
+    @ViewBuilder
+    private var resultsPanel: some View {
+        switch model.phase {
+        case .choosing: chooser
+        case .scanning: scanningNote
+        case .review: review
+        case .failed(let message): failure(message)
+        }
+    }
+
+    private var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+
+    private var chooser: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Add from a photo")
+                .font(.larderSection)
+                .foregroundStyle(.ink)
+            Text("Claude lists what it can see. You check the list before anything is added.")
+                .font(.subheadline)
+                .foregroundStyle(.muted)
+            HStack(spacing: 10) {
+                Button { showingCamera = true } label: {
+                    Label("Camera", systemImage: "camera")
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!cameraAvailable)
+
+                PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                    Label("Choose photo", systemImage: "photo.on.rectangle")
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(.bordered)
+            }
+            if !cameraAvailable {
+                Text("No camera here, so choose a photo instead.")
+                    .font(.footnote)
+                    .foregroundStyle(.muted)
+            }
+            Spacer()
+            barcodeButton(prominent: false)
+        }
+        .padding(20)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private var scanningNote: some View {
+        VStack(spacing: 8) {
+            Text("Reading your photo")
+                .font(.larderSection)
+                .foregroundStyle(.ink)
+            Text("This usually takes a few seconds.")
+                .font(.subheadline)
+                .foregroundStyle(.muted)
+            Button("Cancel") { model.retake() }
+                .frame(minHeight: 44)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var review: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(model.items.count == 1 ? "Found 1 item" : "Found \(model.items.count) items")
+                            .font(.larderSection)
+                            .foregroundStyle(.ink)
+                        Spacer()
+                        Text("Tap to change")
+                            .font(.footnote)
+                            .foregroundStyle(.muted)
+                    }
+                    FlowLayout(spacing: 8) {
+                        ForEach(model.items) { item in
+                            Button { editing = item } label: {
+                                Text(item.chipLabel)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.ink)
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: 44)
+                                    .background(item.isConfident ? Color.accenttint : Color.warntint, in: .capsule)
+                                    .overlay {
+                                        Capsule().strokeBorder(item.isConfident ? Color.accentline : Color.warntext,
+                                                               style: StrokeStyle(lineWidth: 1, dash: item.isConfident ? [] : [4, 3]))
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint(item.isConfident ? "Edit" : "Not sure what this is. Edit to name it.")
+                        }
+                    }
+                    if model.unsureCount > 0 {
+                        notice(model.unsureCount == 1
+                               ? "One item couldn't be identified for sure. Tap it to name it, or scan its barcode."
+                               : "\(model.unsureCount) items couldn't be identified for sure. Tap them to name them, or scan their barcodes.",
+                               foreground: .warntext, background: .warntint)
+                    }
+                    if model.skipped > 0 {
+                        notice("\(model.skipped) more \(model.skipped == 1 ? "entry" : "entries") in Claude's reply couldn't be read and \(model.skipped == 1 ? "was" : "were") left out.",
+                               foreground: .muted, background: .seg)
+                    }
+                    Button("Retake photo", systemImage: "arrow.counterclockwise") { model.retake() }
+                        .frame(minHeight: 44)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 16)
+            }
+            HStack(spacing: 10) {
+                barcodeButton(prominent: false)
+                Button {
+                    do {
+                        try store.add(model.pantryItems())
+                        dismiss()
+                    } catch {
+                        saveError = "Couldn't add these to the pantry. Please try again."
+                    }
+                } label: {
+                    Text(model.items.isEmpty ? "Nothing to add" : "Add \(model.items.count) to pantry")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(model.items.isEmpty)
+                .layoutPriority(1)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 12)
+        }
+    }
+
+    private func failure(_ message: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            notice(message, foreground: .dangertext, background: .dangertint)
+            HStack(spacing: 10) {
+                if let photo = model.photo {
+                    Button("Try again") { model.scan(photo) }
+                        .buttonStyle(.borderedProminent)
+                        .frame(minHeight: 44)
+                }
+                Button("Use another photo") { model.retake() }
+                    .buttonStyle(.bordered)
+                    .frame(minHeight: 44)
+            }
+            Spacer()
+            barcodeButton(prominent: false)
+        }
+        .padding(20)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func notice(_ text: String, foreground: Color, background: Color) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(background, in: .rect(cornerRadius: 12))
+    }
+
+    private func barcodeButton(prominent: Bool) -> some View {
+        Button { showingBarcode = true } label: {
+            Label("Barcode", systemImage: "barcode.viewfinder")
+                .font(.body.weight(.semibold))
+                .frame(maxWidth: prominent ? .infinity : nil, minHeight: 50)
+                .padding(.horizontal, 8)
+        }
+        .buttonStyle(.bordered)
+        .tint(.ink)
+        .fixedSize()
+    }
+}
+
+extension ScannedItem {
+    /// Wraps an item found by barcode so it joins the scan list.
+    init(_ item: PantryItem, scanLocation: StorageLocation) {
+        self.init(id: item.id, name: item.name, quantity: item.quantity, unit: item.unit,
+                  isConfident: !item.name.isEmpty, useByDays: nil, note: nil,
+                  location: item.location == scanLocation ? nil : item.location)
+    }
+}
+
+/// Wraps chips onto as many lines as needed.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let height = rows.last.map { $0.y + $0.height } ?? 0
+        let width = rows.map(\.width).max() ?? 0
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.init(width: bounds.width, height: nil))
+                subviews[index].place(at: CGPoint(x: x, y: bounds.minY + row.y), proposal: .init(width: min(size.width, bounds.width), height: size.height))
+                x += min(size.width, bounds.width) + spacing
+            }
+        }
+    }
+
+    private struct Row { var indices: [Int] = []; var y: CGFloat = 0; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = []
+        var current = Row()
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.init(width: width, height: nil))
+            let itemWidth = min(size.width, width)
+            if !current.indices.isEmpty, current.width + spacing + itemWidth > width {
+                rows.append(current)
+                current = Row(y: current.y + current.height + spacing)
+            }
+            current.width += (current.indices.isEmpty ? 0 : spacing) + itemWidth
+            current.height = max(current.height, size.height)
+            current.indices.append(index)
+        }
+        if !current.indices.isEmpty { rows.append(current) }
+        return rows
+    }
+}
+
+/// Camera capture via UIImagePickerController (not available in the simulator).
+struct CameraPicker: UIViewControllerRepresentable {
+    var onCapture: (UIImage) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let parent: CameraPicker
+        init(parent: CameraPicker) { self.parent = parent }
+
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            if let image = info[.originalImage] as? UIImage { parent.onCapture(image) }
+            parent.dismiss()
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            parent.dismiss()
+        }
+    }
+}
+
+#Preview("Scan · light") {
+    ScanView(location: .fridge, service: FixtureFridgeScanService())
+        .environment(HouseholdStore.preview([]))
+        .preferredColorScheme(.light)
+}
+
+#Preview("Scan · dark") {
+    ScanView(location: .fridge, service: FixtureFridgeScanService())
+        .environment(HouseholdStore.preview([]))
+        .preferredColorScheme(.dark)
+}

@@ -17,7 +17,7 @@ Designs: [Larder – Lifestyle App Designs](https://claude.ai/artifact/6jc54Qebb
 ## Stack
 
 - SwiftUI, iOS 18+. iPhone first, and it must work on iPhone Duo (folded and unfolded). A Watch app may come later.
-- SwiftData for the pantry, plans, logs and usuals. CloudKit sync can be switched on when the developer account is active.
+- Core Data (NSPersistentCloudKitContainer) for shared household data (pantry, plan, recipes, shopping), SwiftData for private data (logs, usuals, goals). See `docs/decisions.md`. CloudKit sync can be switched on when the developer account is active.
 - **Claude API** (vision) for fridge scans, meal photos and recipe ideas. The key is stored in Keychain.
 - **HealthKit** for weight, active and resting energy, workouts, and writing dietary energy.
 - **EventKit** to write the shopping list to a shared Reminders list.

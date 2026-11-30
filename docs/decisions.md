@@ -39,7 +39,7 @@ CKSyncEngine would keep one persistence framework, but for two people and a few 
 
 ### Consequences
 
-- `PantryItem` is a SwiftData placeholder from the scaffold. In Milestone 1 it moves into the Core Data household model.
+- Done in Milestone 1a: `PantryItem` is now a plain value type stored as `PantryItemEntity` in the Core Data household model (`Larder/Models/Household/HouseholdSchema.swift`, built in code). `HouseholdStore` opens both stores (`Household-private.sqlite`, `Household-shared.sqlite`) with history tracking and remote-change notifications always on, so `LARDER_CLOUDKIT = YES` only adds the CloudKit container options. New items are assigned to the store of the current household, which is what sharing needs.
 - Swift 6 strict concurrency: `NSManagedObject` isn't `Sendable`. Keep the view context on the main actor and do background work with `perform` on a background context, passing `NSManagedObjectID`s across.
 - The app needs `CKSharingSupported = YES` in Info.plist and must handle share acceptance (`windowScene(_:userDidAcceptCloudKitShareWith:)` via a scene delegate adaptor) once CloudKit is on.
 - A person can be in one household at a time. Leaving = the participant removes themselves from the share (`purgeObjectsAndRecordsInZone` for their local copy); the owner can stop sharing.

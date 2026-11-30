@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "quantity": { "type": "number" },
+          "unit": { "type": "string", "enum": ["count", "g", "kg", "ml", "l", "pack", "portion"] },
+          "confidence": { "type": "string", "enum": ["high", "low"] },
+          "use_by_days": { "anyOf": [{ "type": "integer" }, { "type": "null" }] },
+          "note": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["name", "quantity", "unit", "confidence", "use_by_days", "note"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["items"],
+  "additionalProperties": false
+}

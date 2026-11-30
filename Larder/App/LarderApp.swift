@@ -1,13 +1,15 @@
 import SwiftUI
-import SwiftData
 
 @main
 struct LarderApp: App {
+    // Household data (pantry for now) lives in Core Data; see docs/decisions.md.
+    @State private var household = HouseholdStore()
+
     var body: some Scene {
         WindowGroup {
             RootView()
+                .environment(household)
         }
-        .modelContainer(for: [PantryItem.self])
     }
 }
 
@@ -38,12 +40,12 @@ struct RootView: View {
 
 #Preview("Root · light") {
     RootView()
-        .modelContainer(for: PantryItem.self, inMemory: true)
+        .environment(HouseholdStore.preview())
         .preferredColorScheme(.light)
 }
 
 #Preview("Root · dark") {
     RootView()
-        .modelContainer(for: PantryItem.self, inMemory: true)
+        .environment(HouseholdStore.preview())
         .preferredColorScheme(.dark)
 }

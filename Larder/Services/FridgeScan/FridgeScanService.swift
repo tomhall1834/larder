@@ -1,0 +1,96 @@
+import Foundation
+import UIKit
+
+/// Turns a photo into a list of items for the confirm screen.
+protocol FridgeScanService: Sendable {
+    func scan(jpeg: Data, location: StorageLocation) async throws(FridgeScanError) -> ScanParseResult
+}
+
+enum FridgeScanError: Error, Equatable {
+    case claude(ClaudeError)
+    case unreadable
+
+    var message: String {
+        switch self {
+        case .claude(let error): error.message
+        case .unreadable: ClaudeError.unreadableReply.message
+        }
+    }
+}
+
+/// Real scans: Claude vision with the prompt and schema in Services/Prompts.
+struct ClaudeFridgeScanService: FridgeScanService {
+    var client = ClaudeClient()
+
+    func scan(jpeg: Data, location: StorageLocation) async throws(FridgeScanError) -> ScanParseResult {
+        guard let prompt = Prompts.text("fridge-scan"), let schema = Prompts.data("fridge-scan.schema", ext: "json") else {
+            throw .claude(.badResponse)
+        }
+        let reply: String
+        do {
+            reply = try await client.jsonReply(system: prompt, imageJPEG: jpeg,
+                                               text: "This photo is of my \(location.title.lowercased()). List the food you can see.",
+                                               schemaJSON: schema)
+        } catch {
+            throw .claude(error)
+        }
+        do {
+            return try ScanResultParser.parse(reply)
+        } catch {
+            throw .unreadable
+        }
+    }
+}
+
+/// Canned reply for previews, and for the simulator with the `-LarderScanFixture` launch argument,
+/// so the confirm screen can be checked without an API key.
+struct FixtureFridgeScanService: FridgeScanService {
+    static let reply = """
+    {"items":[
+      {"name":"Chicken thighs","quantity":6,"unit":"count","confidence":"high","use_by_days":1,"note":null},
+      {"name":"Leeks","quantity":2,"unit":"count","confidence":"high","use_by_days":5,"note":null},
+      {"name":"Cheddar","quantity":200,"unit":"g","confidence":"high","use_by_days":21,"note":null},
+      {"name":"Eggs","quantity":8,"unit":"count","confidence":"high","use_by_days":14,"note":null},
+      {"name":"Spinach","quantity":1,"unit":"pack","confidence":"high","use_by_days":3,"note":null},
+      {"name":"Double cream","quantity":300,"unit":"ml","confidence":"high","use_by_days":4,"note":null},
+      {"name":"Butter","quantity":1,"unit":"pack","confidence":"high","use_by_days":30,"note":null},
+      {"name":"Mushrooms","quantity":250,"unit":"g","confidence":"high","use_by_days":4,"note":null},
+      {"name":"Unknown tub","quantity":1,"unit":"count","confidence":"low","use_by_days":null,"note":"Top right, no label visible"}
+    ]}
+    """
+
+    var delay: Duration = .seconds(1)
+
+    func scan(jpeg: Data, location: StorageLocation) async throws(FridgeScanError) -> ScanParseResult {
+        try? await Task.sleep(for: delay)
+        do { return try ScanResultParser.parse(Self.reply) } catch { throw .unreadable }
+    }
+}
+
+enum Prompts {
+    static func text(_ name: String) -> String? {
+        data(name, ext: "txt").flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    static func data(_ name: String, ext: String) -> Data? {
+        Bundle.main.url(forResource: name, withExtension: ext).flatMap { try? Data(contentsOf: $0) }
+    }
+}
+
+enum ScanImage {
+    /// Long edge in pixels. Enough to read labels; keeps uploads small and quick.
+    static let maxLongEdge: CGFloat = 1600
+
+    /// Downscales (and bakes in orientation) then encodes as JPEG.
+    static func jpeg(from image: UIImage) -> Data? {
+        let size = image.size
+        let scale = min(1, maxLongEdge / max(size.width, size.height, 1))
+        let target = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let resized = UIGraphicsImageRenderer(size: target, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: target))
+        }
+        return resized.jpegData(compressionQuality: 0.8)
+    }
+}

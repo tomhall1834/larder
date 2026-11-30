@@ -1,29 +1,95 @@
 import Foundation
-import SwiftData
 
-enum StorageLocation: String, Codable, CaseIterable {
+enum StorageLocation: String, Codable, CaseIterable, Identifiable, Sendable {
     case fridge, freezer, cupboard
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .fridge: "Fridge"
+        case .freezer: "Freezer"
+        case .cupboard: "Cupboard"
+        }
+    }
 }
 
-// CloudKit-compatible: every property has a default, no unique constraints.
-@Model
-final class PantryItem {
-    var name: String = ""
-    var locationRaw: String = StorageLocation.fridge.rawValue
-    var quantity: String = ""      // free text from scans, e.g. "about 900 g"
+enum PantryUnit: String, Codable, CaseIterable, Identifiable, Sendable {
+    case count, g, kg, ml, l, pack, portion
+
+    var id: Self { self }
+
+    /// Label for pickers.
+    var title: String {
+        switch self {
+        case .count: "items"
+        case .g: "g"
+        case .kg: "kg"
+        case .ml: "ml"
+        case .l: "litres"
+        case .pack: "packs"
+        case .portion: "portions"
+        }
+    }
+
+    /// Parses loose unit text from Claude or Open Food Facts ("grams", "L", "cl" is not handled).
+    init?(loose text: String) {
+        switch text.trimmingCharacters(in: .whitespaces).lowercased() {
+        case "", "count", "item", "items", "x", "pcs", "piece", "pieces", "each": self = .count
+        case "g", "gram", "grams", "gr": self = .g
+        case "kg", "kilogram", "kilograms", "kilo", "kilos": self = .kg
+        case "ml", "millilitre", "millilitres", "milliliter", "milliliters": self = .ml
+        case "l", "litre", "litres", "liter", "liters": self = .l
+        case "pack", "packs", "packet", "packets", "bag", "bags", "box", "boxes", "tin", "tins", "can", "cans", "jar", "jars", "bottle", "bottles": self = .pack
+        case "portion", "portions", "serving", "servings": self = .portion
+        default: return nil
+        }
+    }
+}
+
+enum PantrySource: String, Codable, CaseIterable, Sendable {
+    case scan, barcode, manual
+}
+
+/// A pantry item as the app sees it: a plain value, safe to pass between actors.
+/// Stored as a `PantryItemEntity` in the household Core Data store (see docs/decisions.md).
+struct PantryItem: Identifiable, Hashable, Sendable {
+    var id = UUID()
+    var name: String
+    var location: StorageLocation
+    var quantity: Double = 1
+    var unit: PantryUnit = .count
     var useBy: Date?
-    var addedAt: Date = Date.now
+    var source: PantrySource = .manual
+    var addedAt: Date = .now
     var barcode: String?
 
-    var location: StorageLocation {
-        get { StorageLocation(rawValue: locationRaw) ?? .fridge }
-        set { locationRaw = newValue.rawValue }
+    /// "6", "900 g", "2 packs", "1.5 l".
+    var quantityText: String {
+        let number = quantity.formatted(.number.precision(.fractionLength(0...2)))
+        switch unit {
+        case .count: return number
+        case .g, .kg, .ml, .l: return "\(number) \(unit.rawValue)"
+        case .pack: return quantity == 1 ? "1 pack" : "\(number) packs"
+        case .portion: return quantity == 1 ? "1 portion" : "\(number) portions"
+        }
     }
+}
 
-    init(name: String, location: StorageLocation, quantity: String = "", useBy: Date? = nil) {
-        self.name = name
-        self.locationRaw = location.rawValue
-        self.quantity = quantity
-        self.useBy = useBy
-    }
+extension PantryItem {
+    static let samples: [PantryItem] = {
+        let day: TimeInterval = 86_400
+        let now = Date.now
+        return [
+            PantryItem(name: "Chicken thighs", location: .fridge, quantity: 6, useBy: now + day, source: .scan),
+            PantryItem(name: "Leeks", location: .fridge, quantity: 2, useBy: now + 2 * day, source: .scan),
+            PantryItem(name: "Double cream", location: .fridge, quantity: 300, unit: .ml, useBy: now + 3 * day, source: .barcode),
+            PantryItem(name: "Cheddar", location: .fridge, quantity: 200, unit: .g, useBy: now + 14 * day, source: .scan),
+            PantryItem(name: "Beef chilli (homemade)", location: .freezer, quantity: 2, unit: .portion, addedAt: now - 18 * day),
+            PantryItem(name: "Frozen peas", location: .freezer, quantity: 1, unit: .pack),
+            PantryItem(name: "Salmon fillets", location: .freezer, quantity: 2),
+            PantryItem(name: "Chopped tomatoes", location: .cupboard, quantity: 3, unit: .pack, source: .barcode),
+            PantryItem(name: "Basmati rice", location: .cupboard, quantity: 1, unit: .kg),
+        ]
+    }()
 }
