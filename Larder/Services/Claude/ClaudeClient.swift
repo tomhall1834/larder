@@ -54,19 +54,92 @@ struct ClaudeClient: Sendable {
     /// constrained to `schema` with structured outputs.
     func jsonReply(_ kind: ClaudeSpend.Kind, system: String, imageJPEG: Data, text: String, schemaJSON: Data,
                    effort: String = "medium", maxTokens: Int = 16_000) async throws(ClaudeError) -> String {
-        try await send(kind, system: system, image: imageJPEG, text: text, schemaJSON: schemaJSON,
-                       effort: effort, maxTokens: maxTokens)
+        let request = try buildRequest(Options(system: system, image: imageJPEG, text: text, schemaJSON: schemaJSON,
+                                               effort: effort, maxTokens: maxTokens))
+        return try await send(kind, request)
     }
 
-    /// Text-only version, for meal ideas.
+    /// Text-only version.
     func jsonReply(_ kind: ClaudeSpend.Kind, system: String, text: String, schemaJSON: Data,
                    effort: String = "medium", maxTokens: Int = 16_000) async throws(ClaudeError) -> String {
-        try await send(kind, system: system, image: nil, text: text, schemaJSON: schemaJSON,
-                       effort: effort, maxTokens: maxTokens)
+        let request = try buildRequest(Options(system: system, image: nil, text: text, schemaJSON: schemaJSON,
+                                               effort: effort, maxTokens: maxTokens))
+        return try await send(kind, request)
     }
 
-    private func send(_ kind: ClaudeSpend.Kind, system: String, image: Data?, text: String, schemaJSON: Data,
-                      effort: String, maxTokens: Int) async throws(ClaudeError) -> String {
+    /// Streams a text-only JSON reply (LARD-69, meal ideas). `onText` gets the reply so far each
+    /// time more arrives, so the caller can show results before the reply is finished.
+    /// No thinking (the answer starts straight away), and the system prompt is marked for
+    /// prompt caching so repeat requests skip re-reading it.
+    func streamJSONReply(_ kind: ClaudeSpend.Kind, system: String, text: String, schemaJSON: Data,
+                         effort: String, maxTokens: Int = 16_000,
+                         onText: @Sendable (String) async -> Void) async throws(ClaudeError) -> StreamResult {
+        let request = try buildRequest(Options(system: system, image: nil, text: text, schemaJSON: schemaJSON,
+                                               effort: effort, maxTokens: maxTokens,
+                                               stream: true, thinkingOff: true, cacheSystem: true))
+        let started = ContinuousClock.now
+        let bytes: URLSession.AsyncBytes
+        let response: URLResponse
+        do {
+            (bytes, response) = try await session.bytes(for: request)
+        } catch {
+            Self.log.error("Claude stream failed: \((error as? URLError)?.code.rawValue ?? -1, privacy: .public)")
+            throw .offline
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else {
+            var body = Data()
+            do { for try await byte in bytes { body.append(byte) } } catch {}
+            if let cost = ClaudeSpend.cost(fromResponse: body) { spend.add(kind, costMicros: cost) }
+            throw Self.error(forStatus: status)
+        }
+
+        var events = SSEAccumulator()
+        do {
+            for try await line in bytes.lines {
+                let before = events.text.count
+                events.consume(line: line)
+                if events.firstTextAt == nil, events.text.count > before { events.firstTextAt = ContinuousClock.now }
+                if events.text.count > before { await onText(events.text) }
+            }
+        } catch {
+            if let cost = events.costMicros { spend.add(kind, costMicros: cost) }
+            throw .offline
+        }
+        if let cost = events.costMicros { spend.add(kind, costMicros: cost) }
+
+        switch events.stopReason {
+        case "refusal": throw .refused
+        case "max_tokens": throw .truncated
+        default: break
+        }
+        if events.errored { throw .overloaded }
+        guard !events.text.isEmpty else { throw .unreadableReply }
+        return StreamResult(text: events.text, usage: events.usage,
+                            firstText: events.firstTextAt.map { $0 - started }, total: ContinuousClock.now - started)
+    }
+
+    struct StreamResult: Sendable {
+        let text: String
+        let usage: ClaudeSpend.Usage?
+        /// From sending the request to the first reply text, and to the end.
+        let firstText: Duration?
+        let total: Duration
+    }
+
+    private struct Options {
+        var system: String
+        var image: Data?
+        var text: String
+        var schemaJSON: Data
+        var effort: String
+        var maxTokens: Int
+        var stream = false
+        var thinkingOff = false
+        var cacheSystem = false
+    }
+
+    private func buildRequest(_ options: Options) throws(ClaudeError) -> URLRequest {
         guard spend.level() != .reached else { throw .spendLimitReached }
         let key: String
         do {
@@ -76,20 +149,22 @@ struct ClaudeClient: Sendable {
             throw .missingKey
         }
 
-        guard let schema = try? JSONSerialization.jsonObject(with: schemaJSON) else { throw .badResponse }
+        guard let schema = try? JSONSerialization.jsonObject(with: options.schemaJSON) else { throw .badResponse }
         var content: [[String: Any]] = []
-        if let image {
+        if let image = options.image {
             content.append(["type": "image", "source": ["type": "base64", "media_type": "image/jpeg",
                                                         "data": image.base64EncodedString()]])
         }
-        content.append(["type": "text", "text": text])
-        let body: [String: Any] = [
+        content.append(["type": "text", "text": options.text])
+        var body: [String: Any] = [
             "model": ClaudeConfig.model,
-            "max_tokens": maxTokens,
-            "system": system,
+            "max_tokens": options.maxTokens,
+            "system": options.cacheSystem
+                ? [["type": "text", "text": options.system, "cache_control": ["type": "ephemeral"]]] as Any
+                : options.system,
             "fallbacks": "default",
             "output_config": [
-                "effort": effort,
+                "effort": options.effort,
                 "format": ["type": "json_schema", "schema": schema],
             ],
             "messages": [[
@@ -97,6 +172,9 @@ struct ClaudeClient: Sendable {
                 "content": content,
             ]],
         ]
+        if options.stream { body["stream"] = true }
+        // Sonnet 5.5 thinks by default; "between_tools" turns that off (thinking "disabled" is a 400 on this model).
+        if options.thinkingOff { body["thinking"] = ["type": "between_tools"] }
 
         var request = URLRequest(url: ClaudeConfig.endpoint, timeoutInterval: 120)
         request.httpMethod = "POST"
@@ -109,7 +187,10 @@ struct ClaudeClient: Sendable {
         } catch {
             throw .badResponse
         }
+        return request
+    }
 
+    private func send(_ kind: ClaudeSpend.Kind, _ request: URLRequest) async throws(ClaudeError) -> String {
         let data: Data
         let response: URLResponse
         do {
@@ -123,16 +204,19 @@ struct ClaudeClient: Sendable {
         if let cost = ClaudeSpend.cost(fromResponse: data) { spend.add(kind, costMicros: cost) }
 
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        switch status {
-        case 200: break
-        case 401, 403: throw .invalidKey
-        case 429: throw .rateLimited
-        case 500...599: throw .overloaded
-        default:
-            Self.log.error("Claude returned HTTP \(status, privacy: .public)")
-            throw .badResponse
-        }
+        guard status == 200 else { throw Self.error(forStatus: status) }
         return try Self.replyText(from: data)
+    }
+
+    private static func error(forStatus status: Int) -> ClaudeError {
+        switch status {
+        case 401, 403: return .invalidKey
+        case 429: return .rateLimited
+        case 500...599: return .overloaded
+        default:
+            log.error("Claude returned HTTP \(status, privacy: .public)")
+            return .badResponse
+        }
     }
 
     /// Pulls the text out of a Messages API response, checking stop_reason first.
@@ -155,3 +239,52 @@ struct ClaudeClient: Sendable {
         return text
     }
 }
+
+/// Reads a Messages API event stream line by line: the reply text, the stop reason, and usage
+/// (input from `message_start`, output from the last `message_delta`). Pure, so it's tested.
+struct SSEAccumulator: Sendable {
+    private(set) var text = ""
+    private(set) var stopReason: String?
+    private(set) var model: String?
+    private(set) var errored = false
+    private var input: (tokens: Int, cacheWrite: Int?, cacheRead: Int?)?
+    private var outputTokens = 0
+    var firstTextAt: ContinuousClock.Instant?
+
+    mutating func consume(line: String) {
+        guard line.hasPrefix("data:") else { return }
+        let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+        guard let data = payload.data(using: .utf8),
+              let event = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        switch event["type"] as? String {
+        case "message_start":
+            let message = event["message"] as? [String: Any]
+            model = message?["model"] as? String
+            if let usage = message?["usage"] as? [String: Any] {
+                input = (usage["input_tokens"] as? Int ?? 0,
+                         usage["cache_creation_input_tokens"] as? Int,
+                         usage["cache_read_input_tokens"] as? Int)
+                outputTokens = usage["output_tokens"] as? Int ?? 0
+            }
+        case "content_block_delta":
+            let delta = event["delta"] as? [String: Any]
+            if delta?["type"] as? String == "text_delta", let piece = delta?["text"] as? String { text += piece }
+        case "message_delta":
+            if let reason = (event["delta"] as? [String: Any])?["stop_reason"] as? String { stopReason = reason }
+            if let output = (event["usage"] as? [String: Any])?["output_tokens"] as? Int { outputTokens = output }
+        case "error":
+            errored = true
+        default:
+            break
+        }
+    }
+
+    var usage: ClaudeSpend.Usage? {
+        guard let input else { return nil }
+        return ClaudeSpend.Usage(inputTokens: input.tokens, outputTokens: outputTokens,
+                                 cacheCreationInputTokens: input.cacheWrite, cacheReadInputTokens: input.cacheRead)
+    }
+
+    var costMicros: Int? { usage.map { ClaudeSpend.costMicros($0, servedBy: model) } }
+}
+

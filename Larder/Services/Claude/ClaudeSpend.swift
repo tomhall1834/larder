@@ -27,6 +27,19 @@ enum ClaudeSpend {
         let kind: Kind
         let costMicros: Int
         let at: Date
+        /// True when saved results were shown instead of calling Claude (LARD-69). Costs nothing.
+        var reused: Bool? = nil
+    }
+
+    /// Calls saved this month by reusing results, and roughly what they'd have cost
+    /// (the average of this month's real calls of that kind).
+    static func reused(_ kind: Kind, in records: [Record], now: Date, calendar: Calendar = .current) -> (count: Int, dollars: Double) {
+        let month = thisMonth(records, now: now, calendar: calendar).filter { $0.kind == kind }
+        let saved = month.filter { $0.reused == true }.count
+        let paid = month.filter { $0.reused != true }
+        guard !paid.isEmpty else { return (saved, 0) }
+        let average = Double(paid.reduce(0) { $0 + $1.costMicros }) / Double(paid.count)
+        return (saved, average * Double(saved) / 1_000_000)
     }
 
     /// Price per million tokens, in dollars.
@@ -153,6 +166,15 @@ final class ClaudeSpendLedger: Sendable {
                                                  to: ClaudeSpend.startOfMonth(date)) ?? date
             var all = load().filter { $0.at >= keepFrom }
             all.append(.init(kind: kind, costMicros: costMicros, at: date))
+            if let data = try? JSONEncoder().encode(all) { defaults.set(data, forKey: Self.recordsKey) }
+        }
+    }
+
+    /// Saved results were shown instead of a call.
+    func addReused(_ kind: ClaudeSpend.Kind, at date: Date = .now) {
+        lock.withLock {
+            var all = load()
+            all.append(.init(kind: kind, costMicros: 0, at: date, reused: true))
             if let data = try? JSONEncoder().encode(all) { defaults.set(data, forKey: Self.recordsKey) }
         }
     }

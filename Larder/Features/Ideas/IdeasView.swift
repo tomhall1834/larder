@@ -48,9 +48,8 @@ struct IdeasView: View {
             RecipeView(route: route)
         }
         .task {
-            if model.ideas.isEmpty, model.phase == .idle, !store.pantry.isEmpty {
-                model.refresh(pantry: store.pantry)
-            }
+            // Saved ideas if the pantry hasn't changed; otherwise a refresh (LARD-69).
+            model.open(pantry: store.pantry)
         }
         .alert("Couldn't add to the plan", isPresented: .constant(saveError != nil)) {
             Button("OK") { saveError = nil }
@@ -60,15 +59,47 @@ struct IdeasView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("What can I cook?")
-                .font(.larderSection)
-                .foregroundStyle(.ink)
-            Text(subtitle)
-                .font(.subheadline)
-                .foregroundStyle(.muted)
+        ScreenHeader {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("What can I cook?")
+                    .font(.larderSection)
+                    .foregroundStyle(.ink)
+                Text(subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.muted)
+            }
+            .accessibilityElement(children: .combine)
+        } actions: {
+            if !store.pantry.isEmpty {
+                Button { model.refresh(pantry: store.pantry) } label: {
+                    HeaderIcon(systemName: "arrow.clockwise")
+                }
+                .buttonStyle(.plain)
+                .disabled(model.isLoading)
+                .accessibilityLabel("New ideas")
+                .accessibilityHint("Asks Claude for fresh ideas")
+            }
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    /// Shown while the ideas on screen were made for an older pantry.
+    private var pantryChangedBanner: some View {
+        AdaptiveStack(spacing: 8) {
+            Label(model.isLoading ? "Pantry changed · updating ideas…" : "Pantry changed since these ideas",
+                  systemImage: "arrow.triangle.2.circlepath")
+                .font(.subheadline)
+                .foregroundStyle(.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if !model.isLoading {
+                Button("Refresh") { model.refresh(pantry: store.pantry) }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .frame(minHeight: 44)
+        .background(Color.infotint, in: .rect(cornerRadius: 14))
     }
 
     private var subtitle: String {
@@ -109,6 +140,7 @@ struct IdeasView: View {
             ContentUnavailableView("Nothing in the pantry yet", systemImage: "refrigerator",
                                    description: Text("Scan your fridge or add food by hand, then come back for ideas."))
         } else {
+            if model.pantryChanged, !model.ideas.isEmpty { pantryChangedBanner }
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(model.ideas) { idea in
                     IdeaCard(recipe: idea, pantry: store.pantry, addedOn: added[idea.id],
@@ -116,7 +148,7 @@ struct IdeasView: View {
                              open: { route = RecipeRoute(recipe: idea, planEntry: nil) })
                 }
                 if model.isLoading {
-                    ForEach(0..<(model.ideas.isEmpty ? 3 : 1), id: \.self) { _ in IdeaPlaceholder() }
+                    ForEach(0..<(model.ideas.isEmpty ? 3 : (model.pantryChanged ? 0 : 1)), id: \.self) { _ in IdeaPlaceholder() }
                 }
             }
             if case .failed(let message) = model.phase {

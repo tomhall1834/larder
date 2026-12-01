@@ -1,8 +1,9 @@
 import Foundation
 import Observation
 
-/// Meal ideas for this session. One model for the app, so ideas survive
-/// moving between Kitchen and Plan, and folding or unfolding the phone.
+/// Meal ideas. One model for the app, so ideas survive moving between Kitchen and Plan, and
+/// folding or unfolding the phone. Ideas are saved (LARD-69): opening the screen again shows
+/// the saved set with no Claude call, unless the pantry has changed since.
 @MainActor
 @Observable
 final class IdeasModel {
@@ -15,55 +16,131 @@ final class IdeasModel {
     private(set) var ideas: [Recipe] = []
     private(set) var phase: Phase = .idle
     private(set) var skipped = 0
+    /// The ideas on screen were made for an older pantry; a refresh is on its way or one tap away.
+    private(set) var pantryChanged = false
     var filters: Set<IdeaFilter> = [.useItUp]
     var servings = 2
 
     private let service: any MealIdeasService
+    private let cache: IdeasCache
+    private let spend: ClaudeSpendLedger
     private var task: Task<Void, Never>?
+    /// Which pantry, filters and servings the ideas on screen belong to.
+    private var shownKey: ShownKey?
+    /// Ideas streamed in by the current request, and which request that is.
+    private var streamed: [Recipe] = []
+    private var runID = UUID()
 
-    init(service: (any MealIdeasService)? = nil) {
-        self.service = service ?? (ClaudeFixtures.enabled("-LarderIdeasFixture")
-            ? FixtureMealIdeasService() : ClaudeMealIdeasService())
+    private struct ShownKey: Equatable {
+        var pantry: String
+        var filters: Set<IdeaFilter>
+        var servings: Int
+    }
+
+    init(service: (any MealIdeasService)? = nil, cache: IdeasCache? = nil, spend: ClaudeSpendLedger = .shared) {
+        self.service = service ?? Self.defaultService()
+        self.cache = cache ?? IdeasCache(file: service == nil ? IdeasCache.standardFile : nil)
+        self.spend = spend
+    }
+
+    private static func defaultService() -> any MealIdeasService {
+        if ClaudeFixtures.enabled("-LarderIdeasFixture") { return FixtureMealIdeasService() }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-LarderIdeasLegacy") { return LegacyMealIdeasService() }
+        #endif
+        return ClaudeMealIdeasService()
     }
 
     var isLoading: Bool { phase == .loading }
 
-    /// Fresh ideas, replacing the current ones.
+    /// Opening the screen, or changing a filter: saved ideas if they still fit, otherwise ask Claude.
+    /// A changed pantry shows the old ideas with a notice and refreshes; nothing refreshes on
+    /// pantry edits by themselves, only when the screen opens.
+    func open(pantry: [PantryItem]) {
+        guard !pantry.isEmpty else { return }
+        let key = ShownKey(pantry: PantryFingerprint.of(pantry), filters: filters, servings: servings)
+        if key == shownKey, !ideas.isEmpty || isLoading { return }
+
+        if let saved = cache.exact(pantry: key.pantry, filters: filters, servings: servings) {
+            task?.cancel()
+            ideas = saved.ideas
+            skipped = 0
+            pantryChanged = false
+            phase = .idle
+            shownKey = key
+            spend.addReused(.mealIdeas)
+            return
+        }
+        if let older = cache.latest(filters: filters, servings: servings) {
+            ideas = older.ideas
+            pantryChanged = true
+        } else {
+            ideas = []
+            pantryChanged = false
+        }
+        run(pantry: pantry, key: key, append: false)
+    }
+
+    /// Fresh ideas, replacing the current ones. Always asks Claude.
     func refresh(pantry: [PantryItem]) {
-        run(pantry: pantry, append: false)
+        guard !pantry.isEmpty else { return }
+        let key = ShownKey(pantry: PantryFingerprint.of(pantry), filters: filters, servings: servings)
+        run(pantry: pantry, key: key, append: false)
     }
 
     /// "More ideas": adds to the list without repeating what's there.
     func more(pantry: [PantryItem]) {
-        run(pantry: pantry, append: true)
+        let key = ShownKey(pantry: PantryFingerprint.of(pantry), filters: filters, servings: servings)
+        run(pantry: pantry, key: key, append: true)
     }
 
     func toggle(_ filter: IdeaFilter, pantry: [PantryItem]) {
         if filters.contains(filter) { filters.remove(filter) } else { filters.insert(filter) }
-        refresh(pantry: pantry)
+        open(pantry: pantry)
     }
 
-    private func run(pantry: [PantryItem], append: Bool) {
+    private func run(pantry: [PantryItem], key: ShownKey, append: Bool) {
         task?.cancel()
-        let request = IdeasRequest(pantry: pantry, servings: servings, filters: filters,
+        let request = IdeasRequest(pantry: pantry, servings: key.servings, filters: key.filters,
                                    alreadySuggested: append ? ideas.map(\.title) : [])
         let service = service
-        if !append { ideas = [] }
+        let previous = append ? ideas : []
+        // Old ideas stay on screen (marked as for an older pantry) until the first new one arrives.
+        if !append, !pantryChanged { ideas = [] }
         phase = .loading
+        shownKey = key
+        streamed = []
+        let id = UUID()
+        runID = id
         task = Task {
             do throws(MealIdeasError) {
-                let result = try await service.ideas(for: request)
-                guard !Task.isCancelled else { return }
-                ideas = append ? ideas + result.ideas : result.ideas
+                let result = try await service.ideas(for: request) { [weak self] recipe in
+                    await self?.receive(recipe, previous: previous, run: id)
+                }
+                guard !Task.isCancelled, runID == id else { return }
+                // Anything the stream didn't hand over (e.g. a fixture) is added here.
+                let final = previous + result.ideas
+                if ideas.map(\.id) != final.map(\.id) { ideas = final }
                 skipped = result.skipped
-                phase = result.ideas.isEmpty
-                    ? .failed(append ? "No more ideas this time. Try changing the filters."
-                                     : "Claude couldn't find a meal in what you have. Try fewer filters, or add more to the pantry.")
-                    : .idle
+                pantryChanged = false
+                if result.ideas.isEmpty {
+                    phase = .failed(append ? "No more ideas this time. Try changing the filters."
+                                           : "Claude couldn't find a meal in what you have. Try fewer filters, or add more to the pantry.")
+                } else {
+                    phase = .idle
+                    cache.save(ideas, pantry: key.pantry, filters: key.filters, servings: key.servings)
+                }
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, runID == id else { return }
                 phase = .failed(error.message)
             }
         }
+    }
+
+    private func receive(_ recipe: Recipe, previous: [Recipe], run: UUID) {
+        guard run == runID else { return }
+        streamed.append(recipe)
+        ideas = previous + streamed
+        pantryChanged = false
     }
 }

@@ -128,6 +128,16 @@ struct SettingsView: View {
                     .foregroundStyle(.muted)
             }
 
+            let reused = ClaudeSpend.reused(.mealIdeas, in: records, now: .now)
+            if reused.count > 0 {
+                LabeledContent("Saved meal ideas reused",
+                               value: reused.dollars > 0
+                                ? "\(reused.count)× · about \(ClaudeSpend.format(reused.dollars)) saved"
+                                : "\(reused.count)×")
+                    .font(.subheadline)
+                    .foregroundStyle(.muted)
+            }
+
             switch level {
             case .ok: EmptyView()
             case .warning:
