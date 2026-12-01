@@ -276,6 +276,9 @@ struct TodayView: View {
                 }
                 ForEach(logged) { entry in
                     HStack(spacing: 12) {
+                        if let photo = entry.photoJPEG {
+                            MealThumbnail(data: photo)
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.name)
                                 .font(.subheadline.weight(.medium))
@@ -382,4 +385,23 @@ struct TodayView: View {
         .environment(HealthModel.preview(HealthSnapshot()))
         .environment(HouseholdStore.preview())
         .modelContainer(PrivateStore.preview(withGoal: false, withLogs: false))
+}
+
+/// The meal photo on a logged row (LA-6), decoded small and off the main thread.
+private struct MealThumbnail: View {
+    let data: Data
+    @State private var image: UIImage?
+
+    var body: some View {
+        Color.seg
+            .frame(width: 40, height: 40)
+            .overlay {
+                if let image { Image(uiImage: image).resizable().scaledToFill() }
+            }
+            .clipShape(.rect(cornerRadius: 8))
+            .accessibilityHidden(true)
+            .task(id: data) {
+                image = await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 120, height: 120))
+            }
+    }
 }

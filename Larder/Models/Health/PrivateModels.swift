@@ -183,9 +183,12 @@ enum PrivateStore {
             context.insert(FoodLogEntry(name: "Porridge & banana", kcal: 380, proteinG: 12, carbsG: 64, fatG: 8,
                                         meal: "breakfast", source: "From your usuals",
                                         loggedAt: today.addingTimeInterval(8 * 3600)))
-            context.insert(FoodLogEntry(name: "Chicken & spinach wrap", kcal: 540, proteinG: 38, carbsG: 48, fatG: 18,
-                                        meal: "lunch", source: "Photo estimate",
-                                        loggedAt: today.addingTimeInterval(13 * 3600)))
+            let wrap = FoodLogEntry(name: "Chicken & spinach wrap", kcal: 540, proteinG: 38, carbsG: 48, fatG: 18,
+                                    meal: "lunch", source: "Photo estimate",
+                                    loggedAt: today.addingTimeInterval(13 * 3600))
+            wrap.confidence = "medium"
+            wrap.photoJPEG = FoodPhoto.jpeg(from: LogFoodModel.samplePhoto())
+            context.insert(wrap)
         }
         if withUsuals {
             for usual in Usual.samples { context.insert(usual) }
