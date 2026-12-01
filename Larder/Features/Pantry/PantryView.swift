@@ -25,6 +25,9 @@ struct PantryView: View {
             .searchable(text: $search, prompt: "Search \(store.pantry.count) items")
             .toolbar { addMenu }
             .safeAreaInset(edge: .top, spacing: 0) { filterChips }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !store.pantry.isEmpty { cookButton }
+            }
             .sheet(item: $editing) { item in
                 PantryItemEditor(item: item, mode: .edit, onSave: { edited in save { try store.update(edited) } },
                                  onDelete: { save { try store.delete(item.id) } })
@@ -45,6 +48,24 @@ struct PantryView: View {
             } message: {
                 Text(actionError ?? "")
             }
+    }
+
+    /// The design's main action: ideas from what's here, oldest things first.
+    private var cookButton: some View {
+        NavigationLink {
+            IdeasView()
+        } label: {
+            Text("What can I cook?")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.onaccent)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(Color.accent, in: .rect(cornerRadius: 14))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .background(Color.bg)
     }
 
     @ViewBuilder
