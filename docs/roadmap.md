@@ -46,5 +46,7 @@ Small gaps (confidence colour, Pantry's "What can I cook?", tap targets, portion
 - [ ] LA-4 (later, not started): boxes drawn on the scan photo around found and unsure items. Needs Claude to return bounding boxes.
 - [x] LA-5: Larder Watch app v1. Glance and complications for calories left and today's session, Start via the Workout app, and Mark done, synced over WatchConnectivity (docs/decisions.md section 9). Checked on the paired simulators: glance, circular and inline complications, mark-done round trip. Not yet checked: the rectangular complication on a face, Start in the Workout app, and a real Watch.
 - [x] LA-6: the meal photo as a small thumbnail on Today's logged rows.
+- [x] LA-7: release prep: version 1.0 and `tools/set-build-number.sh`, `RELEASE_NOTES.md`, `docs/testflight.md`, privacy manifests (iPhone, Watch, complications), clearer permission texts, and Settings → About. The app icon is still missing.
+- [ ] LA-8: accessibility pass: the largest text size on the folded Duo, VoiceOver labels, and the Watch at its largest text size.
 - Later, after household sync: "Running low" items added to the shopping list.
 - Not for now: several photos in one scan.

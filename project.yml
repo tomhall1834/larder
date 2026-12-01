@@ -10,6 +10,10 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     DEVELOPMENT_TEAM: "" # set your Apple Team ID here (then run `xcodegen generate`)
     TARGETED_DEVICE_FAMILY: "1" # iPhone only (including iPhone Duo)
+    # Version people see, and a build number that only goes up (tools/set-build-number.sh).
+    # The Watch app and its complications must match the iPhone app, so all targets share these.
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
 
     # iCloud sync switch, same pattern as Day Skipper. NO = SwiftData stays on
     # this device and the app is signed to run locally (no developer team
@@ -39,15 +43,19 @@ targets:
       path: Larder/Info.plist
       properties:
         CFBundleDisplayName: Larder
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false # HTTPS only
         UILaunchScreen:
           UIColorName: bg
         CKSharingSupported: true
         UIBackgroundModes: [remote-notification] # CloudKit change pushes
-        NSCameraUsageDescription: Scan your fridge, freezer and barcodes.
-        NSPhotoLibraryUsageDescription: Log a meal from a photo.
-        NSHealthShareUsageDescription: Read your weight, activity, steps and workouts to set your daily target and track your training.
-        NSHealthUpdateUsageDescription: Save the food you log to Apple Health.
-        NSRemindersFullAccessUsageDescription: Add your shopping list to Reminders.
+        NSCameraUsageDescription: Take photos of your fridge, freezer or a meal, and scan barcodes. Fridge and meal photos are sent to Claude to recognise the food.
+        # Only shown if the app ever reads the library directly; today it uses PhotosPicker, which needs no permission.
+        NSPhotoLibraryUsageDescription: Choose a photo of your fridge or a meal. The photo you choose is sent to Claude to recognise the food.
+        NSHealthShareUsageDescription: Read your weight, height, age, sex, activity, steps and workouts to set a safe daily calorie target and track your training.
+        NSHealthUpdateUsageDescription: Save the calories, protein, carbs and fat you log to Apple Health.
+        NSRemindersFullAccessUsageDescription: Add your shopping list to the Reminders list you choose. Larder never deletes reminders you made.
     settings:
       groups: [signing]
       base:
@@ -80,6 +88,8 @@ targets:
       path: LarderWatch/Info.plist
       properties:
         CFBundleDisplayName: Larder
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.tommyhall.Larder
     dependencies:
@@ -106,6 +116,8 @@ targets:
       path: LarderWatchWidgets/Info.plist
       properties:
         CFBundleDisplayName: Larder
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

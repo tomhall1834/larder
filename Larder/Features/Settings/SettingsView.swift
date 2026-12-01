@@ -18,6 +18,7 @@ struct SettingsView: View {
                 apiKeySection
                 householdSection
                 dataSourcesSection
+                aboutSection
             }
             .scrollContentBackground(.hidden)
             .background(Color.bg)
@@ -163,6 +164,27 @@ struct SettingsView: View {
             Text("Data sources")
         }
         .listRowBackground(Color.surface)
+    }
+
+    // MARK: About
+
+    /// "1.0 (build 42)", so you can tell which TestFlight build is installed.
+    private var aboutSection: some View {
+        Section {
+            LabeledContent("Version", value: Self.versionText)
+                .foregroundStyle(.ink)
+                .frame(minHeight: 44)
+        } header: {
+            Text("About")
+        }
+        .listRowBackground(Color.surface)
+    }
+
+    static var versionText: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(version) (build \(build))"
     }
 
     private func attribution(title: String, detail: String) -> some View {

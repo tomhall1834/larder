@@ -35,3 +35,7 @@ Put these in the asset catalogue as colour sets with Any and Dark appearances.
 - Bottom tabs: Kitchen, Plan, Shop, Today, Train.
 - Use-by labels: red for urgent, amber for soon, blue tint for fine.
 - Touch targets are at least 44 pt.
+
+## Apple Watch
+- watchOS ignores the dark (luminosity) variants in the asset catalogue, and the Watch is always dark. So the Watch app and complications use the system's semantic styles (`.primary`, `.secondary`, `.quaternary` for card backgrounds and ring tracks) plus the `accent` colour. They don't use the iPhone's `surface` or `ink` tokens. Approved by Design, 1 Dec 2026.
+- Complications use `.widgetAccentable()` and `Color.accent`, so tinted watch faces recolour them.
