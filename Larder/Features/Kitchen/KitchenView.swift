@@ -5,6 +5,7 @@ import SwiftUI
 struct KitchenView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openTab) private var openTab
     @SceneStorage("kitchen.showingSettings") private var showingSettings = false
     @SceneStorage("kitchen.showingPantry") private var showingPantry = false
@@ -58,7 +59,7 @@ struct KitchenView: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 10) {
+        ScreenHeader {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(Date.now.formatted(.dateTime.weekday(.wide))) · dinner for 2")
                     .font(.subheadline)
@@ -67,10 +68,12 @@ struct KitchenView: View {
                     .font(.larderTitle)
                     .foregroundStyle(.ink)
             }
-            Spacer(minLength: 0)
+        } actions: {
             Button { showingScan = true } label: {
                 Label("Scan", systemImage: "camera.viewfinder")
                     .font(.body.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize()
                     .foregroundStyle(Color.onaccent)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 44)
@@ -80,11 +83,7 @@ struct KitchenView: View {
             .buttonStyle(.plain)
             .accessibilityHint("Scan your fridge, freezer or cupboard")
             Button { showingSettings = true } label: {
-                Image(systemName: "gearshape")
-                    .font(.title3)
-                    .foregroundStyle(.ink)
-                    .frame(width: 44, height: 44)
-                    .background(Color.surface, in: .circle)
+                HeaderIcon(systemName: "gearshape")
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Settings")
@@ -153,7 +152,9 @@ struct KitchenView: View {
                           ? "Nothing in the pantry yet. Scan your fridge to start."
                           : "Nothing with a use-by date coming up.")
             } else {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                // One column at accessibility text sizes, so names aren't cut to a few letters.
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8),
+                                         count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
                     ForEach(soonItems) { item in
                         Button { showingPantry = true } label: {
                             VStack(alignment: .leading, spacing: 3) {
@@ -162,7 +163,7 @@ struct KitchenView: View {
                                      : item.name)
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(.ink)
-                                    .lineLimit(2)
+                                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                                     .multilineTextAlignment(.leading)
                                 Text(KitchenText.useSoonLabel(item.useBy))
                                     .font(.caption.weight(.semibold))
@@ -203,15 +204,15 @@ struct KitchenView: View {
                             openTab("plan")
                         }
                     } label: {
-                        HStack(spacing: 12) {
+                        AdaptiveStack(spacing: 12) {
                             Text(day.formatted(.dateTime.weekday(.abbreviated)))
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.muted)
-                                .frame(width: 40, alignment: .leading)
+                                .frame(minWidth: 40, alignment: .leading)
                             Text(entry?.title ?? "Nothing planned")
                                 .font(.subheadline)
                                 .foregroundStyle(entry?.recipe != nil ? Color.ink : Color.muted)
-                                .lineLimit(1)
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             if entry?.cookedAt != nil {
                                 Image(systemName: "checkmark.circle.fill")
@@ -220,6 +221,7 @@ struct KitchenView: View {
                             }
                         }
                         .frame(minHeight: 44)
+                        .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
@@ -236,7 +238,7 @@ struct KitchenView: View {
     private var shoppingCard: some View {
         let count = store.shopping.filter(\.isActive).count
         return Button { openTab("shop") } label: {
-            HStack(spacing: 12) {
+            AdaptiveStack(spacing: 12) {
                 Image(systemName: "cart")
                     .font(.title3)
                     .foregroundStyle(count == 0 ? Color.muted : Color.danger)
@@ -256,6 +258,7 @@ struct KitchenView: View {
                     .foregroundStyle(.accenttext)
             }
             .padding(.horizontal, 14)
+            .padding(.vertical, typeSize.isAccessibilitySize ? 12 : 0)
             .frame(minHeight: 52)
             .background(Color.surface, in: .rect(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.line, lineWidth: 1))
@@ -267,11 +270,11 @@ struct KitchenView: View {
     // MARK: Pieces
 
     private func sectionHeader(_ title: String, link: String, action: @escaping () -> Void) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        AdaptiveStack(alignment: .firstTextBaseline, spacing: 0) {
             Text(title)
                 .font(.headline)
                 .foregroundStyle(.ink)
-            Spacer()
+            Spacer(minLength: 8)
             Button(link, action: action)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.accenttext)
@@ -318,4 +321,12 @@ enum KitchenText {
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(ShoppingReminders())
         .preferredColorScheme(.dark)
+}
+
+#Preview("Kitchen · largest text") {
+    KitchenView()
+        .environment(HouseholdStore.preview(withPlan: true))
+        .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(ShoppingReminders())
+        .dynamicTypeSize(.accessibility5)
 }

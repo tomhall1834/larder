@@ -40,7 +40,7 @@ struct RecipeView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
-        .safeAreaInset(edge: .bottom) { cookedBar }
+        .safeAreaInset(edge: .bottom) { cookedBar.dynamicTypeSize(...DynamicTypeSize.accessibility1) }
         .background(Color.bg)
         .navigationTitle(entry.map { "\($0.day.formatted(.dateTime.weekday(.wide))) \($0.slot.singular)" } ?? "")
         .navigationBarTitleDisplayMode(.inline)

@@ -132,7 +132,7 @@ struct FitnessView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 10) {
+        ScreenHeader {
             VStack(alignment: .leading, spacing: 2) {
                 Text("This week's training")
                     .font(.larderTitle)
@@ -141,13 +141,9 @@ struct FitnessView: View {
                     .font(.subheadline)
                     .foregroundStyle(.muted)
             }
-            Spacer(minLength: 0)
+        } actions: {
             Button { showingProgress = true } label: {
-                Image(systemName: "chart.line.uptrend.xyaxis")
-                    .font(.title3)
-                    .foregroundStyle(.ink)
-                    .frame(width: 44, height: 44)
-                    .background(Color.surface, in: .circle)
+                HeaderIcon(systemName: "chart.line.uptrend.xyaxis")
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Progress")
@@ -157,11 +153,7 @@ struct FitnessView: View {
                 }
                 Button("Start again from week 1", systemImage: "arrow.counterclockwise") { confirmingRestart = true }
             } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.title3)
-                    .foregroundStyle(.ink)
-                    .frame(width: 44, height: 44)
-                    .background(Color.surface, in: .circle)
+                HeaderIcon(systemName: "slider.horizontal.3")
             }
             .accessibilityLabel("Plan settings")
             .confirmationDialog("Start the plan again from week 1?", isPresented: $confirmingRestart, titleVisibility: .visible) {
@@ -187,7 +179,7 @@ struct FitnessView: View {
         let done = planned.filter { TrainingPlanner.isDone($0, workouts: health.snapshot.workouts, marked: marked) }.count
         let active = health.snapshot.dailyActive.filter { $0.date >= start && $0.date < end }.map(\.value).reduce(0, +)
         let steps = StepsText.dailyAverage(health.snapshot.dailySteps, from: start, to: end)
-        return HStack(spacing: 8) {
+        return AdaptiveStack(spacing: 8) {
             tile("Done", "\(done) / \(planned.count)")
             tile("Active kcal", active > 0 ? Int(active.rounded()).formatted() : "–")
             tile("Steps avg", steps.map(StepsText.short) ?? "–")
@@ -227,11 +219,11 @@ struct FitnessView: View {
         return Button {
             openDay = day.date.timeIntervalSince1970
         } label: {
-            HStack(spacing: 12) {
+            AdaptiveStack(spacing: 12) {
                 Text(day.date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "en_GB"))))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.ink)
-                    .frame(width: 36, alignment: .leading)
+                    .frame(minWidth: 36, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.title)
                         .font(.subheadline.weight(.medium))
@@ -260,7 +252,8 @@ struct FitnessView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(day.date.formatted(.dateTime.weekday(.wide))), \(state.title), \(state.subtitle), \(state.tag)")
+        .accessibilityLabel([day.date.formatted(.dateTime.weekday(.wide)), state.title, state.subtitle, state.tag]
+            .filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(isToday ? .isSelected : [])
     }
 

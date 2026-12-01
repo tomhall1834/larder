@@ -13,6 +13,7 @@ struct LogFoodView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var model: LogFoodModel
     @State private var method: LogMethod
@@ -121,18 +122,21 @@ struct LogFoodView: View {
         let chips = UsualBook.chips(usuals)
         if !chips.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline) {
+                AdaptiveStack(alignment: .firstTextBaseline, spacing: 0) {
                     Text("YOUR USUALS · ONE TAP")
                         .font(.caption.weight(.semibold))
                         .tracking(0.5)
                         .foregroundStyle(.muted)
-                    Spacer()
+                    Spacer(minLength: 8)
                     NavigationLink("Edit") { UsualsView(meal: meal) }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.accenttext)
                         .frame(minHeight: 44)
                 }
-                FlowLayout(spacing: 8) {
+                // One per line at accessibility sizes, where chips become full-width cards.
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(FlowLayout(spacing: 8))
+                layout {
                     ForEach(chips) { usual in
                         UsualChip(usual: usual) { log(usual) }
                     }
@@ -157,7 +161,9 @@ struct LogFoodView: View {
     // MARK: Methods
 
     private var methods: some View {
-        HStack(spacing: 8) {
+        // Two by two at accessibility sizes, so each label still fits.
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8),
+                                 count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 8) {
             ForEach(LogMethod.allCases) { item in
                 let selected = method == item
                 Button {
@@ -170,7 +176,10 @@ struct LogFoodView: View {
                             .font(.title3)
                         Text(item.title)
                             .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                     }
+                    .padding(.horizontal, 4)
                     .foregroundStyle(selected ? Color.accenttext : Color.ink)
                     .frame(maxWidth: .infinity, minHeight: 64)
                     .background(Color.surface, in: .rect(cornerRadius: 14))
@@ -324,7 +333,7 @@ struct LogFoodView: View {
 
     private func choiceRow(_ title: String, detail: String, kcal: Int, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            AdaptiveStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.subheadline.weight(.medium))
@@ -362,7 +371,7 @@ struct LogFoodView: View {
                         .accessibilityLabel("Your meal photo")
                         .accessibilityAddTraits(.isImage)
                 }
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                AdaptiveStack(alignment: .firstTextBaseline, spacing: 10) {
                     TextField("Name", text: draftBinding(\.name), axis: .vertical)
                         .font(.headline)
                         .foregroundStyle(.ink)
@@ -374,7 +383,7 @@ struct LogFoodView: View {
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
                             .focused($focus, equals: .kcal)
-                            .frame(maxWidth: 80)
+                            .frame(maxWidth: typeSize.isAccessibilitySize ? 220 : 80)
                             .accessibilityLabel("Calories")
                         Text("kcal").font(.subheadline).foregroundStyle(.muted)
                     }
@@ -431,14 +440,20 @@ struct LogFoodView: View {
     private func amountControl(_ draft: LogDraft) -> some View {
         switch draft.candidate.amount {
         case .portion:
-            HStack(spacing: 8) {
+            // A row of four normally; two by two at accessibility sizes.
+            let large = typeSize.isAccessibilitySize
+            LazyVGrid(columns: large ? Array(repeating: GridItem(.flexible(), spacing: 8), count: 2)
+                                     : PortionChoice.multipliers.map { GridItem($0 == 1 ? .flexible() : .fixed(64), spacing: 8) },
+                      spacing: 8) {
                 ForEach(PortionChoice.multipliers, id: \.self) { value in
                     let selected = draft.quantity == value
                     Button { model.draft?.setQuantity(value) } label: {
                         Text(PortionChoice.label(value))
                             .font(.subheadline.weight(selected ? .semibold : .regular))
                             .foregroundStyle(Color.ink)
-                            .frame(maxWidth: value == 1 ? .infinity : 64, minHeight: 44)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                             .background(selected ? Color.accenttint : Color.clear, in: .rect(cornerRadius: 12))
                             .overlay {
                                 RoundedRectangle(cornerRadius: 12)
@@ -452,25 +467,33 @@ struct LogFoodView: View {
                 }
             }
         case .per100(let unit):
-            HStack(spacing: 8) {
-                ForEach([50.0, 100, 200], id: \.self) { value in
-                    Button("\(Int(value))") { model.draft?.setQuantity(value) }
-                        .font(.subheadline.weight(.semibold))
-                        .frame(minWidth: 44, minHeight: 44)
-                        .background(Color.seg, in: .rect(cornerRadius: 10))
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(Int(value)) \(unit)")
+            // The quick amounts, then the typed amount; stacked at accessibility sizes.
+            let large = typeSize.isAccessibilitySize
+            AdaptiveStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    ForEach([50.0, 100, 200], id: \.self) { value in
+                        Button("\(Int(value))") { model.draft?.setQuantity(value) }
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .padding(.horizontal, 6)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .background(Color.seg, in: .rect(cornerRadius: 10))
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(Int(value)) \(unit)")
+                    }
                 }
                 Spacer(minLength: 8)
-                TextField(unit, value: Binding(get: { Int(draft.quantity.rounded()) },
-                                               set: { model.draft?.setQuantity(Double($0)) }), format: .number)
-                    .keyboardType(.numberPad)
-                    .multilineTextAlignment(.trailing)
-                    .font(.body.monospacedDigit().weight(.semibold))
-                    .focused($focus, equals: .grams)
-                    .frame(width: 64)
-                    .accessibilityLabel("Amount in \(unit)")
-                Text(unit).foregroundStyle(.muted)
+                HStack(spacing: 8) {
+                    TextField(unit, value: Binding(get: { Int(draft.quantity.rounded()) },
+                                                   set: { model.draft?.setQuantity(Double($0)) }), format: .number)
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(large ? .leading : .trailing)
+                        .font(.body.monospacedDigit().weight(.semibold))
+                        .focused($focus, equals: .grams)
+                        .frame(width: large ? 160 : 64)
+                        .accessibilityLabel("Amount in \(unit)")
+                    Text(unit).foregroundStyle(.muted)
+                }
             }
         }
     }
@@ -503,6 +526,8 @@ struct LogFoodView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
         .background(Color.bg)
+        // A bar pinned over the form: capped so it can't cover it at the largest sizes.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     // MARK: Actions

@@ -20,7 +20,8 @@ struct ExerciseDiagram: View {
         }
         .aspectRatio(140 / 150, contentMode: .fit)
         .accessibilityElement()
-        .accessibilityLabel(Self.description(move))
+        .accessibilityAddTraits(.isImage)
+        .accessibilityLabel(Self.description(move, animated: !reduceMotion))
     }
 
     /// 0 → 1 → 0 over 2.4 seconds, eased.
@@ -63,20 +64,25 @@ struct ExerciseDiagram: View {
         }
     }
 
-    static func description(_ move: Exercise.Move) -> String {
-        switch move {
-        case .squat: "Animated diagram: squat, lowering hips back and down, then standing"
-        case .row: "Animated diagram: bent-over row, pulling the weight to the hip"
-        case .pushUp: "Animated diagram: push-up, lowering the chest and pushing back up"
-        case .deadlift: "Animated diagram: Romanian deadlift, hinging at the hips and standing tall"
-        case .plank: "Diagram: plank on forearms, body in a straight line"
-        case .lunge: "Animated diagram: reverse lunge, stepping back and lowering"
-        case .glute: "Animated diagram: glute bridge, lifting the hips from the floor"
-        case .press: "Animated diagram: overhead press"
-        case .walk, .cycle: "Animated diagram: walking at a brisk pace"
-        case .intervals: "Animated diagram: jumping jacks, arms and legs out and in"
-        case .stretch: "Animated diagram: gentle forward fold"
+    /// What VoiceOver reads. "Animated" only when it moves: the plank never does, and nothing
+    /// does with Reduce Motion on.
+    static func description(_ move: Exercise.Move, animated: Bool = true) -> String {
+        let kind = animated && move != .plank ? "Animated diagram" : "Diagram"
+        let what = switch move {
+        case .squat: "squat, lowering hips back and down, then standing"
+        case .row: "bent-over row, pulling the weight to the hip"
+        case .pushUp: "push-up, lowering the chest and pushing back up"
+        case .deadlift: "Romanian deadlift, hinging at the hips and standing tall"
+        case .plank: "plank on forearms, body in a straight line"
+        case .lunge: "reverse lunge, stepping back and lowering"
+        case .glute: "glute bridge, lifting the hips from the floor"
+        case .press: "overhead press, pushing the weights up above the head"
+        case .walk: "walking at a brisk pace"
+        case .cycle: "a walking figure, for an easy walk or cycle"
+        case .intervals: "jumping jacks, arms and legs out and in"
+        case .stretch: "gentle forward fold"
         }
+        return "\(kind): \(what)"
     }
 }
 

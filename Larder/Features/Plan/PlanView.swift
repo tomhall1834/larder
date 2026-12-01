@@ -129,6 +129,8 @@ struct PlanView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
         .background(Color.bg)
+        // A bar pinned over the list: capped so it can't cover the plan at the largest sizes.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     @ViewBuilder
@@ -214,7 +216,7 @@ private struct PlanRow: View {
     let pantry: [PantryItem]
 
     var body: some View {
-        HStack(spacing: 12) {
+        AdaptiveStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(day.formatted(.dateTime.weekday(.abbreviated)))
                     .font(.subheadline.weight(.semibold))
@@ -223,7 +225,7 @@ private struct PlanRow: View {
                     .font(.caption)
                     .foregroundStyle(.muted)
             }
-            .frame(width: 40, alignment: .leading)
+            .frame(minWidth: 40, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry?.title ?? "Empty")

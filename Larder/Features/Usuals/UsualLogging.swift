@@ -29,20 +29,27 @@ enum UsualLogging {
 struct UsualChip: View {
     let usual: Usual
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // At accessibility sizes a chip becomes a full-width card, so the whole name shows.
+        let large = typeSize.isAccessibilitySize
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         Button(action: action) {
-            HStack(spacing: 6) {
+            AdaptiveStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(usual.name).foregroundStyle(.ink)
-                Text(usual.kcal.formatted()).font(.caption.monospacedDigit()).foregroundStyle(.muted)
+                Text(large ? "\(usual.kcal.formatted()) kcal" : usual.kcal.formatted())
+                    .font(.caption.monospacedDigit()).foregroundStyle(.muted)
             }
             .font(.subheadline)
-            .lineLimit(1)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .background(Color.surface, in: .capsule)
-            .overlay(Capsule().strokeBorder(Color.line))
-            .contentShape(.capsule)
+            .lineLimit(large ? nil : 1)
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, large ? 16 : 12)
+            .padding(.vertical, large ? 10 : 0)
+            .frame(maxWidth: large ? .infinity : nil, minHeight: 44, alignment: .leading)
+            .background(Color.surface, in: shape)
+            .overlay(shape.strokeBorder(Color.line))
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Log \(usual.name), \(usual.kcal) kcal")

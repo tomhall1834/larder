@@ -250,7 +250,10 @@ struct ProgressScreen: View {
                         .font(.subheadline)
                         .foregroundStyle(.ink2)
                         .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 10) {
+                        // Says what the card is before the suggestion, as the buttons follow it.
+                        .accessibilityLabel("Two-week check-in. \(review.message)")
+                        .accessibilityAddTraits(.isHeader)
+                    AdaptiveStack(spacing: 10) {
                         if review.isChange {
                             Button("Use \(review.suggestedKcal.formatted()) kcal") { apply(review.suggestedKcal, to: goal) }
                                 .buttonStyle(.borderedProminent)

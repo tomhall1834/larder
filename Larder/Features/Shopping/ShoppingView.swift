@@ -42,7 +42,7 @@ struct ShoppingView: View {
                 }
             }
             .background(Color.bg)
-            .safeAreaInset(edge: .bottom) { remindersBar }
+            .safeAreaInset(edge: .bottom) { remindersBar.dynamicTypeSize(...DynamicTypeSize.accessibility1) }
             .toolbar(.hidden, for: .navigationBar)
         }
         .tint(.accent)
@@ -139,7 +139,7 @@ struct ShoppingView: View {
     }
 
     private var headerView: some View {
-        HStack(alignment: .top) {
+        ScreenHeader {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Shopping list")
                     .font(.larderTitle)
@@ -148,7 +148,7 @@ struct ShoppingView: View {
                     .font(.subheadline)
                     .foregroundStyle(.muted)
             }
-            Spacer()
+        } actions: {
             optionsMenu
         }
     }

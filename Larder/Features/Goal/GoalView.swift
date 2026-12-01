@@ -106,7 +106,7 @@ struct GoalView: View {
                     Button("Done") { focus = nil }
                 }
             }
-            .safeAreaInset(edge: .bottom) { saveBar }
+            .safeAreaInset(edge: .bottom) { saveBar.dynamicTypeSize(...DynamicTypeSize.accessibility1) }
         }
         .tint(.accent)
         .task {

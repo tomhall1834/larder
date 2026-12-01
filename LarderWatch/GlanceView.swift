@@ -59,6 +59,9 @@ struct GlanceView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(abs(remaining).formatted())
                         .font(.system(.title2, design: .rounded, weight: .bold).monospacedDigit())
+                        // "1,400" at the largest text sizes: shrink rather than wrap the number.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                     Text(remaining >= 0 ? "kcal left" : "above target")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -132,6 +135,13 @@ struct GlanceView: View {
     GlanceView()
         .environment(WatchModel(preview: WatchGlance(day: Calendar.current.startOfDay(for: .now), targetKcal: 1890,
                                                      eatenKcal: 2010, session: .hiit, status: .toDo, week: 3, sentAt: .now)))
+}
+
+#Preview("Glance · largest text") {
+    GlanceView()
+        .environment(WatchModel(preview: WatchGlance(day: Calendar.current.startOfDay(for: .now), targetKcal: 2400,
+                                                     eatenKcal: 1000, session: .strengthA, status: .toDo, week: 3, sentAt: .now)))
+        .dynamicTypeSize(.accessibility3)
 }
 
 #Preview("Glance · waiting") {

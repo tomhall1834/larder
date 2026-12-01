@@ -7,6 +7,9 @@ import SwiftUI
 struct TodayView: View {
     @Environment(HealthModel.self) private var health
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The ring grows with the text inside it, up to a size that still fits the folded Duo.
+    @ScaledMetric(relativeTo: .title) private var ringSize = 128.0
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \GoalRecord.createdAt, order: .reverse) private var goals: [GoalRecord]
     @Query private var logged: [FoodLogEntry]
@@ -61,7 +64,7 @@ struct TodayView: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 10) {
+        ScreenHeader {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Today")
                     .font(.larderTitle)
@@ -70,10 +73,12 @@ struct TodayView: View {
                     .font(.subheadline)
                     .foregroundStyle(.muted)
             }
-            Spacer(minLength: 0)
+        } actions: {
             Button { showingLog = true } label: {
                 Label("Log", systemImage: "plus")
                     .font(.body.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize()
                     .foregroundStyle(Color.onaccent)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 44)
@@ -83,11 +88,7 @@ struct TodayView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Log food")
             Button { showingGoal = true } label: {
-                Image(systemName: "target")
-                    .font(.title3)
-                    .foregroundStyle(.ink)
-                    .frame(width: 44, height: 44)
-                    .background(Color.surface, in: .circle)
+                HeaderIcon(systemName: "target")
             }
             .buttonStyle(.plain)
             .accessibilityLabel(goal == nil ? "Set your goal" : "Edit your goal")
@@ -108,7 +109,7 @@ struct TodayView: View {
     private var ringCard: some View {
         if let goal {
             let balance = DayBalance(target: goal.dailyTargetKcal, eaten: eaten)
-            HStack(spacing: 20) {
+            AdaptiveStack(spacing: 20) {
                 ZStack {
                     Circle().stroke(Color.linesoft, lineWidth: 12)
                     Circle()
@@ -125,8 +126,11 @@ struct TodayView: View {
                             .font(.caption)
                             .foregroundStyle(.muted)
                     }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(18)
                 }
-                .frame(width: 128, height: 128)
+                .frame(width: min(ringSize, 240), height: min(ringSize, 240))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(balance.spokenLabel)
 
@@ -176,7 +180,7 @@ struct TodayView: View {
     // MARK: Activity
 
     private var tiles: some View {
-        HStack(spacing: 10) {
+        AdaptiveStack(spacing: 10) {
             tile("Active (Watch)",
                  value: health.snapshot.todayActiveKcal.map { "\(Int($0.rounded()).formatted()) kcal" } ?? "–",
                  detail: GoalText.activeTileDetail)
@@ -209,7 +213,7 @@ struct TodayView: View {
             Text(detail)
                 .font(.caption)
                 .foregroundStyle(.muted)
-                .lineLimit(2, reservesSpace: true)
+                .lineLimit(typeSize.isAccessibilitySize ? 8 : 2, reservesSpace: !typeSize.isAccessibilitySize)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
@@ -238,11 +242,11 @@ struct TodayView: View {
 
     private func macroBar(_ name: String, eaten: Double, target: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
+            AdaptiveStack(spacing: 0) {
                 Text(name)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.ink)
-                Spacer()
+                Spacer(minLength: 8)
                 Text("\(Int(eaten.rounded())) / \(target) g")
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.muted)
@@ -275,7 +279,7 @@ struct TodayView: View {
                         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                 }
                 ForEach(logged) { entry in
-                    HStack(spacing: 12) {
+                    AdaptiveStack(spacing: 12) {
                         if let photo = entry.photoJPEG {
                             MealThumbnail(data: photo)
                         }
@@ -288,11 +292,13 @@ struct TodayView: View {
                                 .foregroundStyle(.muted)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(entry.kcal.formatted())
+                        // Stacked under the name at large sizes, so it needs its unit.
+                        Text(typeSize.isAccessibilitySize ? "\(entry.kcal.formatted()) kcal" : entry.kcal.formatted())
                             .font(.subheadline.monospacedDigit().weight(.semibold))
                             .foregroundStyle(.ink)
                     }
                     .frame(minHeight: 52)
+                    .padding(.vertical, typeSize.isAccessibilitySize ? 10 : 0)
                     .contentShape(.rect)
                     .accessibilityElement(children: .combine)
                     .contextMenu {
@@ -404,4 +410,12 @@ private struct MealThumbnail: View {
                 image = await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 120, height: 120))
             }
     }
+}
+
+#Preview("Today · largest text") {
+    TodayView()
+        .environment(HealthModel.preview())
+        .environment(HouseholdStore.preview(withPlan: true))
+        .modelContainer(PrivateStore.preview())
+        .dynamicTypeSize(.accessibility5)
 }
