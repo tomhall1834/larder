@@ -15,6 +15,7 @@ struct LarderApp: App {
     init() {
         privateStore = PrivateStore.makeContainer()
         PrivateStore.seedUsualsIfAsked(in: privateStore)
+        PrivateStore.seedTrainingIfAsked(in: privateStore)
     }
 
     var body: some Scene {
@@ -40,7 +41,7 @@ struct RootView: View {
             Tab("Plan", systemImage: "calendar", value: "plan") { PlanView() }
             Tab("Shop", systemImage: "cart", value: "shop") { ShoppingView() }
             Tab("Today", systemImage: "clock", value: "today") { TodayView() }
-            Tab("Train", systemImage: "dumbbell", value: "train") { placeholder("Fitness plan") }
+            Tab("Train", systemImage: "dumbbell", value: "train") { FitnessView() }
         }
         .tint(.accent)
         .environment(\.openTab, { tab = $0 })

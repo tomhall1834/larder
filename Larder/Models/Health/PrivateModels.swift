@@ -91,7 +91,7 @@ final class FoodLogEntry {
 /// the Core Data household store (docs/decisions.md, section 4).
 enum PrivateStore {
     static let cloudKitContainerID = "iCloud.com.tommyhall.Larder.Private"
-    static let schema = Schema([GoalRecord.self, FoodLogEntry.self, Usual.self])
+    static let schema = Schema([GoalRecord.self, FoodLogEntry.self, Usual.self, FitnessPlanRecord.self, SessionMark.self])
 
     @MainActor
     static func makeContainer(inMemory: Bool = false) -> ModelContainer {
@@ -122,9 +122,44 @@ enum PrivateStore {
         try? context.save()
     }
 
+    /// `-LarderTrainingFixture` (Debug only): a plan in week 3, with 8 weeks of goal and logging history.
+    @MainActor
+    static func seedTrainingIfAsked(in container: ModelContainer) {
+        guard ClaudeFixtures.enabled("-LarderTrainingFixture") else { return }
+        let context = container.mainContext
+        guard ((try? context.fetchCount(FetchDescriptor<FitnessPlanRecord>())) ?? 0) == 0 else { return }
+        seedTraining(in: context)
+        if ((try? context.fetchCount(FetchDescriptor<GoalRecord>())) ?? 0) == 0 {
+            let profile = BodyProfile(weightKg: 88.4, heightCm: 180, age: 35, sex: .male)
+            if case .success(let plan) = CalorieTarget.plan(profile: profile, goalWeightKg: 78, rate: .balanced,
+                                                              averageActiveKcal: 420) {
+                let start = Calendar.current.date(byAdding: .day, value: -52, to: .now) ?? .now
+                let goal = GoalRecord(profile: profile, goalWeightKg: 78, rate: .balanced, plan: plan, now: start)
+                goal.reviewAt = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now
+                context.insert(goal)
+            }
+        }
+        try? context.save()
+    }
+
+    @MainActor
+    private static func seedTraining(in context: ModelContext) {
+        let calendar = TrainingPlanner.calendar
+        let start = calendar.date(byAdding: .weekOfYear, value: -2, to: .now) ?? .now
+        context.insert(FitnessPlanRecord(startDate: start, sessionsPerWeek: 5))
+        // Logged days over 8 weeks, with gaps, so Progress has something to show.
+        let today = calendar.startOfDay(for: .now)
+        for back in 1...56 where back % 7 != 3 {
+            guard let day = calendar.date(byAdding: .day, value: -back, to: today) else { continue }
+            context.insert(FoodLogEntry(name: "Logged day", kcal: 1_780 + (back * 37) % 160, meal: "dinner",
+                                        source: "Sample", loggedAt: day.addingTimeInterval(19 * 3600)))
+        }
+    }
+
     /// In memory, with a goal and a day's logging, for previews.
     @MainActor
-    static func preview(withGoal: Bool = true, withLogs: Bool = true, withUsuals: Bool = true) -> ModelContainer {
+    static func preview(withGoal: Bool = true, withLogs: Bool = true, withUsuals: Bool = true,
+                        withTraining: Bool = true) -> ModelContainer {
         let container = makeContainer(inMemory: true)
         let context = container.mainContext
         if withGoal {
@@ -146,6 +181,7 @@ enum PrivateStore {
         if withUsuals {
             for usual in Usual.samples { context.insert(usual) }
         }
+        if withTraining { seedTraining(in: context) }
         return container
     }
 }

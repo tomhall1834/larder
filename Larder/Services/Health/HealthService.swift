@@ -19,6 +19,10 @@ struct HealthSnapshot: Equatable, Sendable {
     var averageActiveKcal: Double?
     var todayActiveKcal: Double?
     var todayWorkout: Workout?
+    /// Workouts in the last 8 weeks, for the training plan and Progress.
+    var workouts: [WorkoutRecord] = []
+    /// Active energy for each of the last 8 weeks' days.
+    var dailyActive: [DayValue] = []
 
     var averageWeightKg: Double? { WeightTrend.currentAverage(weights) }
     var age: Int? { birth.flatMap { CalorieTarget.age(birth: $0) } }
@@ -85,10 +89,13 @@ struct AppleHealth: HealthSource {
         async let average = averageDailyActive(days: 28)
         async let today = todayActive()
         async let workout = todayWorkout()
+        async let history = workouts(days: 63)
+        async let daily = dailyActive(days: 63)
         return await HealthSnapshot(weights: weights, heightCm: height,
                                     birth: try? store.dateOfBirthComponents(),
                                     sex: sex(), averageActiveKcal: average,
-                                    todayActiveKcal: today, todayWorkout: workout)
+                                    todayActiveKcal: today, todayWorkout: workout,
+                                    workouts: history, dailyActive: daily)
     }
 
     // MARK: Food
@@ -139,9 +146,12 @@ struct AppleHealth: HealthSource {
 
     // MARK: Reads
 
+    /// The last 9 weeks of weigh-ins, enough for 8 weekly averages.
     private func weights() async -> [WeightSample] {
-        let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.bodyMass))],
-                                            sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)], limit: 60)
+        let start = Calendar.current.date(byAdding: .day, value: -63, to: .now)
+        let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.bodyMass),
+                                                                         predicate: HKQuery.predicateForSamples(withStart: start, end: nil))],
+                                            sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)], limit: 500)
         let samples = (try? await query.result(for: store)) ?? []
         return samples.map { WeightSample(date: $0.endDate, kg: $0.quantity.doubleValue(for: .gramUnit(with: .kilo))) }
     }
@@ -176,6 +186,44 @@ struct AppleHealth: HealthSource {
         // A week of data at least, so one day doesn't set the target.
         guard totals.count >= 7 else { return nil }
         return totals.reduce(0, +) / Double(totals.count)
+    }
+
+    private func dailyActive(days: Int) async -> [DayValue] {
+        let calendar = Calendar.current
+        let end = Date.now
+        guard let start = calendar.date(byAdding: .day, value: -days, to: calendar.startOfDay(for: end)) else { return [] }
+        let query = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(.activeEnergyBurned),
+                                       predicate: HKQuery.predicateForSamples(withStart: start, end: end)),
+            options: .cumulativeSum, anchorDate: calendar.startOfDay(for: end), intervalComponents: DateComponents(day: 1))
+        guard let collection = try? await query.result(for: store) else { return [] }
+        return collection.statistics().compactMap { stats in
+            stats.sumQuantity().map { DayValue(date: stats.startDate, value: $0.doubleValue(for: .kilocalorie())) }
+        }
+    }
+
+    private func workouts(days: Int) async -> [WorkoutRecord] {
+        let start = Calendar.current.date(byAdding: .day, value: -days, to: .now)
+        let query = HKSampleQueryDescriptor(
+            predicates: [.workout(HKQuery.predicateForSamples(withStart: start, end: nil))],
+            sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)])
+        let workouts = (try? await query.result(for: store)) ?? []
+        return workouts.map { workout in
+            let fitnessPlus = (workout.metadata?[HKMetadataKeyAppleFitnessPlusSession] as? NSNumber)?.boolValue ?? false
+            return WorkoutRecord(start: workout.startDate, minutes: Int((workout.duration / 60).rounded()),
+                                 activity: Self.activity(workout.workoutActivityType), isFitnessPlus: fitnessPlus)
+        }
+    }
+
+    private static func activity(_ type: HKWorkoutActivityType) -> WorkoutActivity {
+        switch type {
+        case .traditionalStrengthTraining, .functionalStrengthTraining, .coreTraining, .crossTraining: .strength
+        case .highIntensityIntervalTraining, .mixedCardio, .kickboxing, .cardioDance: .hiit
+        case .walking, .hiking: .walk
+        case .running: .run
+        case .cycling, .handCycling: .cycle
+        default: .other
+        }
     }
 
     private func todayActive() async -> Double? {
@@ -228,10 +276,36 @@ extension HealthSnapshot {
         let weights = [84.9, 84.4, 84.8, 84.5, 84.3, 84.7].enumerated().map { index, kg in
             WeightSample(date: now.addingTimeInterval(-Double(index) * 86_400 - 3_600), kg: kg)
         }
-        return HealthSnapshot(weights: weights, heightCm: 180,
+        // 8 weeks of weigh-ins, coming down about 0.48 kg a week with day-to-day swings.
+        let swings: [Double] = [0.3, -0.2, 0.1, -0.3, 0.2, 0, -0.1]
+        let history: [WeightSample] = (7..<56).map { back in
+            let days = Double(back)
+            let kg: Double = 84.6 + days * 0.069 + swings[back % 7]
+            return WeightSample(date: now.addingTimeInterval(-days * 86_400 - 3_600), kg: (kg * 10).rounded() / 10)
+        }
+        let calendar = TrainingPlanner.calendar
+        let monday = TrainingPlanner.weekStart(for: now, calendar: calendar)
+        var workouts: [WorkoutRecord] = []
+        for week in 0..<8 {
+            guard let start = calendar.date(byAdding: .weekOfYear, value: -week, to: monday) else { continue }
+            let plan: [(Int, WorkoutActivity, Int, Bool)] = [(0, .strength, 32, false), (1, .walk, 44, false),
+                                                             (2, .hiit, 20, true), (4, .strength, 30, false), (5, .cycle, 58, false)]
+            for (offset, activity, minutes, plus) in plan where week > 0 || offset == 0 {
+                // A few missed ones, so it isn't perfect.
+                if (week + offset) % 6 == 5 { continue }
+                guard let day = calendar.date(byAdding: .day, value: offset, to: start), day <= now else { continue }
+                workouts.append(WorkoutRecord(start: day.addingTimeInterval(7 * 3600), minutes: minutes, activity: activity, isFitnessPlus: plus))
+            }
+        }
+        let daily: [DayValue] = (0..<56).map { back in
+            let date = calendar.startOfDay(for: now.addingTimeInterval(-Double(back) * 86_400))
+            return DayValue(date: date, value: Double(420 + (back * 53) % 240))
+        }
+        return HealthSnapshot(weights: weights + history, heightCm: 180,
                               birth: DateComponents(year: 1991, month: 3, day: 14), sex: .male,
                               averageActiveKcal: 420, todayActiveKcal: 520,
-                              todayWorkout: Workout(minutes: 32, name: "Strength training"))
+                              todayWorkout: Workout(minutes: 32, name: "Strength training"),
+                              workouts: workouts, dailyActive: daily)
     }
 }
 
