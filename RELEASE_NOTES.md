@@ -39,5 +39,5 @@ The first build, for Tommy and his wife only, through internal TestFlight testin
 - **Duo:** fold and unfold during a recipe and during logging.
 
 **Known gaps**
-- The app icon is not designed yet.
+- The app icon is a placeholder.
 - Fridge scans, meal photos and ideas need a Claude API key on each phone (Settings → Claude).

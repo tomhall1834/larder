@@ -46,7 +46,8 @@ Small gaps (confidence colour, Pantry's "What can I cook?", tap targets, portion
 - [ ] LA-4 (later, not started): boxes drawn on the scan photo around found and unsure items. Needs Claude to return bounding boxes.
 - [x] LA-5: Larder Watch app v1. Glance and complications for calories left and today's session, Start via the Workout app, and Mark done, synced over WatchConnectivity (docs/decisions.md section 9). Checked on the paired simulators: glance, circular and inline complications, mark-done round trip. Not yet checked: the rectangular complication on a face, Start in the Workout app, and a real Watch.
 - [x] LA-6: the meal photo as a small thumbnail on Today's logged rows.
-- [x] LA-7: release prep: version 1.0 and `tools/set-build-number.sh`, `RELEASE_NOTES.md`, `docs/testflight.md`, privacy manifests (iPhone, Watch, complications), clearer permission texts, and Settings → About. The app icon is still missing.
+- [x] LA-7: release prep: version 1.0 and `tools/set-build-number.sh`, `RELEASE_NOTES.md`, `docs/testflight.md`, privacy manifests (iPhone, Watch, complications), clearer permission texts, and Settings → About. LA-9 added a placeholder app icon.
 - [x] LA-8: accessibility pass. At accessibility text sizes, headers put their buttons under the title and rows, tiles and chips stack (`Larder/Design/ScreenHeader.swift`). Bars pinned at the bottom are capped at AX1. VoiceOver labels on the calorie ring, macro bars, check-in card and exercise diagrams. Checked at AX5 on the folded Duo: Kitchen, Today, Log food, Plan and Train. The Watch was checked at its largest size.
+- [x] LA-9: placeholder app icons, a storage jar in Larder colours, drawn by `tools/draw-placeholder-icon.swift`: iPhone light and dark, and the Watch. Design may replace them.
 - Later, after household sync: "Running low" items added to the shopping list.
 - Not for now: several photos in one scan.

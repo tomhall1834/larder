@@ -28,7 +28,7 @@ Larder is for personal use (see `README.md`), so use **internal testing only**. 
   - Health data, food logs, goals and weight stay on the phone, in Apple Health and in your own iCloud. They aren't collected.
 - [ ] **Export compliance:** `ITSAppUsesNonExemptEncryption = NO` is set (HTTPS only), so uploads skip the encryption question.
 - [ ] **Targets:** iPhone (including iPhone Duo) and the Apple Watch app. iPad isn't a supported destination; leave it that way.
-- [ ] **App icon:** `AppIcon` and `WatchIcon` are empty, and an upload without an icon is rejected. Add a 1024 px icon with no alpha channel to both before the first archive (see below).
+- [x] **App icon:** a placeholder is in place (see below).
 
 ### Turning on iCloud sync and household sharing
 
@@ -58,8 +58,8 @@ Larder is for personal use (see `README.md`), so use **internal testing only**. 
    - Repeat the deploy whenever a model gains a field.
 
 ## App icon
-- [ ] Add a 1024 px icon with no alpha channel to `Larder/Resources/Assets.xcassets/AppIcon.appiconset`.
-- [ ] Add the same artwork to `LarderWatch/WatchAssets.xcassets/WatchIcon.appiconset`. watchOS crops it to a circle, so keep the artwork inside that.
+- [x] 1024 px icons with no alpha channel: iPhone (light and dark) in `AppIcon.appiconset`, and the Watch in `WatchIcon.appiconset` (with the artwork kept inside the circle watchOS crops to).
+- [ ] They're placeholders: a storage jar in Larder's colours, drawn by `tools/draw-placeholder-icon.swift`. Replace them if Design supplies artwork.
 
 ## Every build
 - [ ] Update `RELEASE_NOTES.md`: what's new, what to test and any known gaps.
