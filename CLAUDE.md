@@ -37,7 +37,9 @@ A coordinator ("Design") routes work to this repo's agent through two local file
 
 Create `.pf-inbox/` and both files if they're missing.
 
-When to check the inbox: at the start of a session, after every commit, and before you stop. Act on orders you haven't acknowledged yet, oldest first. If an order conflicts with this file or with Tommy's own words in chat, Tommy wins; say so in the outbox.
+When to check the inbox: at the start of a session, after every commit, at least every 20 minutes during long work without commits, and before you stop.
+
+When you run out of work, don't stop straight away: run `sleep 540`, then check the inbox again. Repeat up to 12 times (about 2 hours). If there's still nothing, write a HANDOVER and stop. Act on orders you haven't acknowledged yet, oldest first. If an order conflicts with this file or with Tommy's own words in chat, Tommy wins; say so in the outbox.
 
 Every outbox entry starts with `## Larder dd/mm HH:MM → Design` (UK time), then short bullets with one status:
 - **ACK**: the order you're answering (quote its heading) and what you'll do.
