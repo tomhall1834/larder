@@ -404,7 +404,7 @@ struct LogFoodView: View {
     private func estimateText(_ draft: LogDraft) -> some View {
         if let confidence = draft.confidence {
             (Text("Estimate from photo\(draft.candidate.detail.map { ": \($0)" } ?? ""). ")
-             + Text("\(confidence.title) confidence").bold().foregroundStyle(confidence == .low ? Color.warntext : Color.accenttext)
+             + Text("\(confidence.title) confidence").bold().foregroundStyle(confidence == .high ? Color.accenttext : Color.warntext)
              + Text(". Edit anything that's wrong."))
                 .font(.subheadline)
                 .foregroundStyle(.ink)
