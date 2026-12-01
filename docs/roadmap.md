@@ -32,7 +32,7 @@
 - [x] Find out what Fitness+ links are possible (a specific workout, or just open the app). *Only the app: `fitnessapp://`, undocumented. See `docs/decisions.md`, section 7.*
 - [x] Plan generator: strength, cardio and rest, never two hard days in a row. *3, 4 or 5 sessions a week over an 8-week block; done comes from Apple Health workouts (Fitness+ ones by metadata) or "Mark as done"; missed sessions move to a later rest day only if that keeps hard days apart, otherwise they're dropped.*
 - [x] Workout screen with animated exercise diagrams, and start a workout on the Watch. *Stick-figure diagrams drawn in code (still with Reduce Motion). "Start on Watch" sends a WorkoutKit plan through Apple's preview sheet; no Larder watch app.*
-- [x] Progress: weekly averages and a two-weekly check-in. *Weight, calories and activity over 8 weeks; the check-in suggests ±100 kcal, never below the floor or past 1 kg a week, and the person chooses.*
+- [x] Progress: weekly averages and a two-weekly check-in. *Weight, calories and activity over 8 weeks; the check-in suggests ±100 kcal, never below the floor or past 1 kg a week, and the person chooses. The card was checked on the Duo for the on-track case (folded and open, light and dark); the "Use / Keep" case is covered by unit tests only.*
 
 ### Still to do for Milestone 3
 - On a real phone with a paired Watch: sending a workout with "Start on Watch", and Fitness+ workouts being recognised from Health.

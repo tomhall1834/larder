@@ -309,3 +309,14 @@ struct ProgressScreen: View {
         .environment(HealthModel.preview(HealthSnapshot()))
         .modelContainer(PrivateStore.preview(withGoal: false, withLogs: false, withTraining: false))
 }
+
+#Preview("Progress · check-in due · dark") {
+    let container = PrivateStore.preview()
+    if let goal = try? container.mainContext.fetch(FetchDescriptor<GoalRecord>()).first {
+        goal.reviewAt = .now.addingTimeInterval(-86_400)
+    }
+    return NavigationStack { ProgressScreen() }
+        .environment(HealthModel.preview())
+        .modelContainer(container)
+        .preferredColorScheme(.dark)
+}
