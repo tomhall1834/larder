@@ -107,3 +107,21 @@ CKSyncEngine would keep one persistence framework, but for two people and a few 
 - **One tap logs straight away** (chips on Log food and the + on Your usuals). A mistaken tap is undone by deleting the entry on Today, which also removes it from Health.
 - **"Save as a usual"** is on by default for photo and barcode entries (as the design says) and off for search and the plan. Log food shows the four most-used usuals as chips; the design shows four.
 - **Today report:** the design's Today screen *is* the intake report (target, eaten, activity, macros, logged list, note), and it was built in 2a/2b. 2c adds "From your usuals" entries and "Save as a usual" on logged items. There's no separate end-of-day report in the designs, so none was built.
+
+## 7. Fitness+ links and starting workouts on the Watch (1 Dec 2026)
+
+**Question:** can a Larder plan session link to a specific Apple Fitness+ workout, or only open the app? And how does "Start on Watch" work without our own watchOS app?
+
+**What I found**
+
+- **No public link to a specific Fitness+ workout.** Apple documents no URL, universal link or API for opening one. The Developer Forums thread on Fitness+ metadata (thread 775322) got the Apple DTS reply that there's no public way to look a workout up, and to file feedback. SharePlay sharing is in-app only. I didn't find any `fitness.apple.com` workout link format, and I won't guess one.
+- **Opening the Fitness app is possible, but undocumented.** The Fitness app (`com.apple.Fitness`) declares the URL schemes `fitnessapp` and `fitnessapp-settings` (read from its Info.plist in the iOS 18.1 and 26.5 simulator runtimes). `fitnessapp://` opened Fitness on my iPhone Duo simulator (iOS 27.2). It's not an Apple-documented API, so it could stop working; App Review allows opening another app's URL scheme.
+- **Recognising a finished Fitness+ workout is possible.** HealthKit workouts carry `HKMetadataKeyAppleFitnessPlusSession` (and, from iOS 18.2, `HKMetadataKeyAppleFitnessPlusCatalogIdentifier`). We already read workouts, so no new permission is needed.
+- **"Start on Watch" without a watch app: WorkoutKit.** From the iOS 27.2 SDK: `CustomWorkout(activity:location:displayName:warmup:blocks:cooldown:)` with `IntervalBlock`/`IntervalStep`/`WorkoutStep(goal:displayName:)`, wrapped in `WorkoutPlan(.custom(...))`. On iPhone, the SwiftUI modifier `.workoutPreview(_:isPresented:)` shows Apple's sheet that sends it to the Workout app on the Watch; `WorkoutScheduler.shared.schedule(_:at:)` (after `requestAuthorization()`) adds it to the Watch's schedule. `openInWorkoutApp()` is watchOS only. iOS 17+, so fine with our iOS 18 minimum. `HKHealthStore.startWatchApp(with:)` was rejected because it needs our own watchOS app.
+
+**Decision**
+
+- **Fitness+ sessions** in the plan name the type and length (e.g. "HIIT · 20 min"), and **"Open Fitness+"** opens the Fitness app with `fitnessapp://`. If that fails, Larder says "Open the Fitness app and choose a 20-minute HIIT workout" instead of failing silently. No links to specific workouts.
+- **"Start on Watch"** builds a WorkoutKit custom workout (one step per exercise, with rest between sets, or a timed walk or cycle) and shows `.workoutPreview`. Larder's own watchOS app is not needed.
+- **Done** comes from Apple Health: a workout of the right kind that day ticks the session (Fitness+ ones by the metadata key), or the person taps "Mark as done".
+- Revisit if Apple publishes a Fitness+ API.
