@@ -259,3 +259,49 @@ struct PlanStoreTests {
         #expect(store.plan[0].day == days[3])
     }
 }
+
+struct DefrostReminderTests {
+    let salmon = PantryItem(name: "Salmon fillets", location: .freezer, quantity: 2)
+    let chilli = PantryItem(name: "Beef chilli (homemade)", location: .freezer, quantity: 2, unit: .portion)
+    let peas = PantryItem(name: "Frozen peas", location: .freezer, quantity: 1, unit: .pack)
+    let leeks = PantryItem(name: "Leeks", location: .fridge, quantity: 2)
+
+    var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/London")!
+        return calendar
+    }
+
+    /// Tuesday 1 December 2026, 10:00.
+    var now: Date { calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 10))! }
+
+    func day(_ offset: Int) -> Date {
+        calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now))!
+    }
+
+    func line(_ names: [String], on offset: Int) -> String? {
+        RecipeMatching.defrostLine(names.map { Ingredient(name: $0, quantity: 1) }, in: [salmon, chilli, peas, leeks],
+                                   cookingOn: day(offset), now: now, calendar: calendar)
+    }
+
+    @Test func defrostsTheNightBefore() {
+        #expect(line(["Salmon fillets"], on: 2) == "Salmon fillets from the freezer: defrost Wednesday night")
+        #expect(line(["Salmon fillets"], on: 6) == "Salmon fillets from the freezer: defrost Sunday night")
+    }
+
+    @Test func tomorrowIsTonightAndTodayIsNow() {
+        #expect(line(["Salmon"], on: 1) == "Salmon fillets from the freezer: defrost tonight")
+        #expect(line(["Salmon"], on: 0) == "Salmon fillets from the freezer: defrost now")
+    }
+
+    @Test func listsEveryFreezerItemOnceWithoutBrackets() {
+        #expect(line(["Beef chilli", "Salmon fillets", "Salmon"], on: 3)
+                == "Beef chilli and salmon fillets from the freezer: defrost Thursday night")
+    }
+
+    @Test func noReminderForFridgeItemsOrThingsCookedFromFrozen() {
+        #expect(line(["Leeks", "Frozen peas"], on: 2) == nil)
+        #expect(line(["Puff pastry"], on: 2) == nil)
+        #expect(RecipeMatching.toDefrost([Ingredient(name: "Peas")], in: [peas]).isEmpty)
+    }
+}

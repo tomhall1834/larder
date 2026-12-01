@@ -232,6 +232,12 @@ private struct PlanRow: View {
                 Text(note)
                     .font(.caption)
                     .foregroundStyle(noteColour)
+                if let defrost {
+                    Label(defrost, systemImage: "snowflake")
+                        .labelStyle(DefrostLabelStyle())
+                        .font(.caption)
+                        .foregroundStyle(.muted)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -244,7 +250,13 @@ private struct PlanRow: View {
         .frame(minHeight: 46)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide).day())): \(entry?.title ?? "nothing planned"). \(note)")
+        .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide).day())): \(entry?.title ?? "nothing planned"). \(note)\(defrost.map { ". \($0)" } ?? "")")
+    }
+
+    /// "Salmon fillets from the freezer: defrost Tuesday night", until it's cooked.
+    private var defrost: String? {
+        guard let entry, let recipe = entry.recipe, entry.cookedAt == nil else { return nil }
+        return RecipeMatching.defrostLine(recipe.ingredients, in: pantry, cookingOn: day)
     }
 
     private var note: String {
@@ -258,6 +270,16 @@ private struct PlanRow: View {
         guard let entry, entry.recipe != nil else { return .muted }
         if entry.cookedAt != nil { return .accenttext }
         return note == "Nothing to buy" ? .muted : .dangertext
+    }
+}
+
+/// A small snowflake before the text, aligned to its first line.
+private struct DefrostLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            configuration.icon.imageScale(.small).accessibilityHidden(true)
+            configuration.title
+        }
     }
 }
 

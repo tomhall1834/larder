@@ -110,6 +110,46 @@ enum RecipeMatching {
         return buy.isEmpty ? "Nothing to buy" : "Buy: " + buy.joined(separator: ", ")
     }
 
+    /// Freezer items this recipe uses that need defrosting first. Items named "Frozen …"
+    /// (peas, mixed veg) are cooked from frozen, so they're left out.
+    static func toDefrost(_ ingredients: [Ingredient], in pantry: [PantryItem]) -> [PantryItem] {
+        var seen = Set<UUID>()
+        return ingredients.compactMap { ingredient -> PantryItem? in
+            guard case .have(let item) = status(of: ingredient, in: pantry),
+                  item.location == .freezer,
+                  !normalised(item.name).hasPrefix("frozen"),
+                  seen.insert(item.id).inserted else { return nil }
+            return item
+        }
+    }
+
+    /// "Salmon fillets from the freezer: defrost Tuesday night", for a meal planned on `day`.
+    /// Defrost the night before; for tonight's meal it's "defrost now". Nil when nothing needs it.
+    static func defrostLine(_ ingredients: [Ingredient], in pantry: [PantryItem], cookingOn day: Date,
+                            now: Date = .now, calendar: Calendar = .current) -> String? {
+        let items = toDefrost(ingredients, in: pantry)
+        guard !items.isEmpty else { return nil }
+        let names = items.enumerated().map { index, item in
+            let name = item.name.replacing(/\s*\(.*?\)/, with: "").trimmingCharacters(in: .whitespaces)
+            return index == 0 ? name : name.lowercased()
+        }
+        let today = calendar.startOfDay(for: now)
+        let cookDay = calendar.startOfDay(for: day)
+        let daysAhead = calendar.dateComponents([.day], from: today, to: cookDay).day ?? 0
+        let when: String
+        switch daysAhead {
+        case ...0: when = "defrost now"
+        case 1: when = "defrost tonight"
+        default:
+            let nightBefore = calendar.date(byAdding: .day, value: -1, to: cookDay) ?? cookDay
+            var style = Date.FormatStyle().weekday(.wide)
+            style.calendar = calendar
+            style.timeZone = calendar.timeZone
+            when = "defrost \(nightBefore.formatted(style)) night"
+        }
+        return "\(names.formatted(.list(type: .and))) from the freezer: \(when)"
+    }
+
     /// Lower-cased, diacritics folded, simple plural "s" dropped from each word,
     /// and brackets removed: "Leeks (trimmed)" → "leek".
     static func normalised(_ name: String) -> String {
