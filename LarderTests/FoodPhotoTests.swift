@@ -27,6 +27,22 @@ struct FoodPhotoTests {
         #expect(oats.entry(meal: .breakfast, photo: photo).photoJPEG == nil)
     }
 
+    /// Meal photos and food logs are private: the shared household schema must never hold them.
+    @Test func sharedHouseholdSchemaHasNoPhotoOrFoodLogFields() {
+        let entities = HouseholdSchema.model.entities
+        #expect(!entities.isEmpty)
+        for entity in entities {
+            #expect(!(entity.name ?? "").lowercased().contains("foodlog"), "\(entity.name ?? "") looks like a food log")
+            for (name, attribute) in entity.attributesByName {
+                let lowered = name.lowercased()
+                #expect(!lowered.contains("photo") && !lowered.contains("image") && !lowered.contains("jpeg"),
+                        "\(entity.name ?? "").\(name) looks like a photo field")
+                #expect(attribute.attributeType != .binaryDataAttributeType || !attribute.allowsExternalBinaryDataStorage,
+                        "\(entity.name ?? "").\(name) stores external binary data")
+            }
+        }
+    }
+
     @Test func pruneClearsOldPhotosButKeepsTheEntries() throws {
         let container = PrivateStore.makeContainer(inMemory: true)
         let context = container.mainContext
