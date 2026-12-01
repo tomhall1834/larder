@@ -14,6 +14,7 @@ struct UsualsView: View {
     @State private var editing: EditTarget?
     @State private var logged: String?
     @State private var problem: String?
+    @State private var deleting: Usual?
 
     init(meal: Meal = .likely()) {
         _meal = State(initialValue: meal)
@@ -209,9 +210,17 @@ struct UsualsView: View {
         .contextMenu {
             Button("Log as \(meal.rawValue)", systemImage: "plus") { log(usual) }
             Button("Edit", systemImage: "pencil") { editing = .existing(usual) }
-            Button("Delete", systemImage: "trash", role: .destructive) { delete(usual) }
+            Button("Delete", systemImage: "trash", role: .destructive) { deleting = usual }
         }
-        .accessibilityAction(named: "Delete") { delete(usual) }
+        .accessibilityAction(named: "Delete") { deleting = usual }
+        .confirmationDialog("Delete \(usual.name)?",
+                            isPresented: Binding(get: { deleting?.id == usual.id },
+                                                 set: { if !$0 { deleting = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { delete(usual) }
+        } message: {
+            Text("Anything you've already logged stays in your log.")
+        }
     }
 
     private var emptyState: some View {
@@ -246,6 +255,7 @@ struct UsualsView: View {
     }
 
     private func delete(_ usual: Usual) {
+        deleting = nil
         context.delete(usual)
         try? context.save()
     }
