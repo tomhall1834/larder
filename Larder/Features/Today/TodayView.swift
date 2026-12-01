@@ -32,13 +32,14 @@ struct TodayView: View {
                     if sizeClass == .regular {
                         HStack(alignment: .top, spacing: 20) {
                             VStack(alignment: .leading, spacing: 14) { ringCard; tiles; macros }
-                            VStack(alignment: .leading, spacing: 14) { loggedList; note }
+                            VStack(alignment: .leading, spacing: 14) { loggedList; progressLink; note }
                         }
                     } else {
                         ringCard
                         tiles
                         macros
                         loggedList
+                        progressLink
                         note
                     }
                 }
@@ -317,6 +318,39 @@ struct TodayView: View {
         context.delete(entry)
         try? context.save()
         Task { await health.remove(healthID: healthID) }
+    }
+
+    /// Progress is also on the Train tab; the design reaches it from Today too.
+    private var progressLink: some View {
+        NavigationLink {
+            ProgressScreen()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "chart.line.uptrend.xyaxis")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.accenttext)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Progress")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.ink)
+                    Text("Weekly averages and check-ins")
+                        .font(.caption)
+                        .foregroundStyle(.muted)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.muted)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens your weekly averages")
     }
 
     private var note: some View {

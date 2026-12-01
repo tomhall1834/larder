@@ -40,7 +40,7 @@
 
 ## Polish from the design gap pass (1 Dec 2026)
 Small gaps (confidence colour, Pantry's "What can I cook?", tap targets, portion style) are fixed. Decided by Design:
-- [ ] LA-1: a "Progress" link on Today.
+- [x] LA-1: a "Progress" link on Today, under the logged list (right column unfolded).
 - [ ] LA-2: plan rows remind you to defrost freezer ingredients (e.g. "Defrost Tuesday night"), as well as the buy line.
 - [ ] LA-3: a photo thumbnail on the Log food result card, kept on this phone with the private log entry.
 - [ ] LA-4 (later, not started): boxes drawn on the scan photo around found and unsure items. Needs Claude to return bounding boxes.
