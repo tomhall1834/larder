@@ -19,6 +19,7 @@ struct LarderApp: App {
         PrivateStore.tidy(privateStore)
         PrivateStore.seedUsualsIfAsked(in: privateStore)
         PrivateStore.seedTrainingIfAsked(in: privateStore)
+        ClaudeSpendLedger.seedIfAsked()
     }
 
     var body: some Scene {

@@ -78,7 +78,7 @@ struct ClaudeFoodPhotoService: FoodPhotoService {
         }
         let reply: String
         do {
-            reply = try await client.jsonReply(system: prompt, imageJPEG: jpeg,
+            reply = try await client.jsonReply(.foodPhoto, system: prompt, imageJPEG: jpeg,
                                                text: "Estimate this portion.", schemaJSON: schema)
         } catch {
             throw .claude(error)

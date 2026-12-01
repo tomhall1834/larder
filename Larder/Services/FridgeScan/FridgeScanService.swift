@@ -30,7 +30,7 @@ struct ClaudeFridgeScanService: FridgeScanService {
         }
         let reply: String
         do {
-            reply = try await client.jsonReply(system: prompt, imageJPEG: jpeg,
+            reply = try await client.jsonReply(.fridgeScan, system: prompt, imageJPEG: jpeg,
                                                text: "This photo is of my \(location.title.lowercased()). List the food you can see.",
                                                schemaJSON: schema)
         } catch {

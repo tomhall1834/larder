@@ -5,17 +5,22 @@ struct SettingsView: View {
     @State private var household: HouseholdModel
     @State private var confirmingRemove = false
     @FocusState private var keyFieldFocused: Bool
+    @AppStorage(ClaudeSpend.limitKey) private var monthlyLimit = ClaudeSpend.defaultLimit
+    private let spendLedger: ClaudeSpendLedger
     @Environment(\.dismiss) private var dismiss
 
-    init(model: SettingsModel = SettingsModel(), household: HouseholdModel = HouseholdModel()) {
+    init(model: SettingsModel = SettingsModel(), household: HouseholdModel = HouseholdModel(),
+         spendLedger: ClaudeSpendLedger = .shared) {
         _model = State(initialValue: model)
         _household = State(initialValue: household)
+        self.spendLedger = spendLedger
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 apiKeySection
+                spendSection
                 householdSection
                 dataSourcesSection
                 aboutSection
@@ -97,6 +102,55 @@ struct SettingsView: View {
             }
         }
         .listRowBackground(Color.surface)
+    }
+
+    // MARK: Claude spending (LARD-68)
+
+    private var spendSection: some View {
+        let records = spendLedger.records()
+        let spent = ClaudeSpend.monthToDate(records, now: .now)
+        let byKind = ClaudeSpend.byKind(records, now: .now)
+        let level = ClaudeSpend.level(spent: spent, limit: monthlyLimit)
+        return Section {
+            Picker("Monthly limit", selection: $monthlyLimit) {
+                ForEach(limitChoices, id: \.self) { value in
+                    Text(ClaudeSpend.format(value)).tag(value)
+                }
+            }
+            .frame(minHeight: 44)
+
+            LabeledContent("Spent this month", value: ClaudeSpend.format(spent))
+                .frame(minHeight: 44)
+
+            ForEach(ClaudeSpend.Kind.allCases, id: \.self) { kind in
+                LabeledContent(kind.title, value: ClaudeSpend.format(byKind[kind] ?? 0))
+                    .font(.subheadline)
+                    .foregroundStyle(.muted)
+            }
+
+            switch level {
+            case .ok: EmptyView()
+            case .warning:
+                Label("You've used over 80% of this month's limit.", systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(.warntext)
+            case .reached:
+                Label("Limit reached. Scans, meal photos and meal ideas are paused until the 1st, or until you raise the limit.",
+                      systemImage: "pause.circle")
+                    .font(.footnote)
+                    .foregroundStyle(.dangertext)
+            }
+        } header: {
+            Text("Claude spending")
+        } footer: {
+            Text("An estimate from Anthropic's prices for each call, in US dollars as Anthropic bills. Resets on the 1st of each month. Kept on this phone only.")
+                .foregroundStyle(.muted)
+        }
+        .listRowBackground(Color.surface)
+    }
+
+    private var limitChoices: [Double] {
+        Array(Set(ClaudeSpend.limitChoices + [monthlyLimit])).sorted()
     }
 
     // MARK: Household
@@ -235,5 +289,28 @@ private extension HouseholdModel {
 
 #Preview("Saved, shared · dark") {
     SettingsView(model: .preview(saved: true), household: .sharedPreview)
+        .preferredColorScheme(.dark)
+}
+
+private extension ClaudeSpendLedger {
+    /// Preview-only: $4.20 of a $5 limit, so the 80% warning shows.
+    static var nearLimitPreview: ClaudeSpendLedger {
+        let defaults = UserDefaults(suiteName: "LarderSpendPreview")!
+        defaults.removePersistentDomain(forName: "LarderSpendPreview")
+        let ledger = ClaudeSpendLedger(defaults: defaults)
+        ledger.add(.fridgeScan, costMicros: 2_100_000)
+        ledger.add(.mealIdeas, costMicros: 1_500_000)
+        ledger.add(.foodPhoto, costMicros: 600_000)
+        return ledger
+    }
+}
+
+#Preview("Spend near limit · light") {
+    SettingsView(model: .preview(saved: true), spendLedger: .nearLimitPreview)
+        .preferredColorScheme(.light)
+}
+
+#Preview("Spend near limit · dark") {
+    SettingsView(model: .preview(saved: true), spendLedger: .nearLimitPreview)
         .preferredColorScheme(.dark)
 }

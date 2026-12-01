@@ -94,7 +94,7 @@ struct ClaudeMealIdeasService: MealIdeasService {
         let (pantryText, ids) = IdeasPrompt.pantryList(request.pantry)
         let reply: String
         do {
-            reply = try await client.jsonReply(system: system,
+            reply = try await client.jsonReply(.mealIdeas, system: system,
                                                text: IdeasPrompt.userMessage(request, pantryText: pantryText),
                                                schemaJSON: schema)
         } catch {

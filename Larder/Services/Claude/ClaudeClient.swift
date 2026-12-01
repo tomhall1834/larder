@@ -21,6 +21,7 @@ enum ClaudeError: Error, Equatable {
     case truncated
     case badResponse
     case unreadableReply
+    case spendLimitReached
 
     /// Plain-English message for the scan screen.
     var message: String {
@@ -34,6 +35,7 @@ enum ClaudeError: Error, Equatable {
         case .truncated: "Claude's reply was too long to finish. Try again."
         case .badResponse: "Something went wrong talking to Claude. Try again."
         case .unreadableReply: "Claude's reply couldn't be read, so nothing was added. Try again, or add items by hand."
+        case .spendLimitReached: "You've reached this month's Claude spending limit. Raise it in Settings, or wait until the 1st."
         }
     }
 }
@@ -43,26 +45,29 @@ enum ClaudeError: Error, Equatable {
 struct ClaudeClient: Sendable {
     var apiKey = ClaudeAPIKey()
     var session: URLSession = .shared
+    /// The monthly spend limit (LARD-68): checked before each call, and each call's cost added after.
+    var spend: ClaudeSpendLedger = .shared
 
     private static let log = Logger(subsystem: "com.tommyhall.Larder", category: "Claude")
 
     /// Sends one image with instructions and returns the text of Claude's JSON reply,
     /// constrained to `schema` with structured outputs.
-    func jsonReply(system: String, imageJPEG: Data, text: String, schemaJSON: Data,
+    func jsonReply(_ kind: ClaudeSpend.Kind, system: String, imageJPEG: Data, text: String, schemaJSON: Data,
                    effort: String = "medium", maxTokens: Int = 16_000) async throws(ClaudeError) -> String {
-        try await send(system: system, image: imageJPEG, text: text, schemaJSON: schemaJSON,
+        try await send(kind, system: system, image: imageJPEG, text: text, schemaJSON: schemaJSON,
                        effort: effort, maxTokens: maxTokens)
     }
 
     /// Text-only version, for meal ideas.
-    func jsonReply(system: String, text: String, schemaJSON: Data,
+    func jsonReply(_ kind: ClaudeSpend.Kind, system: String, text: String, schemaJSON: Data,
                    effort: String = "medium", maxTokens: Int = 16_000) async throws(ClaudeError) -> String {
-        try await send(system: system, image: nil, text: text, schemaJSON: schemaJSON,
+        try await send(kind, system: system, image: nil, text: text, schemaJSON: schemaJSON,
                        effort: effort, maxTokens: maxTokens)
     }
 
-    private func send(system: String, image: Data?, text: String, schemaJSON: Data,
+    private func send(_ kind: ClaudeSpend.Kind, system: String, image: Data?, text: String, schemaJSON: Data,
                       effort: String, maxTokens: Int) async throws(ClaudeError) -> String {
+        guard spend.level() != .reached else { throw .spendLimitReached }
         let key: String
         do {
             guard let stored = try apiKey.load(), !stored.isEmpty else { throw ClaudeError.missingKey }
@@ -113,6 +118,9 @@ struct ClaudeClient: Sendable {
             Self.log.error("Claude request failed: \((error as? URLError)?.code.rawValue ?? -1, privacy: .public)")
             throw .offline
         }
+
+        // Billed whenever the API reports usage, even if the reply is then refused or unreadable.
+        if let cost = ClaudeSpend.cost(fromResponse: data) { spend.add(kind, costMicros: cost) }
 
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         switch status {
