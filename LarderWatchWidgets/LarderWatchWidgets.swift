@@ -92,12 +92,20 @@ struct GlanceComplicationView: View {
             .accessibilityLabel(entry.current?.calorieText ?? "Open Larder on your iPhone")
     }
 
+    /// Inline slots are narrow, so it falls back to shorter text: "860 left · Brisk walk", then "860 kcal left".
+    @ViewBuilder
     private var inline: some View {
         if let glance = entry.current {
-            let parts = [glance.calorieText, glance.session.map { $0.isRest ? "Rest day" : $0.shortTitle }].compactMap { $0 }
-            return Text(parts.joined(separator: " · "))
+            let session = glance.session.map { $0.isRest ? "Rest day" : $0.shortTitle }
+            let short = glance.remainingKcal.map { $0 >= 0 ? "\($0.formatted()) left" : "\((-$0).formatted()) over" }
+            ViewThatFits {
+                Text([glance.calorieText, session].compactMap { $0 }.joined(separator: " · "))
+                Text([short, session].compactMap { $0 }.joined(separator: " · "))
+                Text(glance.calorieText ?? session ?? "Larder")
+            }
+        } else {
+            Text("Larder: open on iPhone")
         }
-        return Text("Larder: open on iPhone")
     }
 
     private func status(_ glance: WatchGlance) -> String {
