@@ -426,10 +426,14 @@ struct LogFoodView: View {
                     let selected = draft.quantity == value
                     Button { model.draft?.setQuantity(value) } label: {
                         Text(PortionChoice.label(value))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(selected ? Color.onaccent : Color.ink)
+                            .font(.subheadline.weight(selected ? .semibold : .regular))
+                            .foregroundStyle(Color.ink)
                             .frame(maxWidth: value == 1 ? .infinity : 64, minHeight: 44)
-                            .background(selected ? Color.accent : Color.seg, in: .rect(cornerRadius: 12))
+                            .background(selected ? Color.accenttint : Color.clear, in: .rect(cornerRadius: 12))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 12)
+                                    .strokeBorder(selected ? Color.accent : Color.line, lineWidth: selected ? 2 : 1)
+                            }
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
