@@ -315,7 +315,7 @@ struct GoalView: View {
     }
 
     private var caveat: some View {
-        Text("The app won't plan faster than about 1 kg a week, or set a target below a safe minimum. If you have a health condition, check with your GP first.")
+        Text(GoalText.caveat)
             .font(.footnote)
             .foregroundStyle(.muted)
             .fixedSize(horizontal: false, vertical: true)
@@ -351,6 +351,12 @@ struct GoalView: View {
 
 /// Wording for the target card. Pure, so it's tested. No shaming, just the facts.
 enum GoalText {
+    /// Goal setup's medical caveat (guardrails, rule 6).
+    static let caveat = "The app won't plan faster than about 1 kg a week, or set a target below a safe minimum. If you have a health condition, check with your GP first."
+    /// Under Today (guardrails, rule 7: workouts don't add food).
+    static let todayNote = "Calories burned come from your Apple Watch. Your target already includes your usual activity, so a typical day needs no adjustment."
+    static let activeTileDetail = "Not added to your target"
+
     static func summary(_ plan: CaloriePlan, goalKg: Double) -> String {
         if plan.isMaintaining {
             return "That's about what you use in a day, to stay at a steady weight."

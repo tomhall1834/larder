@@ -46,7 +46,11 @@ struct UsualEditorView: View {
                         numberRow("Fat", unit: "g", value: $draft.fatG)
                         TextField("Note, e.g. 1 pot or semi-skimmed", text: $draft.detail)
                     } footer: {
-                        Text("Macros are optional.")
+                        if let confidence = draft.confidence {
+                            Text("From a photo estimate (\(confidence) confidence). Change anything that looks wrong. Macros are optional.")
+                        } else {
+                            Text("Macros are optional.")
+                        }
                     }
                     .listRowBackground(Color.surface)
                 }

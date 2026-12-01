@@ -20,6 +20,8 @@ struct UsualPart: Codable, Equatable, Sendable {
     var carbsG: Double = 0
     var fatG: Double = 0
     var amount: String?
+    /// Set when it came from a photo estimate, so entries logged from it still show how sure it was.
+    var confidence: String?
 
     var nutrition: Nutrition { Nutrition(kcal: Double(kcal), protein: proteinG, carbs: carbsG, fat: fatG) }
 }
@@ -46,6 +48,8 @@ final class Usual {
     var recipeID: String?
     /// For combos: the parts, as JSON `[UsualPart]`. Each part is logged as its own entry.
     var partsJSON: String?
+    /// For usuals saved from a photo estimate: "low", "medium" or "high" (guardrails, rule 5).
+    var confidence: String?
 
     init(name: String, kind: UsualKind, nutrition: Nutrition, detail: String = "", amount: String? = nil, now: Date = .now) {
         createdAt = now
@@ -81,8 +85,13 @@ final class Usual {
         fatG = (clean.fat * 10).rounded() / 10
     }
 
+    /// The line under the name, with the photo confidence when there is one.
+    var fullDetail: String {
+        [detail, confidence.map { "\($0) confidence" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     var asPart: UsualPart {
-        UsualPart(name: name, kcal: kcal, proteinG: proteinG, carbsG: carbsG, fatG: fatG, amount: amount)
+        UsualPart(name: name, kcal: kcal, proteinG: proteinG, carbsG: carbsG, fatG: fatG, amount: amount, confidence: confidence)
     }
 }
 
@@ -132,6 +141,7 @@ enum UsualBook {
             let entry = FoodLogEntry(name: part.name, kcal: part.kcal, proteinG: part.proteinG, carbsG: part.carbsG,
                                      fatG: part.fatG, meal: meal.rawValue, source: logSource, loggedAt: date)
             entry.amount = part.amount
+            entry.confidence = part.confidence
             return entry
         }
     }
@@ -165,11 +175,13 @@ enum UsualBook {
             existing.set(draft.nutrition)
             existing.detail = detail(for: draft)
             existing.amount = draft.amountText
+            existing.confidence = draft.confidence?.rawValue
             markLogged(existing, at: now)
             return nil
         }
         let usual = Usual(name: String(name.prefix(80)), kind: .saving(for: meal), nutrition: draft.nutrition,
                           detail: detail(for: draft), amount: draft.amountText, now: now)
+        usual.confidence = draft.confidence?.rawValue
         markLogged(usual, at: now)
         return usual
     }
@@ -182,11 +194,14 @@ enum UsualBook {
         if let existing = matching(entry.name, in: usuals), existing.kind != .combo {
             existing.set(nutrition)
             existing.amount = entry.amount
+            existing.confidence = entry.confidence
             if !detail.isEmpty, entry.source != logSource { existing.detail = detail }
             return nil
         }
         let kind: UsualKind = entry.meal == Meal.snack.rawValue ? .snack : .meal
-        return Usual(name: entry.name, kind: kind, nutrition: nutrition, detail: detail, amount: entry.amount, now: now)
+        let usual = Usual(name: entry.name, kind: kind, nutrition: nutrition, detail: detail, amount: entry.amount, now: now)
+        usual.confidence = entry.confidence
+        return usual
     }
 
     /// "Cooked it" saves the recipe as a meal, one portion. Cooking it again updates it.
@@ -200,6 +215,7 @@ enum UsualBook {
            existing.kind != .combo {
             existing.recipeID = id
             existing.set(nutrition)
+            existing.confidence = nil
             return nil
         }
         let usual = Usual(name: String(recipe.title.prefix(80)), kind: .meal, nutrition: nutrition,
@@ -220,6 +236,8 @@ struct UsualDraft: Equatable {
     var detail = ""
     /// For combos, in the order they were picked.
     var parts: [UsualPart] = []
+    /// Kept from a photo estimate, and shown in the form (guardrails, rule 5).
+    var confidence: String?
 
     init() {}
 
@@ -232,6 +250,7 @@ struct UsualDraft: Equatable {
         fatG = usual.fatG
         detail = usual.detail
         parts = usual.parts
+        confidence = usual.confidence
     }
 
     var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -267,9 +286,11 @@ struct UsualDraft: Equatable {
             usual.parts = parts
             usual.detail = comboDetail
             usual.amount = nil
+            usual.confidence = nil
         } else {
             usual.partsJSON = nil
             usual.detail = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+            usual.confidence = confidence
         }
     }
 

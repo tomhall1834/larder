@@ -174,8 +174,8 @@ struct UsualsView: View {
                         Text(usual.name)
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.ink)
-                        if !usual.detail.isEmpty {
-                            Text(usual.detail)
+                        if !usual.fullDetail.isEmpty {
+                            Text(usual.fullDetail)
                                 .font(.caption)
                                 .foregroundStyle(.muted)
                         }

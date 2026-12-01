@@ -9,3 +9,19 @@ Larder helps with gradual, sustainable weight loss. These rules are not optional
 5. **Estimates are estimates:** photo calorie estimates show their confidence level and can be edited. Barcode and recipe values are preferred.
 6. **Medical caveat:** Goal setup tells users with a health condition to check with their GP first.
 7. **Activity:** the target includes typical activity. Don't "earn" extra food from each workout.
+
+## Milestone 2 audit (1 Dec 2026)
+
+Checked item by item against the code. Tests in `LarderTests/GuardrailsTests.swift` and `CalorieTargetTests.swift`.
+
+| Rule | Status | Where |
+|---|---|---|
+| 1. Rate of loss | Pass. Only 0.25, 0.5 (default), 0.75 offered; `maximumKgPerWeek = 1` caps the maths. | `WeightLossRate`, `CalorieTarget.plan` |
+| 2. Calorie floor | Pass after fix. One constant with source; the plan never goes below it. **Fixed:** a stored target (older version, or changed in iCloud) is now raised to the floor when read (`GoalRecord.dailyTargetKcal`), and Today and the macros use that. | `CalorieTarget.minimumDailyKcal`, `safeTarget` |
+| 3. Recalibration | Not built in Milestone 2. `GoalRecord.reviewAt` is set 14 days ahead; the check-in itself is Milestone 3 (Progress). | — |
+| 4. Language | Pass after fix. **Fixed:** "kcal over" on the Today ring now reads "above target", in the same colour as under. Fixed wording lives in `GoalText` and is checked against an avoided-word list (`GuardrailWording`). No streaks anywhere; missed days just have nothing logged. | `DayBalance`, `GoalText` |
+| 5. Estimates | Pass after fix. Photo results show confidence and every value is editable. **Fixed:** a usual saved from a photo lost its confidence, so entries logged from it didn't show one. Usuals and combo parts now keep it, and the usual's row and edit form show it. | `Usual.confidence`, `UsualBook.entries` |
+| 6. Medical caveat | Pass. Goal setup says to check with a GP; under-18s and goals below BMI 18.5 are refused. | `GoalText.caveat`, `.problem` |
+| 7. Activity | Pass. The target includes average activity from Health; today's workout and active calories are shown but never added ("Not added to your target"). | `TodayView`, `DayBalance` |
+| Weight as weekly averages | Pass. Goal setup uses the 7-day average; no daily weigh-ins are shown anywhere. | `WeightTrend` |
+| What's hidden | No daily weight, no streaks, no red or warning colours on calories or macros (bars stop at full). | `TodayView` |

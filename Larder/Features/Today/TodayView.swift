@@ -106,33 +106,32 @@ struct TodayView: View {
     @ViewBuilder
     private var ringCard: some View {
         if let goal {
-            let target = goal.targetKcal
-            let left = target - eaten
+            let balance = DayBalance(target: goal.dailyTargetKcal, eaten: eaten)
             HStack(spacing: 20) {
                 ZStack {
                     Circle().stroke(Color.linesoft, lineWidth: 12)
                     Circle()
-                        .trim(from: 0, to: min(1, Double(eaten) / Double(max(target, 1))))
+                        .trim(from: 0, to: balance.ringFraction)
                         .stroke(Color.accent, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .animation(.snappy, value: eaten)
                     VStack(spacing: 0) {
-                        Text(abs(left).formatted())
+                        Text(balance.amount.formatted())
                             .font(.system(.title, design: .rounded, weight: .heavy))
                             .foregroundStyle(.ink)
                             .contentTransition(.numericText())
-                        Text(left >= 0 ? "kcal left" : "kcal over")
+                        Text(balance.label)
                             .font(.caption)
                             .foregroundStyle(.muted)
                     }
                 }
                 .frame(width: 128, height: 128)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(left >= 0 ? "\(left) kilocalories left" : "\(-left) kilocalories over")
+                .accessibilityLabel(balance.spokenLabel)
 
                 VStack(alignment: .leading, spacing: 14) {
                     stat("Eaten", "\(eaten.formatted()) kcal")
-                    stat("Daily target", "\(target.formatted()) kcal")
+                    stat("Daily target", "\(balance.target.formatted()) kcal")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -179,7 +178,7 @@ struct TodayView: View {
         HStack(spacing: 10) {
             tile("Active (Watch)",
                  value: health.snapshot.todayActiveKcal.map { "\(Int($0.rounded()).formatted()) kcal" } ?? "–",
-                 detail: "Not added to your target")
+                 detail: GoalText.activeTileDetail)
             tile("Exercise",
                  value: health.snapshot.todayWorkout.map { "\($0.minutes) min" } ?? "–",
                  detail: health.snapshot.todayWorkout?.name ?? "No workouts yet")
@@ -321,7 +320,7 @@ struct TodayView: View {
     }
 
     private var note: some View {
-        Text("Calories burned come from your Apple Watch. Your target already includes your usual activity, so a typical day needs no adjustment.")
+        Text(GoalText.todayNote)
             .font(.footnote)
             .foregroundStyle(.muted)
             .fixedSize(horizontal: false, vertical: true)

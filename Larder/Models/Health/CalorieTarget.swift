@@ -94,6 +94,9 @@ enum CalorieTarget {
         sex == .female ? minimumDailyKcal.female : minimumDailyKcal.male
     }
 
+    /// Any stored target, raised to the floor if it's somehow below it.
+    static func safeTarget(_ kcal: Int, sex: BiologicalSex) -> Int { max(kcal, floor(for: sex)) }
+
     /// Mifflin–St Jeor resting energy.
     static func bmr(_ profile: BodyProfile) -> Double {
         let base = 10 * profile.weightKg + 6.25 * profile.heightCm - 5 * Double(profile.age)
@@ -185,4 +188,38 @@ struct MacroGrams: Equatable, Sendable {
     var protein: Int
     var carbs: Int
     var fat: Int
+}
+
+/// Eaten against the target, for the Today ring. Neutral wording either way (guardrails, rule 4):
+/// going over is just a number, never a warning colour or a judgement.
+struct DayBalance: Equatable, Sendable {
+    var target: Int
+    var eaten: Int
+
+    var remaining: Int { target - eaten }
+    var isOver: Bool { remaining < 0 }
+    /// The big number in the ring.
+    var amount: Int { abs(remaining) }
+    var label: String { isOver ? "above target" : "kcal left" }
+    var spokenLabel: String {
+        isOver ? "\(amount) kilocalories above today's target" : "\(amount) kilocalories left"
+    }
+    /// How full the ring is, 0 to 1.
+    var ringFraction: Double {
+        guard target > 0 else { return 0 }
+        return min(1, max(0, Double(eaten) / Double(target)))
+    }
+}
+
+/// Words the app never uses about food, eating or weight (guardrails, rule 4). Tested against
+/// every fixed piece of wording the health screens show.
+enum GuardrailWording {
+    static let avoided = ["bad", "good food", "cheat", "junk", "guilt", "naughty", "sinful", "failed", "fail",
+                          "streak", "blew", "ruined", "earned", "earn", "burn it off", "too much", "warning", "danger"]
+
+    static func avoidedWords(in text: String) -> [String] {
+        let lower = text.lowercased()
+        let words = Set(lower.split { !$0.isLetter }.map(String.init))
+        return avoided.filter { $0.contains(" ") ? lower.contains($0) : words.contains($0) }
+    }
 }

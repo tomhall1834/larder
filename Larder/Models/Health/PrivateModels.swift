@@ -35,7 +35,10 @@ final class GoalRecord {
 
     var sex: BiologicalSex { BiologicalSex(rawValue: sexRaw) ?? .other }
     var rate: WeightLossRate { WeightLossRate(rawValue: rateKgPerWeek) ?? .recommended }
-    var macros: MacroGrams { CalorieTarget.macros(targetKcal: targetKcal) }
+    /// The target the app uses. Never below the floor, even for a record saved by an older
+    /// version or changed in iCloud (guardrails, rule 2).
+    var dailyTargetKcal: Int { CalorieTarget.safeTarget(targetKcal, sex: sex) }
+    var macros: MacroGrams { CalorieTarget.macros(targetKcal: dailyTargetKcal) }
 }
 
 /// One thing eaten. Private. Logging arrives in slice 2b; Today already adds these up.
