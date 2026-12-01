@@ -44,7 +44,7 @@ Small gaps (confidence colour, Pantry's "What can I cook?", tap targets, portion
 - [x] LA-2: plan rows remind you to defrost freezer ingredients (e.g. "Defrost Tuesday night"), as well as the buy line.
 - [x] LA-3: a photo thumbnail on the Log food result card, kept with the private log entry (never the shared store). 800 px JPEG, cleared after 90 days. Once CloudKit is on it syncs with the entry to the person's private iCloud (Design OK, 1 Dec).
 - [ ] LA-4 (later, not started): boxes drawn on the scan photo around found and unsure items. Needs Claude to return bounding boxes.
-- [ ] LA-5: Larder Watch app v1. Glance and complications for calories left and today's session, Start via the Workout app, and Mark done, synced over WatchConnectivity (docs/decisions.md section 9). Targets build (M1); still to do on the simulator: the glance, complications, and the mark-done round trip.
+- [x] LA-5: Larder Watch app v1. Glance and complications for calories left and today's session, Start via the Workout app, and Mark done, synced over WatchConnectivity (docs/decisions.md section 9). Checked on the paired simulators: glance, circular and inline complications, mark-done round trip. Not yet checked: the rectangular complication on a face, Start in the Workout app, and a real Watch.
 - [x] LA-6: the meal photo as a small thumbnail on Today's logged rows.
 - Later, after household sync: "Running low" items added to the shopping list.
 - Not for now: several photos in one scan.

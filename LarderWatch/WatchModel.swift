@@ -46,8 +46,17 @@ final class WatchModel: NSObject {
     /// Ticks today's session. Shown as done straight away; the iPhone saves it when it gets it.
     func markDone() {
         guard var glance, let kind = glance.session, glance.status == .toDo,
-              let data = WatchMessage.encode(WatchMark(day: glance.day, session: kind)) else { return }
-        session?.transferUserInfo([WatchMessage.markKey: data])
+              let data = WatchMessage.encode(WatchMark(day: glance.day, session: kind)), let session else { return }
+        let payload: [String: Any] = [WatchMessage.markKey: data]
+        if session.isReachable {
+            // Straight to the iPhone app. If that fails, queue it instead.
+            session.sendMessage(payload, replyHandler: nil) { _ in
+                session.transferUserInfo(payload)
+            }
+        } else {
+            // Queued and delivered when the iPhone app next runs.
+            session.transferUserInfo(payload)
+        }
         glance.status = .done
         receive(glance)
     }

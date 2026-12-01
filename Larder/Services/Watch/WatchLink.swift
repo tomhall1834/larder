@@ -81,8 +81,15 @@ extension WatchLink: WCSessionDelegate {
         Task { @MainActor in self.isReachable = reachable }
     }
 
+    /// "Mark done", queued while the iPhone app wasn't running.
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
         guard let mark = WatchMessage.decode(WatchMark.self, from: userInfo[WatchMessage.markKey]) else { return }
+        Task { @MainActor in self.save(mark) }
+    }
+
+    /// "Mark done", sent straight across while both apps were reachable.
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        guard let mark = WatchMessage.decode(WatchMark.self, from: message[WatchMessage.markKey]) else { return }
         Task { @MainActor in self.save(mark) }
     }
 }
