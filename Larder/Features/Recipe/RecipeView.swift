@@ -109,7 +109,7 @@ struct RecipeView: View {
     private var servingsStepper: some View {
         HStack(spacing: 2) {
             Button { servings = max(1, servings - 1) } label: {
-                Image(systemName: "minus").frame(width: 40, height: 40).contentShape(.rect)
+                Image(systemName: "minus").frame(width: 44, height: 44).contentShape(.rect)
             }
             .disabled(servings <= 1)
             .accessibilityLabel("Fewer servings")
@@ -119,7 +119,7 @@ struct RecipeView: View {
                 .frame(minWidth: 18)
                 .accessibilityLabel("\(servings) servings")
             Button { servings = min(12, servings + 1) } label: {
-                Image(systemName: "plus").frame(width: 40, height: 40).contentShape(.rect)
+                Image(systemName: "plus").frame(width: 44, height: 44).contentShape(.rect)
             }
             .disabled(servings >= 12)
             .accessibilityLabel("More servings")

@@ -39,7 +39,7 @@ struct UsualChip: View {
             .font(.subheadline)
             .lineLimit(1)
             .padding(.horizontal, 12)
-            .frame(minHeight: 40)
+            .frame(minHeight: 44)
             .background(Color.surface, in: .capsule)
             .overlay(Capsule().strokeBorder(Color.line))
             .contentShape(.capsule)

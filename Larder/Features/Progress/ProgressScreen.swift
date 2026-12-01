@@ -262,6 +262,7 @@ struct ProgressScreen: View {
                         }
                     }
                     .font(.subheadline.weight(.semibold))
+                    .controlSize(.large)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -137,7 +137,8 @@ struct UsualsView: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: 34)
                 .background(selected ? Color.hero : Color.surface, in: .capsule)
-                .contentShape(.capsule)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)

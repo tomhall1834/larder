@@ -125,6 +125,8 @@ struct ShoppingView: View {
                         Button("Clear") { change { try store.clearBought() } }
                             .font(.caption.weight(.semibold))
                             .textCase(nil)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(.rect)
                             .accessibilityLabel("Clear the basket")
                     }
                 }

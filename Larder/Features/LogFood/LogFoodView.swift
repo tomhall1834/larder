@@ -442,7 +442,7 @@ struct LogFoodView: View {
                 ForEach([50.0, 100, 200], id: \.self) { value in
                     Button("\(Int(value))") { model.draft?.setQuantity(value) }
                         .font(.subheadline.weight(.semibold))
-                        .frame(minWidth: 44, minHeight: 36)
+                        .frame(minWidth: 44, minHeight: 44)
                         .background(Color.seg, in: .rect(cornerRadius: 10))
                         .buttonStyle(.plain)
                         .accessibilityLabel("\(Int(value)) \(unit)")
