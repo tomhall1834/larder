@@ -7,3 +7,4 @@ build/
 .swiftpm/
 Secrets.xcconfig
 Larder/Info.plist
+.pf-inbox/
