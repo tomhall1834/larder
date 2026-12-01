@@ -2,8 +2,8 @@ import Foundation
 import HealthKit
 import WorkoutKit
 
-/// Turns a session into a WorkoutKit plan that Apple's preview sheet sends to the Watch's
-/// Workout app. No Larder watch app is needed (docs/decisions.md, section 7).
+/// Turns a session into a WorkoutKit plan. On iPhone, Apple's preview sheet sends it to the Watch's
+/// Workout app; on the Watch, Larder opens it in the Workout app (docs/decisions.md, sections 7 and 9).
 enum WatchWorkout {
     /// nil for rest days and Fitness+ sessions (those start in the Fitness app).
     static func plan(for kind: SessionKind, exercises: [Exercise]) -> WorkoutPlan? {

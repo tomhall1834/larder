@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: com.tommyhall
   deploymentTarget:
     iOS: "18.0"
+    watchOS: "11.0"
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -31,7 +32,9 @@ targets:
   Larder:
     type: application
     platform: iOS
-    sources: [Larder]
+    sources: [Larder, Shared]
+    dependencies:
+      - target: LarderWatch
     info:
       path: Larder/Info.plist
       properties:
@@ -66,3 +69,50 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: Larder
+  LarderWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - LarderWatch
+      - Shared
+      - Larder/Resources/Assets.xcassets
+    info:
+      path: LarderWatch/Info.plist
+      properties:
+        CFBundleDisplayName: Larder
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.tommyhall.Larder
+    dependencies:
+      - target: LarderWatchWidgets
+    settings:
+      groups: [signing]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tommyhall.Larder.watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+        ASSETCATALOG_COMPILER_APPICON_NAME: WatchIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: accent
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+        CODE_SIGN_ENTITLEMENTS: LarderWatch/LarderWatch.entitlements
+        "CODE_SIGN_IDENTITY[sdk=watchos*]": $(LARDER_SIGN_IDENTITY_$(LARDER_CLOUDKIT))
+  LarderWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - LarderWatchWidgets
+      - Shared/WatchGlance.swift
+      - Shared/TrainingPlan.swift
+      - Larder/Resources/Assets.xcassets
+    info:
+      path: LarderWatchWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Larder
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      groups: [signing]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tommyhall.Larder.watchkitapp.widgets
+        TARGETED_DEVICE_FAMILY: "4"
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+        CODE_SIGN_ENTITLEMENTS: LarderWatchWidgets/LarderWatchWidgets.entitlements
+        "CODE_SIGN_IDENTITY[sdk=watchos*]": $(LARDER_SIGN_IDENTITY_$(LARDER_CLOUDKIT))

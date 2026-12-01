@@ -10,6 +10,8 @@ struct LarderApp: App {
     @State private var reminders = ShoppingReminders()
     // Private to this person: goals and food logs (SwiftData), and Apple Health.
     @State private var health = HealthModel()
+    // Sends today's private glance to the person's own Watch (LA-5).
+    @State private var watchLink = WatchLink()
     private let privateStore: ModelContainer
 
     init() {
@@ -22,11 +24,14 @@ struct LarderApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .modifier(WatchGlanceSender())
                 .environment(household)
                 .environment(ideas)
                 .environment(reminders)
                 .environment(health)
+                .environment(watchLink)
                 .modelContainer(privateStore)
+                .task { watchLink.start(container: privateStore) }
         }
     }
 }

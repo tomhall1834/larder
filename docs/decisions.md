@@ -133,3 +133,18 @@ CKSyncEngine would keep one persistence framework, but for two people and a few 
 - **Storage:** `FitnessPlanRecord` (sessions a week, start date) and `SessionMark` ("Mark as done") in the private SwiftData store, CloudKit-compatible. Training is personal, like goals and food logs.
 - **Health:** workouts (with the Fitness+ metadata key), active energy and weight over the last 9 weeks. **Step count** was added to the read types, with Tommy's OK on 1 Dec 2026, for the design's "Steps avg" tile (the average of this week's days that have steps). CLAUDE.md's Health list is updated to match. Existing installs get the Health permission sheet again, because a new type was added.
 - **Check-in:** every 14 days from the goal's `reviewAt`. Compares the change in weekly average over the last 3 weeks with the plan's rate (±0.2 kg a week counts as on track) and suggests 100 kcal more or less. Never below the floor or past 1 kg a week on paper. "Use" saves a new `GoalRecord`; "Keep" or "OK" moves the review on 2 weeks.
+
+## 9. Larder Watch app, v1 (LA-5, 1 Dec 2026)
+
+Tommy asked for a Watch app; Design approved this plan on 1 Dec 2026. The WorkoutKit sheet in section 7 stays as the iPhone path.
+
+- **Scope:** one glance screen (calories left and today's session), complications (circular, rectangular, inline, corner), **Start** and **Mark as done**. No food logging, no weight trend, nothing from the shared household store.
+- **Start:** the Watch builds the same WorkoutKit plan as the iPhone (`Shared/WatchWorkout.swift`) and calls `openInWorkoutApp()`, so Apple's Workout app records it. Larder doesn't run its own workout session. Fitness+ days say to start in the Fitness app on the iPhone.
+- **Sync: WatchConnectivity, not CloudKit**, so it works without the paid account.
+  - iPhone to Watch: `updateApplicationContext` with a small private `WatchGlance` (day, target, eaten, today's session and status, plan week). It's rebuilt from the private store whenever a goal, a log, the plan or a mark changes, when the app opens, and at midnight.
+  - Watch to iPhone: `transferUserInfo` with a `WatchMark`, queued until the phone gets it. The iPhone saves a `SessionMark` and the glance updates.
+  - Targets, the calorie floor and the plan are worked out on the iPhone only; the Watch displays them.
+- **Stale day:** a glance from an earlier day isn't shown. The Watch and complications say "Open Larder on your iPhone" instead.
+- **Complications** read the latest glance from the App Group `group.com.tommyhall.Larder`, and add a timeline entry at midnight so yesterday's numbers drop off.
+- **Code:** `Shared/` (glance model, training plan, WorkoutKit builder) is compiled into the iPhone app, `LarderWatch` (watchOS 11) and `LarderWatchWidgets`. Colours come from the same asset catalogue as the iPhone app.
+- **Needs a real Watch:** complications on a real face and their refresh, the hand-off to the Workout app, `transferUserInfo` while the phone app is closed, and battery.
