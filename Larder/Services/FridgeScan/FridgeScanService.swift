@@ -97,7 +97,7 @@ enum ScanImage {
     static let maxLongEdge: CGFloat = 1600
 
     /// Downscales (and bakes in orientation) then encodes as JPEG.
-    static func jpeg(from image: UIImage) -> Data? {
+    static func jpeg(from image: UIImage, maxLongEdge: CGFloat = ScanImage.maxLongEdge, quality: CGFloat = 0.8) -> Data? {
         let size = image.size
         let scale = min(1, maxLongEdge / max(size.width, size.height, 1))
         let target = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
@@ -106,6 +106,6 @@ enum ScanImage {
         let resized = UIGraphicsImageRenderer(size: target, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: target))
         }
-        return resized.jpegData(compressionQuality: 0.8)
+        return resized.jpegData(compressionQuality: quality)
     }
 }

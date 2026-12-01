@@ -14,6 +14,7 @@ struct LarderApp: App {
 
     init() {
         privateStore = PrivateStore.makeContainer()
+        PrivateStore.tidy(privateStore)
         PrivateStore.seedUsualsIfAsked(in: privateStore)
         PrivateStore.seedTrainingIfAsked(in: privateStore)
     }

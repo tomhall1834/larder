@@ -42,7 +42,7 @@
 Small gaps (confidence colour, Pantry's "What can I cook?", tap targets, portion style) are fixed. Decided by Design:
 - [x] LA-1: a "Progress" link on Today, under the logged list (right column unfolded).
 - [x] LA-2: plan rows remind you to defrost freezer ingredients (e.g. "Defrost Tuesday night"), as well as the buy line.
-- [ ] LA-3: a photo thumbnail on the Log food result card, kept on this phone with the private log entry.
+- [x] LA-3: a photo thumbnail on the Log food result card, kept with the private log entry (never the shared store). 800 px JPEG, cleared after 90 days. Once CloudKit is on it syncs with the entry to the person's private iCloud; see the outbox question.
 - [ ] LA-4 (later, not started): boxes drawn on the scan photo around found and unsure items. Needs Claude to return bounding boxes.
 - Later, after household sync: "Running low" items added to the shopping list.
 - Not for now: several photos in one scan.

@@ -60,6 +60,9 @@ final class FoodLogEntry {
     var amount: String?
     /// Ties the entry to its Apple Health samples (sync identifier), so deleting it removes them.
     var healthID: String = UUID().uuidString
+    /// For photo estimates: a small JPEG of the meal (see `FoodPhoto`). Private, like the entry,
+    /// and kept outside the database file. Cleared after `FoodPhoto.keepDays`; the entry stays.
+    @Attribute(.externalStorage) var photoJPEG: Data?
 
     init(name: String, kcal: Int, proteinG: Double = 0, carbsG: Double = 0, fatG: Double = 0,
          meal: String = "snack", source: String = "", loggedAt: Date = .now) {
@@ -110,6 +113,12 @@ enum PrivateStore {
             // swiftlint:disable:next force_try
             return try! ModelContainer(for: schema, configurations: memory)
         }
+    }
+
+    /// Housekeeping on launch: drops meal photos past their keep date.
+    @MainActor
+    static func tidy(_ container: ModelContainer) {
+        FoodPhoto.prune(in: container.mainContext)
     }
 
     /// `-LarderUsualsFixture` (Debug only) adds the design's sample usuals when there are none.

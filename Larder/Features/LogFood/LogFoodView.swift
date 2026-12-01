@@ -352,6 +352,16 @@ struct LogFoodView: View {
     private var result: some View {
         if let draft = model.draft {
             VStack(alignment: .leading, spacing: 12) {
+                if draft.confidence != nil, let photo = model.photoImage {
+                    // As in the design: the meal photo across the top of the card.
+                    Color.seg
+                        .frame(height: 120)
+                        .overlay { Image(uiImage: photo).resizable().scaledToFill() }
+                        .clipShape(.rect(cornerRadius: 12))
+                        .accessibilityElement()
+                        .accessibilityLabel("Your meal photo")
+                        .accessibilityAddTraits(.isImage)
+                }
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     TextField("Name", text: draftBinding(\.name), axis: .vertical)
                         .font(.headline)
@@ -512,7 +522,7 @@ struct LogFoodView: View {
 
     private func log() {
         guard let draft = model.draft, draft.isLoggable else { return }
-        let entry = draft.entry(meal: meal)
+        let entry = draft.entry(meal: meal, photo: model.photo)
         context.insert(entry)
         if saveAsUsual, let usual = UsualBook.save(draft, meal: meal, into: usuals) {
             context.insert(usual)
@@ -541,7 +551,8 @@ struct LogFoodView: View {
 #Preview("Log food · photo · light") {
     LogFoodView(model: .preview(with: PhotoEstimate(
         name: "Chicken & spinach wrap", components: ["tortilla", "chicken", "spinach", "cheese", "mayo"],
-        nutrition: Nutrition(kcal: 540, protein: 38, carbs: 48, fat: 20), confidence: .medium, note: nil).candidate))
+        nutrition: Nutrition(kcal: 540, protein: 38, carbs: 48, fat: 20), confidence: .medium, note: nil).candidate,
+        photo: LogFoodModel.samplePhoto()))
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(HealthModel.preview())
         .modelContainer(PrivateStore.preview())

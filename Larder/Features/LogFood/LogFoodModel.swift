@@ -52,7 +52,8 @@ struct LogDraft: Equatable {
         kcalOverride = nil
     }
 
-    func entry(meal: Meal, at date: Date = .now) -> FoodLogEntry {
+    /// `photo` is kept only for photo estimates.
+    func entry(meal: Meal, at date: Date = .now, photo: Data? = nil) -> FoodLogEntry {
         let values = nutrition
         let entry = FoodLogEntry(name: String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80)),
                                  kcal: values.roundedKcal,
@@ -62,6 +63,7 @@ struct LogDraft: Equatable {
                                  meal: meal.rawValue, source: candidate.source.logText, loggedAt: date)
         entry.confidence = confidence?.rawValue
         entry.amount = amountText
+        if confidence != nil { entry.photoJPEG = photo }
         return entry
     }
 }
@@ -91,6 +93,10 @@ final class LogFoodModel {
     var query = ""
     private(set) var results: [CoFIDFood] = []
     var barcode = ""
+    /// The meal photo behind the current estimate, small enough to keep (see `FoodPhoto`).
+    private(set) var photo: Data?
+    /// The same photo, decoded once for the result card.
+    private(set) var photoImage: UIImage?
 
     @ObservationIgnored private let photos: any FoodPhotoService
     @ObservationIgnored private let barcodes: OpenFoodFacts
@@ -110,6 +116,7 @@ final class LogFoodModel {
     func choose(_ candidate: FoodCandidate) {
         draft = LogDraft(candidate)
         message = nil
+        if case .photo = candidate.source {} else { setPhoto(nil) }
     }
 
     func estimate(_ image: UIImage) {
@@ -117,6 +124,7 @@ final class LogFoodModel {
             message = "Couldn't read that photo. Try another one."
             return
         }
+        let kept = FoodPhoto.jpeg(from: image)
         Task {
             isWorking = true
             defer { isWorking = false }
@@ -124,6 +132,7 @@ final class LogFoodModel {
             do throws(PhotoEstimateError) {
                 let estimate = try await photos.estimate(jpeg: jpeg)
                 choose(estimate.candidate)
+                setPhoto(kept)
                 message = estimate.note
             } catch {
                 message = error.message
@@ -168,9 +177,27 @@ final class LogFoodModel {
             }
     }
 
-    static func preview(with candidate: FoodCandidate? = nil) -> LogFoodModel {
+    private func setPhoto(_ data: Data?) {
+        photo = data
+        photoImage = data.flatMap(UIImage.init(data:))
+    }
+
+    static func preview(with candidate: FoodCandidate? = nil, photo: UIImage? = nil) -> LogFoodModel {
         let model = LogFoodModel(photos: FixtureFoodPhotoService(delay: .zero))
         if let candidate { model.choose(candidate) }
+        if let photo { model.setPhoto(FoodPhoto.jpeg(from: photo)) }
         return model
+    }
+
+    /// A plain plate shape for previews, drawn rather than bundled.
+    static func samplePhoto() -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 800, height: 600)).image { context in
+            UIColor(red: 0.42, green: 0.36, blue: 0.30, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 800, height: 600))
+            UIColor(white: 0.95, alpha: 1).setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 180, y: 80, width: 440, height: 440))
+            UIColor(red: 0.85, green: 0.62, blue: 0.35, alpha: 1).setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 280, y: 180, width: 240, height: 200))
+        }
     }
 }
