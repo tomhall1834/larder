@@ -13,6 +13,8 @@ final class WatchLink: NSObject {
     private(set) var isReachable = false
     @ObservationIgnored private var container: ModelContainer?
     @ObservationIgnored private var lastSent: WatchGlance?
+    /// The newest glance, kept so it can go once the session is ready or the Watch app appears.
+    @ObservationIgnored private var latest: WatchGlance?
     @ObservationIgnored private var session: WCSession? { WCSession.isSupported() ? WCSession.default : nil }
 
     func start(container: ModelContainer) {
@@ -23,7 +25,9 @@ final class WatchLink: NSObject {
     }
 
     /// Sends the glance if it changed. WatchConnectivity keeps only the newest context.
+    /// If the session isn't ready yet, it goes as soon as it is.
     func send(_ glance: WatchGlance) {
+        latest = glance
         guard glance != lastSent, let session, session.activationState == .activated,
               session.isPaired, session.isWatchAppInstalled,
               let data = WatchMessage.encode(glance) else { return }
@@ -31,14 +35,14 @@ final class WatchLink: NSObject {
             try session.updateApplicationContext([WatchMessage.glanceKey: data])
             lastSent = glance
         } catch {
-            // Tried again on the next change or when the app opens.
+            // Tried again on the next change, or when the session or Watch changes.
         }
     }
 
-    /// Re-sends even when nothing changed, e.g. after the Watch app is installed.
-    func resend(_ glance: WatchGlance) {
+    /// Sends the newest glance again, e.g. after activation or when the Watch app is installed.
+    fileprivate func sendLatest() {
         lastSent = nil
-        send(glance)
+        if let latest { send(latest) }
     }
 
     fileprivate func save(_ mark: WatchMark) {
@@ -54,7 +58,15 @@ final class WatchLink: NSObject {
 extension WatchLink: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: (any Error)?) {
         let reachable = session.isReachable
-        Task { @MainActor in self.isReachable = reachable }
+        Task { @MainActor in
+            self.isReachable = reachable
+            self.sendLatest()
+        }
+    }
+
+    /// Pairing a Watch or installing the Watch app.
+    nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+        Task { @MainActor in self.sendLatest() }
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}

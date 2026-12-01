@@ -1,6 +1,8 @@
 import SwiftUI
 
 /// One screen: calories left today and today's session, with Start and Mark done.
+/// watchOS ignores the dark variants in the asset catalogue, so apart from `accent` this uses
+/// the system's semantic styles (primary, secondary, quaternary), which suit the black face.
 struct GlanceView: View {
     @Environment(WatchModel.self) private var model
 
@@ -30,13 +32,13 @@ struct GlanceView: View {
         VStack(alignment: .leading, spacing: 6) {
             Image(systemName: "iphone")
                 .font(.title2)
-                .foregroundStyle(Color.accenttext)
+                .foregroundStyle(Color.accent)
                 .accessibilityHidden(true)
             Text("Open Larder on your iPhone")
                 .font(.headline)
             Text("Today's calories and workout appear here once it has updated.")
                 .font(.footnote)
-                .foregroundStyle(Color.muted)
+                .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -46,7 +48,7 @@ struct GlanceView: View {
         if let remaining = glance.remainingKcal {
             HStack(spacing: 10) {
                 ZStack {
-                    Circle().stroke(Color.line, lineWidth: 6)
+                    Circle().stroke(.quaternary, lineWidth: 6)
                     Circle()
                         .trim(from: 0, to: glance.ringFraction)
                         .stroke(Color.accent, style: StrokeStyle(lineWidth: 6, lineCap: .round))
@@ -59,7 +61,7 @@ struct GlanceView: View {
                         .font(.system(.title2, design: .rounded, weight: .bold).monospacedDigit())
                     Text(remaining >= 0 ? "kcal left" : "above target")
                         .font(.footnote)
-                        .foregroundStyle(Color.muted)
+                        .foregroundStyle(.secondary)
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -67,7 +69,7 @@ struct GlanceView: View {
         } else {
             Text("Set a calorie goal on your iPhone to see what's left today.")
                 .font(.footnote)
-                .foregroundStyle(Color.muted)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -77,12 +79,12 @@ struct GlanceView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("TODAY")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Color.muted)
+                    .foregroundStyle(.secondary)
                 Text(kind.shortTitle)
                     .font(.headline)
                 Text(detail(kind, glance))
                     .font(.footnote)
-                    .foregroundStyle(glance.status == .done ? Color.accenttext : Color.muted)
+                    .foregroundStyle(glance.status == .done ? AnyShapeStyle(Color.accent) : AnyShapeStyle(.secondary))
 
                 if glance.status == .toDo {
                     if glance.canStartOnWatch {
@@ -96,18 +98,18 @@ struct GlanceView: View {
                     } else {
                         Text("Start in the Fitness app on your iPhone.")
                             .font(.footnote)
-                            .foregroundStyle(Color.muted)
+                            .foregroundStyle(.secondary)
                     }
                     Button("Mark as done") { model.markDone() }
                 }
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .background(.quaternary, in: .rect(cornerRadius: 14))
         } else {
             Text("Set up your training plan on your iPhone.")
                 .font(.footnote)
-                .foregroundStyle(Color.muted)
+                .foregroundStyle(.secondary)
         }
     }
 
