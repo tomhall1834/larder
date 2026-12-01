@@ -186,11 +186,11 @@ struct FitnessView: View {
         let planned = week.filter { day in !day.kind.isRest && !week.contains { $0.movedFrom == day.date } }
         let done = planned.filter { TrainingPlanner.isDone($0, workouts: health.snapshot.workouts, marked: marked) }.count
         let active = health.snapshot.dailyActive.filter { $0.date >= start && $0.date < end }.map(\.value).reduce(0, +)
-        let minutes = health.snapshot.workouts.filter { $0.start >= start && $0.start < end }.map(\.minutes).reduce(0, +)
+        let steps = StepsText.dailyAverage(health.snapshot.dailySteps, from: start, to: end)
         return HStack(spacing: 8) {
             tile("Done", "\(done) / \(planned.count)")
             tile("Active kcal", active > 0 ? Int(active.rounded()).formatted() : "–")
-            tile("Exercise", minutes > 0 ? "\(minutes) min" : "–")
+            tile("Steps avg", steps.map(StepsText.short) ?? "–")
         }
         .overlay {
             if health.status == .notAsked {

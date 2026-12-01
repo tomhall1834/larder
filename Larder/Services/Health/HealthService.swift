@@ -23,6 +23,8 @@ struct HealthSnapshot: Equatable, Sendable {
     var workouts: [WorkoutRecord] = []
     /// Active energy for each of the last 8 weeks' days.
     var dailyActive: [DayValue] = []
+    /// Steps for each of the last 8 weeks' days.
+    var dailySteps: [DayValue] = []
 
     var averageWeightKg: Double? { WeightTrend.currentAverage(weights) }
     var age: Int? { birth.flatMap { CalorieTarget.age(birth: $0) } }
@@ -54,6 +56,7 @@ struct AppleHealth: HealthSource {
         HKCharacteristicType(.biologicalSex),
         HKQuantityType(.activeEnergyBurned),
         HKQuantityType(.basalEnergyBurned),
+        HKQuantityType(.stepCount),
         HKObjectType.workoutType(),
     ]
 
@@ -90,12 +93,13 @@ struct AppleHealth: HealthSource {
         async let today = todayActive()
         async let workout = todayWorkout()
         async let history = workouts(days: 63)
-        async let daily = dailyActive(days: 63)
+        async let daily = dailyTotals(.activeEnergyBurned, unit: .kilocalorie(), days: 63)
+        async let steps = dailyTotals(.stepCount, unit: .count(), days: 63)
         return await HealthSnapshot(weights: weights, heightCm: height,
                                     birth: try? store.dateOfBirthComponents(),
                                     sex: sex(), averageActiveKcal: average,
                                     todayActiveKcal: today, todayWorkout: workout,
-                                    workouts: history, dailyActive: daily)
+                                    workouts: history, dailyActive: daily, dailySteps: steps)
     }
 
     // MARK: Food
@@ -188,17 +192,18 @@ struct AppleHealth: HealthSource {
         return totals.reduce(0, +) / Double(totals.count)
     }
 
-    private func dailyActive(days: Int) async -> [DayValue] {
+    /// Daily sums of a cumulative type (active energy, steps), oldest first.
+    private func dailyTotals(_ id: HKQuantityTypeIdentifier, unit: HKUnit, days: Int) async -> [DayValue] {
         let calendar = Calendar.current
         let end = Date.now
         guard let start = calendar.date(byAdding: .day, value: -days, to: calendar.startOfDay(for: end)) else { return [] }
         let query = HKStatisticsCollectionQueryDescriptor(
-            predicate: .quantitySample(type: HKQuantityType(.activeEnergyBurned),
+            predicate: .quantitySample(type: HKQuantityType(id),
                                        predicate: HKQuery.predicateForSamples(withStart: start, end: end)),
             options: .cumulativeSum, anchorDate: calendar.startOfDay(for: end), intervalComponents: DateComponents(day: 1))
         guard let collection = try? await query.result(for: store) else { return [] }
         return collection.statistics().compactMap { stats in
-            stats.sumQuantity().map { DayValue(date: stats.startDate, value: $0.doubleValue(for: .kilocalorie())) }
+            stats.sumQuantity().map { DayValue(date: stats.startDate, value: $0.doubleValue(for: unit)) }
         }
     }
 
@@ -305,7 +310,8 @@ extension HealthSnapshot {
                               birth: DateComponents(year: 1991, month: 3, day: 14), sex: .male,
                               averageActiveKcal: 420, todayActiveKcal: 520,
                               todayWorkout: Workout(minutes: 32, name: "Strength training"),
-                              workouts: workouts, dailyActive: daily)
+                              workouts: workouts, dailyActive: daily,
+                              dailySteps: daily.map { DayValue(date: $0.date, value: $0.value * 16) })
     }
 }
 

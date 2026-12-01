@@ -1,4 +1,5 @@
 import Foundation
+import HealthKit
 import Testing
 @testable import Larder
 
@@ -114,5 +115,29 @@ struct ProgressTests {
         // Last week: 5 sessions. This week Mon–Thu: strength, walk, HIIT (rest Thu).
         let result = ProgressStats.workoutsDone(planStart: planStart, sessions: 5, workouts: workouts, marked: [], now: now, calendar: calendar)
         #expect(result.done == 1 && result.of == 8)
+    }
+}
+
+@Suite("Steps tile")
+struct StepsTextTests {
+    @Test func shortFormMatchesTheDesign() {
+        #expect(StepsText.short(8_412) == "8.4k")
+        #expect(StepsText.short(12_000) == "12k")
+        #expect(StepsText.short(640) == "640")
+        #expect(StepsText.short(0) == "–")
+    }
+
+    @Test func averagesOnlyDaysWithSteps() {
+        let start = Date(timeIntervalSince1970: 0)
+        let days = [DayValue(date: start, value: 8_000), DayValue(date: start.addingTimeInterval(86_400), value: 0),
+                    DayValue(date: start.addingTimeInterval(2 * 86_400), value: 9_000),
+                    DayValue(date: start.addingTimeInterval(8 * 86_400), value: 20_000)]
+        #expect(StepsText.dailyAverage(days, from: start, to: start.addingTimeInterval(7 * 86_400)) == 8_500)
+        #expect(StepsText.dailyAverage([], from: start, to: start) == nil)
+    }
+
+    @Test func stepsAreRequestedFromHealth() {
+        #expect(AppleHealth.readTypes.contains(HKQuantityType(.stepCount)))
+        #expect(AppleHealth.readTypes.count == 8)
     }
 }

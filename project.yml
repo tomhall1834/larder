@@ -42,7 +42,7 @@ targets:
         UIBackgroundModes: [remote-notification] # CloudKit change pushes
         NSCameraUsageDescription: Scan your fridge, freezer and barcodes.
         NSPhotoLibraryUsageDescription: Log a meal from a photo.
-        NSHealthShareUsageDescription: Read your weight, activity and workouts to set your daily target.
+        NSHealthShareUsageDescription: Read your weight, activity, steps and workouts to set your daily target and track your training.
         NSHealthUpdateUsageDescription: Save the food you log to Apple Health.
         NSRemindersFullAccessUsageDescription: Add your shopping list to Reminders.
     settings:

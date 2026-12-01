@@ -36,4 +36,4 @@
 
 ### Still to do for Milestone 3
 - On a real phone with a paired Watch: sending a workout with "Start on Watch", and Fitness+ workouts being recognised from Health.
-- The design's "Steps avg" tile is "Exercise" minutes instead, because step count isn't in the Health types CLAUDE.md allows. Adding it needs your OK.
+- Step count: added to the Health read types with Tommy's OK (1 Dec 2026), for the design's "Steps avg" tile. Existing installs see the Health permission sheet again for it.

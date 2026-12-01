@@ -152,6 +152,22 @@ enum ProgressStats {
     }
 }
 
+/// Steps for the Train tab's tile, as in the design ("8.4k").
+enum StepsText {
+    /// Average of days with any steps between `start` (inclusive) and `end` (exclusive).
+    static func dailyAverage(_ days: [DayValue], from start: Date, to end: Date) -> Double? {
+        let values = days.filter { $0.date >= start && $0.date < end && $0.value > 0 }.map(\.value)
+        return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
+    }
+
+    static func short(_ steps: Double) -> String {
+        guard steps.isFinite, steps > 0 else { return "–" }
+        if steps < 1_000 { return "\(Int(steps.rounded()))" }
+        let thousands = (steps / 100).rounded() / 10
+        return "\(thousands.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "en_GB"))))k"
+    }
+}
+
 /// A value for one day, e.g. active energy.
 struct DayValue: Equatable, Sendable {
     var date: Date

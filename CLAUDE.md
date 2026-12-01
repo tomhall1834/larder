@@ -10,7 +10,7 @@ Read `README.md` and `docs/` first. Match the designs linked in the README, in b
 - **Shared household data:** Tommy and his wife both edit the **pantry, week plan, recipes and shopping state** from their own phones, using iCloud sharing (a CloudKit shared zone, CKShare). **Food logs, goals, weight and Health data stay private** to each person. SwiftData's built-in CloudKit sync has historically only covered the private database. Check what the current SDK supports before you choose: SwiftData sharing if it's available, otherwise CKSyncEngine or Core Data with NSPersistentCloudKitContainer for the shared store. Write the decision in `docs/decisions.md`.
 - No third-party dependencies without asking.
 - **Claude API:** the key comes from Keychain. Never hard-code it, log it, or commit it. Keep prompts in `Larder/Services/Prompts/` as plain text, and ask the model for JSON output, then validate it.
-- **HealthKit:** request only the types we use. Read weight, height, date of birth, biological sex, active energy, basal energy and workouts. Write dietary energy and macros. Fail gracefully if permission is denied.
+- **HealthKit:** request only the types we use. Read weight, height, date of birth, biological sex, active energy, basal energy, steps and workouts. Write dietary energy and macros. Fail gracefully if permission is denied.
 - **Reminders:** write to a Reminders list the user picks (default "Shopping"). Never delete items the user created.
 
 ## Health guardrails (important)
