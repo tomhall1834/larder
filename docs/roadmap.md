@@ -37,3 +37,12 @@
 ### Still to do for Milestone 3
 - On a real phone with a paired Watch: sending a workout with "Start on Watch", and Fitness+ workouts being recognised from Health.
 - Step count: added to the Health read types with Tommy's OK (1 Dec 2026), for the design's "Steps avg" tile. Existing installs see the Health permission sheet again for it.
+
+## Polish from the design gap pass (1 Dec 2026)
+Small gaps (confidence colour, Pantry's "What can I cook?", tap targets, portion style) are fixed. Decided by Design:
+- [ ] LA-1: a "Progress" link on Today.
+- [ ] LA-2: plan rows remind you to defrost freezer ingredients (e.g. "Defrost Tuesday night"), as well as the buy line.
+- [ ] LA-3: a photo thumbnail on the Log food result card, kept on this phone with the private log entry.
+- [ ] LA-4 (later, not started): boxes drawn on the scan photo around found and unsure items. Needs Claude to return bounding boxes.
+- Later, after household sync: "Running low" items added to the shopping list.
+- Not for now: several photos in one scan.
