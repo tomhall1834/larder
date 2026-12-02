@@ -153,8 +153,19 @@ Tommy asked for a Watch app; Design approved this plan on 1 Dec 2026. The Workou
 
 - **The draft is kept in memory until Accept.** `WeekDraftModel` holds it, and Cancel or closing the sheet drops it, so the shared plan is never half-written. Accept fetches any short ideas' full recipes first, all at once. If one fails, nothing is saved.
 - **Fill order:** meals cooked before, then saved ideas for the current pantry, then one streamed Claude call (short ideas) for whatever is left. Within each, meals using the soonest use-by stock go first, on the earliest days (`WeekDrafter`, tested).
-- **"Rated well" means "cooked before" for now.** Larder has no ratings yet, so every meal marked cooked counts as a favourite. Design has been asked whether ratings are wanted.
+- **Ratings (LARD-75, section 11):** thumbs-up meals are drafted first, then unrated meals cooked before. Thumbs-down meals are never drafted or offered in Swap, but can still be picked by hand.
 - **No repeats:** a meal isn't drafted twice in the week, or if it was cooked in the last 7 days, unless it's locked or picked by hand. Titles are compared after `RecipeMatching.normalised`, which ignores brackets and plurals.
 - **Stock per day:** each day's "Uses" and "Buy" lines take off what earlier days in the draft use, by the same rules as "Cooked it". Short ideas have no amounts yet, so they show what they use without taking anything off. The shopping list itself comes from the accepted plan via `ShoppingPlanner`, which adds the whole week up against the pantry.
 - **Servings:** a meal cooked before at different servings is planned as a scaled copy with a new id, so the original keeps its amounts.
 - **Regenerate** clears unlocked days and asks Claude to avoid what was there. A repeat is only used if nothing new comes back, so no day is left empty because of it.
+
+## 11. Meal ratings and household model versions (LARD-75, 2 Dec 2026)
+
+Tommy chose option (b) on 2 Dec 2026: "optional one-tap rating after Cooked it".
+
+- **Rating:** thumbs up or down, no stars. It shows under "Cooked it" on the recipe once a meal is cooked (today or an earlier day), is optional and skippable, and can be changed or cleared later from the recipe. The Earlier list on Plan shows a small thumbs icon.
+- **Stored on the recipe, shared:** an optional `rating` string on `RecipeEntity` in the shared household store, so both phones see it. Setting it updates every copy of the same meal (same id or same normalised title), because planned meals are copies.
+- **Effects:** Plan my week drafts thumbs-up meals, then unrated ones, never thumbs-down ones unless picked by hand. Meal ideas send thumbs-down titles to Claude as "never suggest these or close variations", and drop any that come back anyway.
+- **Model versions:** the household Core Data model is built in code, so it can't use a bundled `.xcdatamodeld` for lightweight migration. `HouseholdSchema.makeModel(version:)` builds each version; version 2 only adds `Recipe.rating`. Before loading, `migrateIfNeeded` checks each store's metadata, finds which version it is, and migrates it one step at a time with an inferred mapping model, then replaces the store. Existing meals become unrated.
+- **CloudKit:** an optional attribute is an additive change, which CloudKit allows. The development schema will pick it up on the next sync; production needs a schema deploy, which needs Tommy's OK.
+- **Tests:** `MealRatingTests` builds a real version 1 SQLite store and migrates it, and checks the rating is saved, changed, cleared and shared, and the draft order.

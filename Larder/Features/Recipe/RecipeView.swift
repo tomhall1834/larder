@@ -110,6 +110,7 @@ struct RecipeView: View {
         let day = Calendar.current.isDateInToday(cookedAt) ? "" : " for \(cookedAt.formatted(.dateTime.weekday(.wide)))"
         message = (taken == 0 ? "Marked as cooked\(day)." : "Updated \(taken) item\(taken == 1 ? "" : "s") in the pantry\(day).")
             + (record.logHealthIDs.isEmpty ? "" : " Logged to your food.")
+            + (entry == nil ? "" : " How was it? You can rate it below.")
     }
 
     /// Puts the pantry back, un-marks the meal, and removes the food log entry it made.
@@ -297,6 +298,7 @@ struct RecipeView: View {
                             .accessibilityHint("Puts the ingredients back in the pantry and un-marks the meal")
                     }
                 }
+                ratingRow
             } else {
                 HStack(spacing: 10) {
                     if !RecipeMatching.missing(ingredients, in: store.pantry).isEmpty {
@@ -336,6 +338,46 @@ struct RecipeView: View {
 }
 
 extension RecipeView {
+    /// "How was it?": an optional thumbs up or down (LARD-75). Tap again to clear.
+    /// Liked meals come first in Plan my week; disliked ones are never suggested again.
+    fileprivate var ratingRow: some View {
+        let current = recipe.rating
+        return AdaptiveStack(spacing: 10) {
+            Text(current == nil ? "How was it?" : current == .up ? "You liked it" : "Won't suggest it again")
+                .font(.subheadline)
+                .foregroundStyle(.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 10) {
+                rateButton(.up, current: current, symbol: "hand.thumbsup", label: "Liked it")
+                rateButton(.down, current: current, symbol: "hand.thumbsdown", label: "Didn't like it")
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
+    private func rateButton(_ rating: MealRating, current: MealRating?, symbol: String, label: String) -> some View {
+        let selected = current == rating
+        return Button {
+            do {
+                try store.setRating(selected ? nil : rating, for: recipe)
+            } catch {
+                message = "Your rating wasn't saved. Please try again."
+            }
+        } label: {
+            Image(systemName: selected ? symbol + ".fill" : symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(selected ? (rating == .up ? Color.accenttext : Color.dangertext) : Color.ink)
+                .frame(width: 56, height: 44)
+                .background(selected ? (rating == .up ? Color.accenttint : Color.dangertint) : Color.surface,
+                            in: .rect(cornerRadius: 12))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint(selected ? "Clears your rating" : rating == .up ? "Plan my week will suggest it first" : "Larder won't suggest it again")
+    }
+
     fileprivate func undoRecord(for entry: PlanEntry) -> CookedRecord? {
         _ = recordsVersion
         return CookedRecords.shared.latest(forPlanEntry: entry.id)

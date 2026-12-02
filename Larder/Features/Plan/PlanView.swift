@@ -207,6 +207,11 @@ struct PlanView: View {
                     .foregroundStyle(entry.cookedAt == nil ? Color.muted : Color.accenttext)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if let rating = entry.recipe?.rating {
+                Image(systemName: rating == .up ? "hand.thumbsup.fill" : "hand.thumbsdown.fill")
+                    .foregroundStyle(rating == .up ? Color.accenttext : Color.dangertext)
+                    .accessibilityHidden(true)
+            }
             if entry.cookedAt != nil {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.accenttext)
@@ -216,7 +221,7 @@ struct PlanView: View {
         .frame(minHeight: 46)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(entry.day.formatted(.dateTime.weekday(.wide).day())): \(entry.title). \(entry.cookedAt == nil ? "Not marked cooked" : "Cooked")")
+        .accessibilityLabel("\(entry.day.formatted(.dateTime.weekday(.wide).day())): \(entry.title). \(entry.cookedAt == nil ? "Not marked cooked" : "Cooked")\(entry.recipe?.rating == .up ? ", liked" : entry.recipe?.rating == .down ? ", not liked" : "")")
     }
 
     /// "Build shopping list · 7 items": updates the list from the plan and opens the Shop tab.

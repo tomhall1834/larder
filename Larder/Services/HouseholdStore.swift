@@ -20,6 +20,8 @@ final class HouseholdStore {
     enum Kind {
         case onDisk
         case inMemory
+        /// Store files in this folder (migration tests).
+        case directory(URL)
     }
 
     static let cloudKitContainerID = "iCloud.com.tommyhall.Larder"
@@ -42,6 +44,14 @@ final class HouseholdStore {
     init(kind: Kind = .onDisk) {
         container = NSPersistentCloudKitContainer(name: "Household", managedObjectModel: HouseholdSchema.model)
         container.persistentStoreDescriptions = Self.storeDescriptions(kind: kind)
+        // Old store files are brought up to the current model first (LARD-75).
+        for url in container.persistentStoreDescriptions.compactMap(\.url) where !(url.path().hasPrefix("/dev/null")) {
+            do {
+                try HouseholdSchema.migrateIfNeeded(storeAt: url)
+            } catch {
+                Self.log.error("Household store migration failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
 
         var errors: [String] = []
         container.loadPersistentStores { _, error in
@@ -78,6 +88,8 @@ final class HouseholdStore {
             case .onDisk:
                 let url = NSPersistentContainer.defaultDirectoryURL().appending(path: "Household-\(scope).sqlite")
                 description = NSPersistentStoreDescription(url: url)
+            case .directory(let folder):
+                description = NSPersistentStoreDescription(url: folder.appending(path: "Household-\(scope).sqlite"))
             case .inMemory:
                 // Distinct in-memory stores; the URL only names them.
                 description = NSPersistentStoreDescription(url: URL(filePath: "/dev/null").appending(path: "Household-\(scope)"))
@@ -93,7 +105,7 @@ final class HouseholdStore {
 
     private static func cloudKitOptions(scope: String, kind: Kind) -> NSPersistentCloudKitContainerOptions? {
         #if CLOUDKIT
-        guard kind == .onDisk else { return nil }
+        guard case .onDisk = kind else { return nil }
         let options = NSPersistentCloudKitContainerOptions(containerIdentifier: cloudKitContainerID)
         options.databaseScope = scope == "shared" ? .shared : .private
         return options
@@ -222,6 +234,18 @@ final class HouseholdStore {
         entry.slot = slot.rawValue
         entry.recipe = recipeEntity
         entry.household = household
+        try save()
+    }
+
+    /// Thumbs up, down, or nil to clear (LARD-75). Set on every saved copy of the meal
+    /// (same title), so it reads the same whichever day it was planned on.
+    func setRating(_ rating: MealRating?, for recipe: Recipe) throws {
+        let key = RecipeMatching.normalised(recipe.title)
+        let request = NSFetchRequest<RecipeEntity>(entityName: "Recipe")
+        let matches = (try context.fetch(request)).filter {
+            $0.id == recipe.id || RecipeMatching.normalised($0.title ?? "") == key
+        }
+        for entity in matches { entity.rating = rating?.rawValue }
         try save()
     }
 

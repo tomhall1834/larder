@@ -51,8 +51,10 @@ struct IdeasView: View {
         }
         .task {
             // Saved ideas if the pantry hasn't changed; otherwise a refresh (LARD-69).
+            model.avoidTitles = WeekDrafter.dislikedTitles(store.plan)
             model.open(pantry: store.pantry)
         }
+        .onChange(of: store.plan) { model.avoidTitles = WeekDrafter.dislikedTitles(store.plan) }
         .alert("Couldn't add to the plan", isPresented: .constant(saveError != nil)) {
             Button("OK") { saveError = nil }
         } message: {

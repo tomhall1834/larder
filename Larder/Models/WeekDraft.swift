@@ -2,7 +2,9 @@ import Foundation
 
 /// Why a meal is in the draft week (LARD-74), shown on each day.
 enum DraftReason: String, Codable, Hashable, Sendable {
-    /// Cooked before, from the plan's history. No Claude call.
+    /// Cooked before and given a thumbs up (LARD-75). No Claude call.
+    case liked
+    /// Cooked before, not rated. No Claude call.
     case favourite
     /// From saved meal ideas for the current pantry. No Claude call.
     case usesStock
@@ -13,6 +15,7 @@ enum DraftReason: String, Codable, Hashable, Sendable {
 
     var title: String {
         switch self {
+        case .liked: "You liked this"
         case .favourite: "Cooked before"
         case .usesStock: "Uses your stock"
         case .new: "New idea"
@@ -47,7 +50,7 @@ struct DraftStock: Equatable, Sendable {
 /// Drafts a week of meals from what's already known, then leaves gaps for one Claude call.
 /// Pure, so it's tested.
 ///
-/// Fill order: 1) meals cooked before, 2) saved ideas for the current pantry, 3) Claude for the gaps.
+/// Fill order: 1) meals cooked before (thumbs up, then unrated; never thumbs down), 2) saved ideas for the current pantry, 3) Claude for the gaps.
 /// Within each, meals that use the soonest use-by stock go first and get the earliest days.
 /// No meal twice in the week, and nothing cooked in the last 7 days unless picked or locked.
 enum WeekDrafter {
@@ -67,6 +70,23 @@ enum WeekDrafter {
             }
     }
 
+    /// Meals cooked before that the draft may reuse: thumbs up first, then unrated, newest first
+    /// within each. Thumbs-down meals are left out (they can still be picked by hand).
+    static func reusable(from plan: [PlanEntry]) -> [Recipe] {
+        let all = favourites(from: plan)
+        return all.filter { $0.rating == .up } + all.filter { $0.rating == nil }
+    }
+
+    /// Title keys of meals given a thumbs down: never drafted, and Claude is asked to avoid them.
+    static func disliked(_ plan: [PlanEntry]) -> Set<String> {
+        Set(favourites(from: plan).filter { $0.rating == .down }.map { key($0.title) })
+    }
+
+    /// The thumbs-down meals' titles, for Claude's "never suggest" list.
+    static func dislikedTitles(_ plan: [PlanEntry]) -> [String] {
+        favourites(from: plan).filter { $0.rating == .down }.map(\.title)
+    }
+
     /// Titles cooked in the last 7 days, which the draft leaves out.
     static func recentlyCooked(_ plan: [PlanEntry], now: Date = .now, calendar: Calendar = .current) -> Set<String> {
         let since = calendar.date(byAdding: .day, value: -recentDays, to: calendar.startOfDay(for: now)) ?? now
@@ -83,7 +103,12 @@ enum WeekDrafter {
         var result = days.sorted { $0.day < $1.day }
         var taken = exclude.union(result.compactMap { $0.recipe.map { key($0.title) } })
         var ledger = pantry
-        let tiers: [(recipes: [Recipe], reason: DraftReason)] = [(favourites, .favourite), (ideas, .usesStock)]
+        // Liked meals, then unrated ones, then saved ideas: each tier is used up before the next.
+        let tiers: [(recipes: [Recipe], reason: DraftReason)] = [
+            (favourites.filter { $0.rating == .up }, .favourite),
+            (favourites.filter { $0.rating != .up && $0.rating != .down }, .favourite),
+            (ideas, .usesStock),
+        ]
 
         for index in result.indices {
             if let recipe = result[index].recipe {
@@ -95,7 +120,7 @@ enum WeekDrafter {
                 let pool = tier.recipes.filter { !taken.contains(key($0.title)) }
                 guard let best = best(in: pool, ledger: ledger, now: now, calendar: calendar) else { continue }
                 result[index].recipe = best
-                result[index].reason = tier.reason
+                result[index].reason = tier.reason == .favourite && best.rating == .up ? .liked : tier.reason
                 taken.insert(key(best.title))
                 ledger = consume(best, from: ledger)
                 break
@@ -112,14 +137,15 @@ enum WeekDrafter {
         let ledger = ledgerBefore(day, in: days, pantry: pantry)
         var seen = taken
         var result: [(recipe: Recipe, reason: DraftReason)] = []
-        for (recipes, reason) in [(favourites, DraftReason.favourite), (ideas, .usesStock)] {
+        let reusable = favourites.filter { $0.rating != .down }
+        for (recipes, reason) in [(reusable, DraftReason.favourite), (ideas, .usesStock)] {
             let pool = recipes.filter { seen.insert(key($0.title)).inserted }
             let ranked = pool.enumerated().sorted {
                 let a = score($0.element, ledger: ledger, now: now, calendar: calendar)
                 let b = score($1.element, ledger: ledger, now: now, calendar: calendar)
                 return a == b ? $0.offset < $1.offset : a > b
             }
-            result += ranked.map { ($0.element, reason) }
+            result += ranked.map { ($0.element, reason == .favourite && $0.element.rating == .up ? .liked : reason) }
         }
         return Array(result.prefix(limit))
     }

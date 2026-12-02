@@ -51,6 +51,8 @@ struct Recipe: Identifiable, Hashable, Codable, Sendable {
     var usesPantryIDs: [UUID]? = nil
     /// What a short idea needs buying, as short names.
     var toBuy: [String]? = nil
+    /// Thumbs up or down after "Cooked it" (LARD-75). Nil until rated.
+    var rating: MealRating? = nil
 
     /// True for a short idea that still needs its ingredients and method.
     var isOutline: Bool { ingredients.isEmpty || method.isEmpty }
@@ -61,6 +63,11 @@ struct Recipe: Identifiable, Hashable, Codable, Sendable {
         let factor = Double(target) / Double(servings)
         return ingredients.map { $0.scaled(by: factor) }
     }
+}
+
+/// A one-tap rating after cooking (LARD-75). No stars.
+enum MealRating: String, Codable, Hashable, Sendable {
+    case up, down
 }
 
 /// Whether an ingredient is in the pantry right now.

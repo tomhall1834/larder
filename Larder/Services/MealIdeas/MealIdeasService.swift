@@ -30,6 +30,8 @@ struct IdeasRequest: Sendable {
     var filters: Set<IdeaFilter> = [.useItUp]
     /// Titles already shown, so "More ideas" doesn't repeat them.
     var alreadySuggested: [String] = []
+    /// Meals the household gave a thumbs down (LARD-75): never suggested.
+    var avoid: [String] = []
     /// How many meals to ask for: 3 on the Ideas screen, the gaps in "Plan my week" (LARD-74).
     var count = 3
 }
@@ -81,6 +83,9 @@ enum IdeasPrompt {
         parts.append("Servings: \(request.servings)")
         let instructions = IdeaFilter.allCases.filter(request.filters.contains).map(\.instruction)
         if !instructions.isEmpty { parts.append(instructions.joined(separator: "\n")) }
+        if !request.avoid.isEmpty {
+            parts.append("Not liked, so never suggest these or close variations:\n" + request.avoid.map { "- \($0)" }.joined(separator: "\n"))
+        }
         if !request.alreadySuggested.isEmpty {
             parts.append("Already suggested:\n" + request.alreadySuggested.map { "- \($0)" }.joined(separator: "\n"))
         }

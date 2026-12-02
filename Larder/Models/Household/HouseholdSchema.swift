@@ -7,7 +7,17 @@ import CoreData
 /// Everything household-owned hangs off `Household`, so sharing that one
 /// object puts the whole pantry in the same CloudKit share zone.
 enum HouseholdSchema {
-    nonisolated(unsafe) static let model: NSManagedObjectModel = {
+    /// The model version. Bump it, and add to `makeModel(version:)`, for every change, so
+    /// stores on phones are migrated rather than failing to open (LARD-75).
+    /// - 1: Household, PantryItem, Recipe, PlanEntry, ShoppingItem (Milestones 1a to 1c).
+    /// - 2: `Recipe.rating`, the thumbs up or down after "Cooked it".
+    static let currentVersion = 2
+
+    nonisolated(unsafe) static let model: NSManagedObjectModel = makeModel(version: currentVersion)
+
+    /// The model as it was at `version`. Old versions are kept so old stores can be migrated:
+    /// the model is built in code, so Core Data can't find old versions in the app bundle by itself.
+    static func makeModel(version: Int) -> NSManagedObjectModel {
         let household = NSEntityDescription()
         household.name = "Household"
         household.managedObjectClassName = NSStringFromClass(HouseholdEntity.self)
@@ -48,6 +58,10 @@ enum HouseholdSchema {
             attribute("methodJSON", .stringAttributeType),
             attribute("createdAt", .dateAttributeType),
         ]
+        if version >= 2 {
+            // "up", "down" or nil (not rated). Shared, like the recipe: both of you see it.
+            recipe.properties.append(attribute("rating", .stringAttributeType))
+        }
 
         let entry = NSEntityDescription()
         entry.name = "PlanEntry"
@@ -88,8 +102,46 @@ enum HouseholdSchema {
 
         let model = NSManagedObjectModel()
         model.entities = [household, item, recipe, entry, shopping]
+        model.versionIdentifiers = ["\(version)"]
         return model
-    }()
+    }
+
+    /// Brings a store file up to the current model, one version at a time, with inferred
+    /// (lightweight) mappings. Does nothing if the file is missing or already current.
+    /// New attributes start empty: recipes cooked before LARD-75 are unrated.
+    static func migrateIfNeeded(storeAt url: URL) throws {
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return }
+        let metadata = try NSPersistentStoreCoordinator.metadataForPersistentStore(
+            type: .sqlite, at: url)
+        guard !model.isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata) else { return }
+        guard let from = (1..<currentVersion).last(where: {
+            makeModel(version: $0).isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata)
+        }) else { throw MigrationError.unknownVersion }
+
+        for version in from..<currentVersion {
+            let source = makeModel(version: version)
+            let destination = makeModel(version: version + 1)
+            let mapping = try NSMappingModel.inferredMappingModel(forSourceModel: source, destinationModel: destination)
+            let temporary = url.deletingLastPathComponent()
+                .appending(path: "migrating-\(UUID().uuidString)-\(url.lastPathComponent)")
+            let options: [AnyHashable: Any] = [NSPersistentHistoryTrackingKey: true as NSNumber]
+            let manager = NSMigrationManager(sourceModel: source, destinationModel: destination)
+            try manager.migrateStore(from: url, sourceType: NSSQLiteStoreType, options: options, with: mapping,
+                                     toDestinationURL: temporary, destinationType: NSSQLiteStoreType,
+                                     destinationOptions: options)
+            let coordinator = NSPersistentStoreCoordinator(managedObjectModel: destination)
+            try coordinator.replacePersistentStore(at: url, destinationOptions: options,
+                                                   withPersistentStoreFrom: temporary, sourceOptions: options,
+                                                   type: .sqlite)
+            try coordinator.destroyPersistentStore(at: temporary, type: .sqlite, options: options)
+            // Destroying empties the temporary store but leaves its files behind.
+            for suffix in ["", "-shm", "-wal"] {
+                try? FileManager.default.removeItem(at: URL(filePath: temporary.path(percentEncoded: false) + suffix))
+            }
+        }
+    }
+
+    enum MigrationError: Error { case unknownVersion }
 
     /// A to-many relationship and its to-one inverse, both optional (CloudKit rule).
     private static func link(_ parent: NSEntityDescription, _ many: String, toMany child: NSEntityDescription,
@@ -185,6 +237,7 @@ final class RecipeEntity: NSManagedObject {
     @NSManaged var ingredientsJSON: String?
     @NSManaged var methodJSON: String?
     @NSManaged var createdAt: Date?
+    @NSManaged var rating: String?
     @NSManaged var household: HouseholdEntity?
     @NSManaged var planEntries: Set<PlanEntryEntity>?
 
@@ -198,7 +251,8 @@ final class RecipeEntity: NSManagedObject {
                       kcalPerServing: kcalPerServing > 0 ? Int(kcalPerServing) : nil,
                       servings: servings > 0 ? Int(servings) : 2,
                       ingredients: ingredients,
-                      method: method)
+                      method: method,
+                      rating: rating.flatMap(MealRating.init(rawValue:)))
     }
 
     func apply(_ recipe: Recipe) {
@@ -210,6 +264,8 @@ final class RecipeEntity: NSManagedObject {
         let encoder = JSONEncoder()
         ingredientsJSON = (try? encoder.encode(recipe.ingredients)).flatMap { String(data: $0, encoding: .utf8) }
         methodJSON = (try? encoder.encode(recipe.method)).flatMap { String(data: $0, encoding: .utf8) }
+        // Planning a recipe again keeps its rating; clearing one goes through HouseholdStore.setRating.
+        if let rated = recipe.rating { rating = rated.rawValue }
         if createdAt == nil { createdAt = .now }
     }
 }

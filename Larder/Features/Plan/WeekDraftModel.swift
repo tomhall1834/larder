@@ -33,6 +33,8 @@ final class WeekDraftModel {
     private struct Context {
         var pantry: [PantryItem] = []
         var favourites: [Recipe] = []
+        /// Every meal cooked before, thumbs-down ones included, for "Pick a meal".
+        var cookedBefore: [Recipe] = []
         var ideas: [Recipe] = []
         /// Title keys that mustn't be drafted: cooked in the last 7 days, or planned elsewhere this week.
         var exclude: Set<String> = []
@@ -81,11 +83,16 @@ final class WeekDraftModel {
             guard let title = entry.recipe?.title, recent.contains(WeekDrafter.key(title)) else { return nil }
             return title
         }
+        // Thumbs-down meals are never drafted, and Claude is asked to avoid them too (LARD-75).
+        let cookedBefore = WeekDrafter.favourites(from: plan)
+        let disliked = WeekDrafter.disliked(plan)
+        let dislikedTitles = WeekDrafter.dislikedTitles(plan)
         context = Context(pantry: pantry,
-                          favourites: WeekDrafter.favourites(from: plan),
-                          ideas: savedIdeas,
-                          exclude: recent.union(staying.map { WeekDrafter.key($0.title) }),
-                          excludeTitles: Array(Set(recentTitles + staying.map(\.title))))
+                          favourites: WeekDrafter.reusable(from: plan),
+                          cookedBefore: cookedBefore,
+                          ideas: savedIdeas.filter { !disliked.contains(WeekDrafter.key($0.title)) },
+                          exclude: recent.union(disliked).union(staying.map { WeekDrafter.key($0.title) }),
+                          excludeTitles: Array(Set(recentTitles + dislikedTitles + staying.map(\.title))))
         days = chosen.map { DraftDay(day: $0) }
         message = nil
         fillAndAsk(now: now, calendar: calendar)
@@ -236,7 +243,7 @@ final class WeekDraftModel {
     /// Everything known that could go on a day, for "Pick a meal".
     var pickable: [(recipe: Recipe, reason: DraftReason)] {
         var seen = Set<String>()
-        return (context.favourites.map { ($0, DraftReason.favourite) }
+        return (context.cookedBefore.map { ($0, $0.rating == .up ? DraftReason.liked : DraftReason.favourite) }
                 + (context.ideas + context.spare).map { ($0, DraftReason.usesStock) })
             .filter { seen.insert(WeekDrafter.key($0.0.title)).inserted }
             .map { (recipe: $0.0, reason: $0.1) }

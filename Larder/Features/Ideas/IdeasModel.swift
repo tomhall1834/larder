@@ -20,6 +20,9 @@ final class IdeasModel {
     private(set) var pantryChanged = false
     var filters: Set<IdeaFilter> = [.useItUp]
     var servings = 2
+    /// Thumbs-down meals (LARD-75): Claude is told to avoid them, and any that come back are dropped.
+    var avoidTitles: [String] = []
+    private var avoidKeys: Set<String> { Set(avoidTitles.map(RecipeMatching.normalised)) }
 
     private let service: any MealIdeasService
     private let details: any RecipeDetailService
@@ -66,7 +69,7 @@ final class IdeasModel {
 
         if let saved = cache.exact(pantry: key.pantry, filters: filters, servings: servings) {
             task?.cancel()
-            ideas = saved.ideas
+            ideas = saved.ideas.filter { !avoidKeys.contains(RecipeMatching.normalised($0.title)) }
             skipped = 0
             pantryChanged = false
             phase = .idle
@@ -105,7 +108,8 @@ final class IdeasModel {
     private func run(pantry: [PantryItem], key: ShownKey, append: Bool) {
         task?.cancel()
         let request = IdeasRequest(pantry: pantry, servings: key.servings, filters: key.filters,
-                                   alreadySuggested: append ? ideas.map(\.title) : [])
+                                   alreadySuggested: append ? ideas.map(\.title) : [], avoid: avoidTitles)
+        let avoid = avoidKeys
         let service = service
         let previous = append ? ideas : []
         // Old ideas stay on screen (marked as for an older pantry) until the first new one arrives.
@@ -122,7 +126,7 @@ final class IdeasModel {
                 }
                 guard !Task.isCancelled, runID == id else { return }
                 // Anything the stream didn't hand over (e.g. a fixture) is added here.
-                let final = previous + result.ideas
+                let final = previous + result.ideas.filter { !avoid.contains(RecipeMatching.normalised($0.title)) }
                 if ideas.map(\.id) != final.map(\.id) { ideas = final }
                 skipped = result.skipped
                 pantryChanged = false
@@ -146,7 +150,8 @@ final class IdeasModel {
         var all = shownKey?.pantry == fingerprint && !isLoading ? ideas : []
         all += cache.ideas(forPantry: fingerprint)
         var seen = Set<String>()
-        return all.filter { seen.insert(RecipeMatching.normalised($0.title)).inserted }
+        let avoid = avoidKeys
+        return all.filter { !avoid.contains(RecipeMatching.normalised($0.title)) && seen.insert(RecipeMatching.normalised($0.title)).inserted }
     }
 
     /// The full recipe for an idea (LARD-72): straight back if it has one, otherwise fetched once,
@@ -181,7 +186,7 @@ final class IdeasModel {
     }
 
     private func receive(_ recipe: Recipe, previous: [Recipe], run: UUID) {
-        guard run == runID else { return }
+        guard run == runID, !avoidKeys.contains(RecipeMatching.normalised(recipe.title)) else { return }
         streamed.append(recipe)
         ideas = previous + streamed
         pantryChanged = false
