@@ -30,6 +30,8 @@ struct IdeasRequest: Sendable {
     var filters: Set<IdeaFilter> = [.useItUp]
     /// Titles already shown, so "More ideas" doesn't repeat them.
     var alreadySuggested: [String] = []
+    /// How many meals to ask for: 3 on the Ideas screen, the gaps in "Plan my week" (LARD-74).
+    var count = 3
 }
 
 protocol MealIdeasService: Sendable {
@@ -75,6 +77,7 @@ enum IdeasPrompt {
 
     static func userMessage(_ request: IdeasRequest, pantryText: String) -> String {
         var parts = ["Food in the kitchen:\n" + (pantryText.isEmpty ? "(nothing)" : pantryText)]
+        parts.append("Meals wanted: \(request.count)")
         parts.append("Servings: \(request.servings)")
         let instructions = IdeaFilter.allCases.filter(request.filters.contains).map(\.instruction)
         if !instructions.isEmpty { parts.append(instructions.joined(separator: "\n")) }
@@ -296,9 +299,29 @@ struct FixtureMealIdeasService: MealIdeasService {
         do {
             var result = try IdeasParser.parse(Self.reply, pantryIDs: [:], servings: request.servings)
             if short { result.ideas = result.ideas.map { Self.outline($0, pantry: request.pantry) } }
+            // "Plan my week" asks for as many as it has gaps: vary the three to make up the number.
+            if request.count != 3 {
+                let base = result.ideas
+                result.ideas = (0..<request.count).map { index in
+                    var copy = base[index % base.count]
+                    if index >= base.count { copy.id = UUID(); copy.title += " · variation \(index / base.count + 1)" }
+                    return copy
+                }
+            }
             // "More ideas" in the simulator: give fresh ids so the list grows visibly.
             if !request.alreadySuggested.isEmpty {
-                result.ideas = result.ideas.map { var copy = $0; copy.id = UUID(); copy.title += " (again)"; return copy }
+                // Like Claude, avoid what's listed: "Pie · again", then "Pie · again 2"…
+                let listed = Set(request.alreadySuggested)
+                result.ideas = result.ideas.map { idea in
+                    var copy = idea
+                    copy.id = UUID()
+                    var n = 1
+                    repeat {
+                        copy.title = idea.title + (n == 1 ? " · again" : " · again \(n)")
+                        n += 1
+                    } while listed.contains(copy.title)
+                    return copy
+                }
             }
             for recipe in result.ideas {
                 try? await Task.sleep(for: delay)
@@ -317,7 +340,8 @@ struct FixtureRecipeDetailService: RecipeDetailService {
 
     func details(for outline: Recipe, pantry: [PantryItem]) async throws(MealIdeasError) -> Recipe {
         try? await Task.sleep(for: delay)
-        let title = outline.title.replacingOccurrences(of: " (again)", with: "")
+        // Fixture titles are "Pie · again" or "Pie · variation 2": the recipe is the plain one.
+        let title = String(outline.title.split(separator: " · ").first ?? Substring(outline.title))
         guard let full = try? IdeasParser.parse(FixtureMealIdeasService.reply, pantryIDs: [:], servings: outline.servings)
             .ideas.first(where: { $0.title == title }) else { throw .unreadable }
         var recipe = outline

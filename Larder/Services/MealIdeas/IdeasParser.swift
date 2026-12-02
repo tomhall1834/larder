@@ -16,7 +16,7 @@ enum IdeasParseError: Error, Equatable {
 /// ingredient is dropped, an unknown pantry id is ignored, and a reply that isn't
 /// `{"ideas": [...]}` throws so the screen can show an error.
 enum IdeasParser {
-    static let maxIdeas = 6
+    static let maxIdeas = 7
     static let maxIngredients = 30
     static let maxSteps = 15
     static let maxTitleLength = 80

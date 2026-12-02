@@ -148,3 +148,13 @@ Tommy asked for a Watch app; Design approved this plan on 1 Dec 2026. The Workou
 - **Complications** read the latest glance from the App Group `group.com.tommyhall.Larder`, and add a timeline entry at midnight so yesterday's numbers drop off.
 - **Code:** `Shared/` (glance model, training plan, WorkoutKit builder) is compiled into the iPhone app, `LarderWatch` (watchOS 11) and `LarderWatchWidgets`. Colours come from the same asset catalogue as the iPhone app.
 - **Needs a real Watch:** complications on a real face and their refresh, the hand-off to the Workout app, `transferUserInfo` while the phone app is closed, and battery.
+
+## 10. Plan my week (LARD-74)
+
+- **The draft is kept in memory until Accept.** `WeekDraftModel` holds it, and Cancel or closing the sheet drops it, so the shared plan is never half-written. Accept fetches any short ideas' full recipes first, all at once. If one fails, nothing is saved.
+- **Fill order:** meals cooked before, then saved ideas for the current pantry, then one streamed Claude call (short ideas) for whatever is left. Within each, meals using the soonest use-by stock go first, on the earliest days (`WeekDrafter`, tested).
+- **"Rated well" means "cooked before" for now.** Larder has no ratings yet, so every meal marked cooked counts as a favourite. Design has been asked whether ratings are wanted.
+- **No repeats:** a meal isn't drafted twice in the week, or if it was cooked in the last 7 days, unless it's locked or picked by hand. Titles are compared after `RecipeMatching.normalised`, which ignores brackets and plurals.
+- **Stock per day:** each day's "Uses" and "Buy" lines take off what earlier days in the draft use, by the same rules as "Cooked it". Short ideas have no amounts yet, so they show what they use without taking anything off. The shopping list itself comes from the accepted plan via `ShoppingPlanner`, which adds the whole week up against the pantry.
+- **Servings:** a meal cooked before at different servings is planned as a scaled copy with a new id, so the original keeps its amounts.
+- **Regenerate** clears unlocked days and asks Claude to avoid what was there. A repeat is only used if nothing new comes back, so no day is left empty because of it.

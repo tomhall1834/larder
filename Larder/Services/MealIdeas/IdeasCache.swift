@@ -44,6 +44,15 @@ final class IdeasCache {
         entries.filter { $0.filters == Self.key(filters) && $0.servings == servings }.max { $0.savedAt < $1.savedAt }
     }
 
+    /// Every saved idea for this pantry, whatever the filters, newest set first, once each (LARD-74).
+    func ideas(forPantry pantry: String) -> [Recipe] {
+        var seen = Set<String>()
+        return entries.filter { $0.pantry == pantry }
+            .sorted { $0.savedAt > $1.savedAt }
+            .flatMap(\.ideas)
+            .filter { seen.insert(RecipeMatching.normalised($0.title)).inserted }
+    }
+
     func save(_ ideas: [Recipe], pantry: String, filters: Set<IdeaFilter>, servings: Int, now: Date = .now) {
         entries.removeAll { $0.pantry == pantry && $0.filters == Self.key(filters) && $0.servings == servings }
         entries.append(Entry(pantry: pantry, filters: Self.key(filters), servings: servings, ideas: ideas, savedAt: now))

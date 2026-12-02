@@ -140,6 +140,15 @@ final class IdeasModel {
         }
     }
 
+    /// Saved ideas that fit the pantry as it is now, for "Plan my week" (LARD-74). No Claude call.
+    func savedIdeas(pantry: [PantryItem]) -> [Recipe] {
+        let fingerprint = PantryFingerprint.of(pantry)
+        var all = shownKey?.pantry == fingerprint && !isLoading ? ideas : []
+        all += cache.ideas(forPantry: fingerprint)
+        var seen = Set<String>()
+        return all.filter { seen.insert(RecipeMatching.normalised($0.title)).inserted }
+    }
+
     /// The full recipe for an idea (LARD-72): straight back if it has one, otherwise fetched once,
     /// put in place of the short idea, and saved with the ideas so it isn't fetched again.
     func fullRecipe(_ idea: Recipe, pantry: [PantryItem]) async throws(MealIdeasError) -> Recipe {

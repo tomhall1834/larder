@@ -6,6 +6,7 @@ struct PlanView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.openTab) private var openTab
+    @Environment(ShoppingReminders.self) private var reminders
     @SceneStorage("plan.slot") private var slotRaw = MealSlot.dinner.rawValue
     @SceneStorage("plan.earlier") private var showingEarlier = false
 
@@ -14,6 +15,10 @@ struct PlanView: View {
     @State private var showingIdeas = false
     @State private var choosingFor: Date?
     @State private var saveError: String?
+    /// "Plan my week" (LARD-74). Kept here so the draft survives folding and unfolding.
+    @State private var weekDraft = WeekDraftModel()
+    @State private var planningWeek = false
+    @State private var acceptedCount: Int?
 
     private var slot: MealSlot { MealSlot(rawValue: slotRaw) ?? .dinner }
 
@@ -46,6 +51,22 @@ struct PlanView: View {
             try? store.addToPlan(Recipe.samples[0], on: yesterday)
         }
         #endif
+        .sheet(isPresented: $planningWeek) {
+            PlanWeekView(slot: slot, model: weekDraft) { count in acceptedCount = count }
+        }
+        .alert("Your week is planned", isPresented: Binding(get: { acceptedCount != nil }, set: { if !$0 { acceptedCount = nil } })) {
+            if (acceptedCount ?? 0) > 0 {
+                Button("Send to Reminders") {
+                    Task { await reminders.sync(store) }
+                    openTab("shop")
+                }
+                Button("Open shopping list") { openTab("shop") }
+            }
+            Button("OK", role: .cancel) {}
+        } message: {
+            let count = acceptedCount ?? 0
+            Text(count == 0 ? "You have everything for it." : "\(count) thing\(count == 1 ? " is" : "s are") on the shopping list for it.")
+        }
         .alert("Couldn't change the plan", isPresented: .constant(saveError != nil)) {
             Button("OK") { saveError = nil }
         } message: {
@@ -67,6 +88,16 @@ struct PlanView: View {
                             .font(.subheadline)
                             .foregroundStyle(.muted)
                     }
+                    Button { planningWeek = true } label: {
+                        Label("Plan my week", systemImage: "wand.and.stars")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.onaccent)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(Color.hero, in: .rect(cornerRadius: 12))
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Drafts the week's \(slot.title.lowercased()) for you to check before they go in the plan")
                     Picker("Meal", selection: $slotRaw) {
                         ForEach(MealSlot.allCases) { Text($0.title).tag($0.rawValue) }
                     }
