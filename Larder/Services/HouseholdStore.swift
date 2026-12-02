@@ -165,9 +165,25 @@ final class HouseholdStore {
     }
 
     func delete(_ id: PantryItem.ID) throws {
-        guard let entity = entity(for: id) else { return }
-        context.delete(entity)
+        try delete([id])
+    }
+
+    /// Removes several items in one save (multi-select, LARD-71).
+    func delete(_ ids: [PantryItem.ID]) throws {
+        let entities = ids.compactMap { entity(for: $0) }
+        guard !entities.isEmpty else { return }
+        entities.forEach(context.delete)
         try save()
+    }
+
+    /// Undo: puts items back exactly as they were, updating ones that still exist
+    /// and re-adding ones that were removed (same ids).
+    func restore(_ items: [PantryItem]) throws {
+        var missing: [PantryItem] = []
+        for item in items {
+            if let entity = entity(for: item.id) { entity.apply(item) } else { missing.append(item) }
+        }
+        if missing.isEmpty { try save() } else { try add(missing) }
     }
 
     private func entity(for id: UUID) -> PantryItemEntity? {

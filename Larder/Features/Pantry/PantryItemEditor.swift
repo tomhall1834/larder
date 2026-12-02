@@ -84,11 +84,15 @@ struct PantryItemEditor: View {
 
                 if let onDelete {
                     Section {
-                        Button(mode == .reviewScan ? "Remove from scan" : "Delete item", role: .destructive) {
+                        Button(role: .destructive) {
                             onDelete()
                             dismiss()
+                        } label: {
+                            Label(mode == .reviewScan ? "Remove from scan" : "Remove from pantry", systemImage: "trash")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.dangertext)
+                                .frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .frame(minHeight: 44)
                     }
                     .listRowBackground(Color.surface)
                 }

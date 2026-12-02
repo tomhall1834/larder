@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Pantry: everything in the fridge, freezer and cupboard, grouped by location,
-/// use-by soonest first. Swipe a row to edit or delete it.
+/// use-by soonest first. Every row has a "−1" button (long-press for an amount); tap a row to
+/// edit or remove it; Select removes several at once. Every change can be undone for 10 s (LARD-71).
 /// Unfolded (regular width) it shows two columns of groups side by side.
 struct PantryView: View {
     @Environment(HouseholdStore.self) private var store
@@ -14,6 +15,12 @@ struct PantryView: View {
 
     @State private var editing: PantryItem?
     @State private var actionError: String?
+    @State private var selecting = false
+    @State private var selection = Set<PantryItem.ID>()
+    @State private var confirmingRemoveSelected = false
+    @State private var usingUp: PantryItem?
+    @State private var undo: PantryUndo?
+    @AppStorage("pantry.useHintSeen") private var hintSeen = false
 
     private var filter: StorageLocation? { StorageLocation(rawValue: filterRaw) }
     private var groups: [PantryGroup] { PantrySorting.groups(store.pantry, location: filter, search: search) }
@@ -23,14 +30,51 @@ struct PantryView: View {
             .background(Color.bg)
             .navigationTitle("Pantry")
             .searchable(text: $search, prompt: "Search \(store.pantry.count) items")
-            .toolbar { addMenu }
-            .safeAreaInset(edge: .top, spacing: 0) { filterChips }
+            .toolbar {
+                addMenu
+                selectButton
+            }
+            .environment(\.editMode, .constant(selecting ? .active : .inactive))
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    filterChips
+                    if !hintSeen, !store.pantry.isEmpty, !selecting { useHint }
+                }
+                .background(Color.bg)
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !store.pantry.isEmpty { cookButton }
+                VStack(spacing: 0) {
+                    if let undo { undoBar(undo) }
+                    if selecting {
+                        removeSelectedBar
+                    } else if !store.pantry.isEmpty {
+                        cookButton
+                    }
+                }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             .sheet(item: $editing) { item in
-                PantryItemEditor(item: item, mode: .edit, onSave: { edited in save { try store.update(edited) } },
-                                 onDelete: { save { try store.delete(item.id) } })
+                PantryItemEditor(item: item, mode: .edit,
+                                 onSave: { edited in change("Updated \(edited.name)", before: [item]) { try store.update(edited) } },
+                                 onDelete: { remove([item]) })
+            }
+            .confirmationDialog(usingUp.map { "That's the last of the \($0.name.lowercased())" } ?? "",
+                                isPresented: Binding(get: { usingUp != nil }, set: { if !$0 { usingUp = nil } }),
+                                titleVisibility: .visible, presenting: usingUp) { item in
+                Button("Remove from pantry", role: .destructive) { remove([item]) }
+                Button("Keep it", role: .cancel) {}
+            } message: { _ in
+                Text("Nothing would be left, so it comes off the pantry. You can undo this.")
+            }
+            .confirmationDialog("Remove \(selection.count) item\(selection.count == 1 ? "" : "s") from the pantry?",
+                                isPresented: $confirmingRemoveSelected, titleVisibility: .visible) {
+                Button("Remove \(selection.count)", role: .destructive) {
+                    remove(store.pantry.filter { selection.contains($0.id) })
+                    selection = []
+                    selecting = false
+                }
+            } message: {
+                Text("You can undo this for 10 seconds.")
             }
             .sheet(isPresented: sheetBinding("add")) {
                 PantryItemEditor(item: PantryItem(name: "", location: filter ?? .fridge), mode: .add) { item in
@@ -88,19 +132,19 @@ struct PantryView: View {
     }
 
     private func list(_ groups: [PantryGroup]) -> some View {
-        List {
+        List(selection: $selection) {
             ForEach(groups) { group in
                 Section {
                     ForEach(group.items) { item in
-                        PantryRow(item: item)
-                            .contentShape(.rect)
-                            .onTapGesture { editing = item }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                Button("Delete", systemImage: "trash", role: .destructive) {
-                                    save { try store.delete(item.id) }
-                                }
-                                .tint(.danger)
-                                Button("Edit", systemImage: "pencil") { editing = item }
+                        PantryRow(item: item, showsUse: !selecting,
+                                  onUse: { use($0, of: item) },
+                                  onOpen: { editing = item },
+                                  onRemove: { remove([item]) })
+                            .tag(item.id)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button("Delete", systemImage: "trash", role: .destructive) { remove([item]) }
+                                    .tint(.danger)
+                                Button("Used some", systemImage: "minus.circle") { editing = item }
                                     .tint(.accent)
                             }
                     }
@@ -146,6 +190,123 @@ struct PantryView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    private var selectButton: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            if !store.pantry.isEmpty {
+                Button(selecting ? "Done" : "Select") {
+                    withAnimation {
+                        selecting.toggle()
+                        selection = []
+                    }
+                }
+            }
+        }
+    }
+
+    private var removeSelectedBar: some View {
+        Button {
+            confirmingRemoveSelected = true
+        } label: {
+            Text(selection.isEmpty ? "Tick items to remove" : "Remove \(selection.count)")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(selection.isEmpty ? Color.muted : Color.onaccent)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(selection.isEmpty ? Color.surface : Color.danger, in: .rect(cornerRadius: 14))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(selection.isEmpty)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .background(Color.bg)
+    }
+
+    private var useHint: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "hand.tap")
+                .foregroundStyle(.accenttext)
+            Text("Tap −1 when you use something. Tap an item to change or remove it.")
+                .font(.subheadline)
+                .foregroundStyle(.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                withAnimation { hintSeen = true }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.muted)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss tip")
+        }
+        .padding(.leading, 14)
+        .background(Color.accenttint, in: .rect(cornerRadius: 14))
+        .padding(.horizontal, 20)
+        .padding(.bottom, 6)
+    }
+
+    private func undoBar(_ undo: PantryUndo) -> some View {
+        HStack(spacing: 10) {
+            Text(undo.message)
+                .font(.subheadline)
+                .foregroundStyle(Color.onaccent)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Undo") { performUndo(undo) }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.onaccent)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .padding(.horizontal, 14)
+        .background(Color.hero, in: .rect(cornerRadius: 14))
+        .padding(.horizontal, 20)
+        .padding(.top, 6)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .accessibilityElement(children: .combine)
+        .accessibilityAction(named: "Undo") { performUndo(undo) }
+    }
+
+    // MARK: Changes, each undoable for 10 s
+
+    private func use(_ amount: Double, of item: PantryItem) {
+        hintSeen = true
+        switch PantryUse.use(amount, of: item) {
+        case .updated(let updated):
+            change("Used \(PantryUse.amountText(amount, unit: item.unit)) · \(item.name), \(updated.quantityText) left",
+                   before: [item]) { try store.update(updated) }
+        case .usedUp:
+            usingUp = item
+        }
+    }
+
+    private func remove(_ items: [PantryItem]) {
+        guard !items.isEmpty else { return }
+        let message = items.count == 1 ? "Removed \(items[0].name)" : "Removed \(items.count) items"
+        change(message, before: items) { try store.delete(items.map(\.id)) }
+    }
+
+    private func change(_ message: String, before: [PantryItem], _ action: () throws -> Void) {
+        do {
+            try action()
+            let note = PantryUndo(message: message, before: before)
+            withAnimation { undo = note }
+            Task {
+                try? await Task.sleep(for: .seconds(10))
+                if undo?.id == note.id { withAnimation { undo = nil } }
+            }
+            UIAccessibility.post(notification: .announcement, argument: message)
+        } catch {
+            actionError = "Your change wasn't saved. Please try again."
+        }
+    }
+
+    private func performUndo(_ note: PantryUndo) {
+        save { try store.restore(note.before) }
+        withAnimation { undo = nil }
+    }
+
     private var addMenu: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Menu {
@@ -179,11 +340,36 @@ struct PantryView: View {
     }
 }
 
+/// One pantry row: name, amount, use-by, and a "−1" button. Tap the button to use one;
+/// long-press it to choose how much. Tap the rest of the row to edit or remove.
 struct PantryRow: View {
     let item: PantryItem
+    var showsUse = true
+    var onUse: (Double) -> Void = { _ in }
+    var onOpen: () -> Void = {}
+    var onRemove: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: 10) {
+        AdaptiveStack(spacing: 10) {
+            if showsUse {
+                Button(action: onOpen) { details }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint("Opens the item to change or remove it")
+                    .accessibilityAction(named: "Use one") { onUse(PantryUse.step(for: item.unit)) }
+                    .accessibilityAction(named: "Remove") { onRemove() }
+                useButton
+            } else {
+                // Selecting: the list handles taps.
+                details.accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var details: some View {
+        AdaptiveStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
                     .font(.subheadline.weight(.medium))
@@ -192,12 +378,47 @@ struct PantryRow: View {
                     .font(.caption)
                     .foregroundStyle(.muted)
             }
-            Spacer(minLength: 8)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             UseByBadge(item: item)
         }
-        .frame(minHeight: 46)
-        .accessibilityElement(children: .combine)
+        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+        .contentShape(.rect)
     }
+
+    private var useButton: some View {
+        let step = PantryUse.step(for: item.unit)
+        return Menu {
+            Section("Use how much?") {
+                ForEach(PantryUse.choices(for: item), id: \.self) { amount in
+                    Button(PantryUse.amountText(amount, unit: item.unit)) { onUse(amount) }
+                }
+                Button("All of it (\(item.quantityText))") { onUse(item.quantity) }
+            }
+            Button("Remove", systemImage: "trash", role: .destructive, action: onRemove)
+        } label: {
+            Text(PantryUse.buttonTitle(for: item.unit))
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.accenttext)
+                .padding(.horizontal, 12)
+                .frame(minWidth: 44, minHeight: 36)
+                .background(Color.accenttint, in: .capsule)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+        } primaryAction: {
+            onUse(step)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Use \(PantryUse.amountText(step, unit: item.unit)) of \(item.name)")
+        .accessibilityHint("Touch and hold to choose how much")
+    }
+}
+
+/// The last pantry change, kept for 10 s so it can be undone.
+struct PantryUndo: Identifiable, Equatable {
+    let id = UUID()
+    let message: String
+    /// The items as they were before the change.
+    let before: [PantryItem]
 }
 
 struct UseByBadge: View {
@@ -240,6 +461,12 @@ struct UseByBadge: View {
     NavigationStack { PantryView() }
         .environment(HouseholdStore.preview())
         .preferredColorScheme(.dark)
+}
+
+#Preview("Pantry · largest text") {
+    NavigationStack { PantryView() }
+        .environment(HouseholdStore.preview())
+        .dynamicTypeSize(.accessibility5)
 }
 
 #Preview("Pantry empty · dark") {
