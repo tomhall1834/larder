@@ -40,11 +40,36 @@ enum IdeasParser {
         return IdeasParseResult(ideas: ideas, skipped: skipped)
     }
 
+    static let maxPitchLength = 160
+    static let maxToBuy = 6
+
     private static func recipe(from entry: Any, pantryIDs: [String: UUID], servings requested: Int) -> Recipe? {
         guard let fields = entry as? [String: Any],
               let title = cleaned(fields["title"], max: maxTitleLength)
         else { return nil }
+        let minutes = integer(fields["minutes"], in: 1...600)
+        let kcal = integer(fields["kcal_per_serving"], in: 50...3000)
 
+        // A short idea (LARD-72): no ingredients or method yet.
+        guard fields["ingredients"] != nil || fields["method"] != nil else {
+            var seen = Set<UUID>()
+            let uses = ((fields["uses"] as? [Any]) ?? [])
+                .compactMap { ($0 as? String).flatMap { pantryIDs[$0.trimmingCharacters(in: .whitespaces)] } }
+                .filter { seen.insert($0).inserted }
+            let buy = ((fields["buy"] as? [Any]) ?? []).prefix(maxToBuy).compactMap { cleaned($0, max: 40) }
+            return Recipe(title: title, minutes: minutes, kcalPerServing: kcal, servings: requested,
+                          ingredients: [], method: [],
+                          pitch: cleaned(fields["pitch"], max: maxPitchLength), usesPantryIDs: uses, toBuy: buy)
+        }
+
+        guard let full = details(from: fields, pantryIDs: pantryIDs) else { return nil }
+        return Recipe(title: title, minutes: minutes, kcalPerServing: kcal,
+                      servings: integer(fields["servings"], in: 1...12) ?? requested,
+                      ingredients: full.ingredients, method: full.method)
+    }
+
+    /// Ingredients and method, both needed.
+    static func details(from fields: [String: Any], pantryIDs: [String: UUID]) -> (ingredients: [Ingredient], method: [String])? {
         let ingredients = ((fields["ingredients"] as? [Any]) ?? [])
             .prefix(maxIngredients)
             .compactMap { ingredient(from: $0, pantryIDs: pantryIDs) }
@@ -52,13 +77,7 @@ enum IdeasParser {
             .prefix(maxSteps)
             .compactMap { cleaned($0, max: maxStepLength) }
         guard !ingredients.isEmpty, !method.isEmpty else { return nil }
-
-        return Recipe(title: title,
-                      minutes: integer(fields["minutes"], in: 1...600),
-                      kcalPerServing: integer(fields["kcal_per_serving"], in: 50...3000),
-                      servings: integer(fields["servings"], in: 1...12) ?? requested,
-                      ingredients: ingredients,
-                      method: method)
+        return (ingredients, method)
     }
 
     private static func ingredient(from entry: Any, pantryIDs: [String: UUID]) -> Ingredient? {
@@ -73,7 +92,7 @@ enum IdeasParser {
         return Ingredient(name: name, quantity: quantity, unit: unit, pantryID: pantryID, isStaple: isStaple && pantryID == nil)
     }
 
-    private static func cleaned(_ value: Any?, max: Int) -> String? {
+    static func cleaned(_ value: Any?, max: Int) -> String? {
         guard let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return String(text.prefix(max))
     }
@@ -84,10 +103,29 @@ enum IdeasParser {
         return number.doubleValue
     }
 
-    private static func integer(_ value: Any?, in range: ClosedRange<Int>) -> Int? {
+    static func integer(_ value: Any?, in range: ClosedRange<Int>) -> Int? {
         guard let number = number(value), number.isFinite else { return nil }
         let rounded = Int(number.rounded())
         return range.contains(rounded) ? rounded : nil
+    }
+}
+
+/// The full recipe for a short idea (LARD-72): `{"minutes", "kcal_per_serving", "servings",
+/// "ingredients", "method"}`. Keeps the idea's id, title and pitch, so it replaces it in place.
+enum RecipeDetailParser {
+    static func parse(_ text: String, outline: Recipe, pantryIDs: [String: UUID],
+                      servings: Int) throws(IdeasParseError) -> Recipe {
+        guard let data = JSONText.stripCodeFence(text).data(using: .utf8),
+              let fields = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        else { throw .notJSON }
+        guard let full = IdeasParser.details(from: fields, pantryIDs: pantryIDs) else { throw .missingIdeas }
+        var recipe = outline
+        recipe.ingredients = full.ingredients
+        recipe.method = full.method
+        recipe.servings = IdeasParser.integer(fields["servings"], in: 1...12) ?? servings
+        recipe.minutes = IdeasParser.integer(fields["minutes"], in: 1...600) ?? outline.minutes
+        recipe.kcalPerServing = IdeasParser.integer(fields["kcal_per_serving"], in: 50...3000) ?? outline.kcalPerServing
+        return recipe
     }
 }
 

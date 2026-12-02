@@ -44,6 +44,16 @@ struct Recipe: Identifiable, Hashable, Codable, Sendable {
     var servings: Int = 2
     var ingredients: [Ingredient]
     var method: [String]
+    /// A short idea (LARD-72): one line on what it is. Ideas arrive without ingredients or method,
+    /// which are fetched when the idea is opened or planned.
+    var pitch: String? = nil
+    /// The pantry items a short idea uses, from Claude's ids.
+    var usesPantryIDs: [UUID]? = nil
+    /// What a short idea needs buying, as short names.
+    var toBuy: [String]? = nil
+
+    /// True for a short idea that still needs its ingredients and method.
+    var isOutline: Bool { ingredients.isEmpty || method.isEmpty }
 
     /// Ingredients for a different number of servings.
     func ingredients(forServings target: Int) -> [Ingredient] {
@@ -102,6 +112,24 @@ enum RecipeMatching {
             return item.name.lowercased()
         }
         return names.isEmpty ? nil : "Uses: " + names.joined(separator: ", ")
+    }
+
+    /// The "Uses" line for a card, from the ingredients or, for a short idea, the items Claude named.
+    static func usesLine(for recipe: Recipe, in pantry: [PantryItem]) -> String? {
+        guard recipe.isOutline else { return usesLine(recipe.ingredients, in: pantry) }
+        var seen = Set<UUID>()
+        let names = (recipe.usesPantryIDs ?? []).compactMap { id -> String? in
+            guard seen.insert(id).inserted, let item = pantry.first(where: { $0.id == id }) else { return nil }
+            return item.name.lowercased()
+        }
+        return names.isEmpty ? nil : "Uses: " + names.joined(separator: ", ")
+    }
+
+    /// The "Buy" line for a card, from the ingredients or, for a short idea, what Claude said to buy.
+    static func needLine(for recipe: Recipe, in pantry: [PantryItem]) -> String {
+        guard recipe.isOutline else { return needLine(recipe.ingredients, in: pantry) }
+        let buy = (recipe.toBuy ?? []).map { $0.lowercased() }
+        return buy.isEmpty ? "Nothing to buy" : "Buy: " + buy.joined(separator: ", ")
     }
 
     /// "Nothing to buy" or "Buy: puff pastry, parmesan".

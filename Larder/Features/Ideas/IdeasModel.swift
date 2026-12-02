@@ -22,6 +22,9 @@ final class IdeasModel {
     var servings = 2
 
     private let service: any MealIdeasService
+    private let details: any RecipeDetailService
+    /// Full recipes being fetched, so opening and planning the same idea makes one call.
+    private var fetching: [Recipe.ID: Task<Recipe, any Error>] = [:]
     private let cache: IdeasCache
     private let spend: ClaudeSpendLedger
     private var task: Task<Void, Never>?
@@ -37,17 +40,17 @@ final class IdeasModel {
         var servings: Int
     }
 
-    init(service: (any MealIdeasService)? = nil, cache: IdeasCache? = nil, spend: ClaudeSpendLedger = .shared) {
+    init(service: (any MealIdeasService)? = nil, details: (any RecipeDetailService)? = nil,
+         cache: IdeasCache? = nil, spend: ClaudeSpendLedger = .shared) {
         self.service = service ?? Self.defaultService()
+        self.details = details ?? (service is FixtureMealIdeasService || (service == nil && ClaudeFixtures.enabled("-LarderIdeasFixture"))
+            ? FixtureRecipeDetailService() : ClaudeRecipeDetailService())
         self.cache = cache ?? IdeasCache(file: service == nil ? IdeasCache.standardFile : nil)
         self.spend = spend
     }
 
     private static func defaultService() -> any MealIdeasService {
         if ClaudeFixtures.enabled("-LarderIdeasFixture") { return FixtureMealIdeasService() }
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-LarderIdeasLegacy") { return LegacyMealIdeasService() }
-        #endif
         return ClaudeMealIdeasService()
     }
 
@@ -135,6 +138,37 @@ final class IdeasModel {
                 phase = .failed(error.message)
             }
         }
+    }
+
+    /// The full recipe for an idea (LARD-72): straight back if it has one, otherwise fetched once,
+    /// put in place of the short idea, and saved with the ideas so it isn't fetched again.
+    func fullRecipe(_ idea: Recipe, pantry: [PantryItem]) async throws(MealIdeasError) -> Recipe {
+        if let current = ideas.first(where: { $0.id == idea.id }), !current.isOutline { return current }
+        guard idea.isOutline else { return idea }
+        let task = fetching[idea.id] ?? {
+            let details = details
+            let new = Task<Recipe, any Error> { try await details.details(for: idea, pantry: pantry) }
+            fetching[idea.id] = new
+            return new
+        }()
+        let recipe: Recipe
+        do {
+            recipe = try await task.value
+        } catch let error as MealIdeasError {
+            fetching[idea.id] = nil
+            throw error
+        } catch {
+            fetching[idea.id] = nil
+            throw .unreadable
+        }
+        fetching[idea.id] = nil
+        if let index = ideas.firstIndex(where: { $0.id == idea.id }) {
+            ideas[index] = recipe
+            if !isLoading, let shownKey {
+                cache.save(ideas, pantry: shownKey.pantry, filters: shownKey.filters, servings: shownKey.servings)
+            }
+        }
+        return recipe
     }
 
     private func receive(_ recipe: Recipe, previous: [Recipe], run: UUID) {

@@ -27,6 +27,8 @@ struct IdeasView: View {
     @State private var route: RecipeRoute?
     @State private var added: [Recipe.ID: Date] = [:]
     @State private var saveError: String?
+    /// The idea whose full recipe is being fetched so it can go in the plan (LARD-72).
+    @State private var adding: Recipe.ID?
 
     private let columns = [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)]
 
@@ -183,11 +185,14 @@ struct IdeasView: View {
 
     @ViewBuilder
     private func addButton(_ idea: Recipe) -> some View {
-        if let target {
+        if adding == idea.id {
+            IdeaButtonLabel(title: "Getting the recipe…", prominent: true, busy: true)
+        } else if let target {
             Button { add(idea, on: target.day, slot: target.slot) } label: {
                 IdeaButtonLabel(title: "Plan for \(target.day.formatted(.dateTime.weekday(.abbreviated)))", prominent: true)
             }
             .buttonStyle(.plain)
+            .disabled(adding != nil)
         } else {
             let days = WeekPlan.days()
             let rows = WeekPlan.rows(store.plan, slot: .dinner, days: days)
@@ -203,6 +208,7 @@ struct IdeasView: View {
             } label: {
                 IdeaButtonLabel(title: "Add to plan", prominent: true)
             }
+            .disabled(adding != nil)
         }
     }
 
@@ -210,7 +216,22 @@ struct IdeasView: View {
         Calendar.current.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.wide).day())
     }
 
+    /// Plans an idea. A short idea gets its full recipe first, so the plan and shopping list have ingredients.
     private func add(_ idea: Recipe, on day: Date, slot: MealSlot) {
+        guard idea.isOutline else { return save(idea, on: day, slot: slot) }
+        adding = idea.id
+        Task {
+            defer { adding = nil }
+            do throws(MealIdeasError) {
+                let full = try await model.fullRecipe(idea, pantry: store.pantry)
+                save(full, on: day, slot: slot)
+            } catch {
+                saveError = "Couldn't get the recipe, so your plan wasn't changed. \(error.message)"
+            }
+        }
+    }
+
+    private func save(_ idea: Recipe, on day: Date, slot: MealSlot) {
         do {
             try store.addToPlan(idea, on: day, slot: slot)
             added[idea.id] = day
@@ -229,7 +250,7 @@ private struct IdeaCard<AddButton: View>: View {
     var open: () -> Void
 
     var body: some View {
-        let need = RecipeMatching.needLine(recipe.ingredients, in: pantry)
+        let need = RecipeMatching.needLine(for: recipe, in: pantry)
         VStack(alignment: .leading, spacing: 6) {
             Button(action: open) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -248,7 +269,12 @@ private struct IdeaCard<AddButton: View>: View {
             }
             .buttonStyle(.plain)
 
-            if let uses = RecipeMatching.usesLine(recipe.ingredients, in: pantry) {
+            if let pitch = recipe.pitch {
+                Text(pitch)
+                    .font(.subheadline)
+                    .foregroundStyle(.ink)
+            }
+            if let uses = RecipeMatching.usesLine(for: recipe, in: pantry) {
                 Text(uses)
                     .font(.subheadline)
                     .foregroundStyle(.accenttext)
@@ -279,9 +305,13 @@ private struct IdeaCard<AddButton: View>: View {
 private struct IdeaButtonLabel: View {
     let title: String
     let prominent: Bool
+    var busy = false
 
     var body: some View {
-        Text(title)
+        HStack(spacing: 6) {
+            if busy { ProgressView().controlSize(.small).tint(Color.accenttext) }
+            Text(title)
+        }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(prominent ? Color.accenttext : Color.ink)
             .frame(maxWidth: .infinity, minHeight: 44)

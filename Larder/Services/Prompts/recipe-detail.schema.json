@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "properties": {
+    "minutes": { "type": "integer" },
+    "kcal_per_serving": { "anyOf": [{ "type": "integer" }, { "type": "null" }] },
+    "servings": { "type": "integer" },
+    "ingredients": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "quantity": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+          "unit": { "type": "string" },
+          "pantry_id": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+          "staple": { "type": "boolean" }
+        },
+        "required": ["name", "quantity", "unit", "pantry_id", "staple"],
+        "additionalProperties": false
+      }
+    },
+    "method": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["minutes", "kcal_per_serving", "servings", "ingredients", "method"],
+  "additionalProperties": false
+}

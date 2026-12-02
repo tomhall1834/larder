@@ -9,6 +9,10 @@ struct RecipeView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(\.modelContext) private var privateContext
     @Environment(HealthModel.self) private var health
+    @Environment(IdeasModel.self) private var ideasModel
+    /// The full recipe, once fetched for a short idea (LARD-72).
+    @State private var full: Recipe?
+    @State private var detailError: String?
     @State private var lastCook: CookedRecord?
     /// Bumped after an undo so the cooked bar re-reads the saved records.
     @State private var recordsVersion = 0
@@ -24,14 +28,16 @@ struct RecipeView: View {
     }
 
     private var entry: PlanEntry? { route.planEntry.flatMap { id in store.plan.first { $0.id == id } } }
-    private var recipe: Recipe { entry?.recipe ?? route.recipe }
+    private var recipe: Recipe { entry?.recipe ?? full ?? route.recipe }
     private var ingredients: [Ingredient] { recipe.ingredients(forServings: servings) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 header
-                if sizeClass == .regular {
+                if recipe.isOutline {
+                    writingRecipe
+                } else if sizeClass == .regular {
                     HStack(alignment: .top, spacing: 16) {
                         ingredientList.frame(maxWidth: .infinity)
                         methodList.frame(maxWidth: .infinity, alignment: .leading)
@@ -44,7 +50,10 @@ struct RecipeView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
-        .safeAreaInset(edge: .bottom) { cookedBar.dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+        .safeAreaInset(edge: .bottom) {
+            if !recipe.isOutline { cookedBar.dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+        }
+        .task { await loadFullRecipe() }
         .background(Color.bg)
         .navigationTitle(entry.map { "\($0.day.formatted(.dateTime.weekday(.wide))) \($0.slot.singular)" } ?? "")
         .navigationBarTitleDisplayMode(.inline)
@@ -137,6 +146,11 @@ struct RecipeView: View {
             Text(recipe.title)
                 .font(.system(.title, design: .rounded, weight: .heavy))
                 .foregroundStyle(.ink)
+            if let pitch = recipe.pitch {
+                Text(pitch)
+                    .font(.subheadline)
+                    .foregroundStyle(.ink2)
+            }
             HStack(spacing: 8) {
                 if let minutes = recipe.minutes { tag("\(minutes) min") }
                 if let kcal = recipe.kcalPerServing {
@@ -146,6 +160,54 @@ struct RecipeView: View {
                 Spacer(minLength: 0)
                 servingsStepper
             }
+        }
+    }
+
+    /// Fetches the ingredients and method for a short idea, once (the ideas model saves it).
+    private func loadFullRecipe() async {
+        guard recipe.isOutline else { return }
+        detailError = nil
+        do throws(MealIdeasError) {
+            full = try await ideasModel.fullRecipe(route.recipe, pantry: store.pantry)
+        } catch {
+            detailError = error.message
+        }
+    }
+
+    /// Shown while Claude writes the full recipe for a short idea, or if that failed.
+    @ViewBuilder
+    private var writingRecipe: some View {
+        if let detailError {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Couldn't get the recipe. \(detailError)")
+                    .font(.subheadline)
+                    .foregroundStyle(.dangertext)
+                Button("Try again") { Task { await loadFullRecipe() } }
+                    .frame(minHeight: 44)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.dangertint, in: .rect(cornerRadius: 14))
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                Label {
+                    Text("Writing the recipe…")
+                } icon: {
+                    ProgressView().controlSize(.small)
+                }
+                .font(.subheadline)
+                .foregroundStyle(.muted)
+                ForEach(0..<4, id: \.self) { line in
+                    RoundedRectangle(cornerRadius: 6).fill(Color.seg)
+                        .frame(height: 14)
+                        .padding(.trailing, CGFloat(line % 2 == 0 ? 40 : 100))
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Writing the recipe")
         }
     }
 
@@ -373,6 +435,20 @@ private struct IngredientRow: View {
     NavigationStack { RecipeView(route: RecipeRoute(recipe: Recipe.samples[0])) }
         .environment(HouseholdStore.preview())
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(HealthModel.preview())
+        .modelContainer(PrivateStore.preview())
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Recipe · short idea, writing") {
+    var idea = Recipe.samples[1]
+    idea.ingredients = []
+    idea.method = []
+    idea.pitch = "Quick eggy supper that finishes the spinach."
+    return NavigationStack { RecipeView(route: RecipeRoute(recipe: idea)) }
+        .environment(HouseholdStore.preview())
+        .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero),
+                                details: FixtureRecipeDetailService(delay: .seconds(3600))))
         .environment(HealthModel.preview())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)

@@ -85,8 +85,63 @@ enum IdeasPrompt {
     }
 }
 
+extension IdeasPrompt {
+    /// The full-recipe request (LARD-72): the pantry list, then the picked idea.
+    static func detailMessage(_ outline: Recipe, pantryText: String, ids: [String: UUID]) -> String {
+        let keyFor = Dictionary(ids.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
+        let uses = (outline.usesPantryIDs ?? []).compactMap { keyFor[$0] }
+        var meal = ["Meal: \(outline.title)"]
+        if let pitch = outline.pitch { meal.append("About: \(pitch)") }
+        meal.append("Uses: " + (uses.isEmpty ? "(none named)" : uses.joined(separator: ", ")))
+        let buy = outline.toBuy ?? []
+        meal.append("To buy: " + (buy.isEmpty ? "nothing" : buy.joined(separator: ", ")))
+        meal.append("Servings: \(outline.servings)")
+        return "Food in the kitchen:\n" + (pantryText.isEmpty ? "(nothing)" : pantryText)
+            + "\n\n" + meal.joined(separator: "\n")
+    }
+}
+
+/// Fetches the ingredients and method for a short idea (LARD-72).
+protocol RecipeDetailService: Sendable {
+    func details(for outline: Recipe, pantry: [PantryItem]) async throws(MealIdeasError) -> Recipe
+}
+
+/// The full recipe from Claude: streamed with thinking off and the system prompt cached, like ideas.
+struct ClaudeRecipeDetailService: RecipeDetailService {
+    var client = ClaudeClient()
+    var timings: IdeasTimingLog = .shared
+
+    func details(for outline: Recipe, pantry: [PantryItem]) async throws(MealIdeasError) -> Recipe {
+        guard let system = Prompts.text("recipe-detail"), let schema = Prompts.data("recipe-detail.schema", ext: "json") else {
+            throw .claude(.badResponse)
+        }
+        let (pantryText, ids) = IdeasPrompt.pantryList(pantry)
+        let message = IdeasPrompt.detailMessage(outline, pantryText: pantryText, ids: ids)
+        let reply: ClaudeClient.StreamResult
+        do {
+            reply = try await client.streamJSONReply(.recipeDetail, system: system, text: message, schemaJSON: schema,
+                                                     effort: "medium", maxTokens: 8_000) { _ in }
+        } catch {
+            throw .claude(error)
+        }
+        let recipe: Recipe
+        do {
+            recipe = try RecipeDetailParser.parse(reply.text, outline: outline, pantryIDs: ids, servings: outline.servings)
+        } catch {
+            throw .unreadable
+        }
+        timings.add(IdeasTiming(at: .now, streamed: true, kind: "recipe", firstText: reply.firstText?.seconds,
+                                firstIdea: nil, total: reply.total.seconds,
+                                inputTokens: reply.usage?.inputTokens, outputTokens: reply.usage?.outputTokens,
+                                cacheReadTokens: reply.usage?.cacheReadInputTokens, ideas: 1))
+        return recipe
+    }
+}
+
 /// Real ideas from Claude, with the prompt and schema in Services/Prompts.
 /// Streams, with thinking off and the system prompt cached, so the first idea shows quickly (LARD-69).
+/// Ideas are short (LARD-72): title, pitch, time, kcal, pantry items used and anything to buy.
+/// The recipe itself comes from `RecipeDetailService` when an idea is opened.
 struct ClaudeMealIdeasService: MealIdeasService {
     var client = ClaudeClient()
     var timings: IdeasTimingLog = .shared
@@ -105,7 +160,7 @@ struct ClaudeMealIdeasService: MealIdeasService {
         let reply: ClaudeClient.StreamResult
         do {
             reply = try await client.streamJSONReply(.mealIdeas, system: system, text: message, schemaJSON: schema,
-                                                     effort: "medium") { text in
+                                                     effort: "low", maxTokens: 4_000) { text in
                 for recipe in await reader.read(text) {
                     await firstIdea.mark(ContinuousClock.now - started)
                     await onIdea(recipe)
@@ -124,45 +179,11 @@ struct ClaudeMealIdeasService: MealIdeasService {
             throw .unreadable
         }
         let result = await reader.result
-        timings.add(IdeasTiming(at: .now, streamed: true, firstText: reply.firstText?.seconds,
+        timings.add(IdeasTiming(at: .now, streamed: true, kind: "ideas", firstText: reply.firstText?.seconds,
                                 firstIdea: await firstIdea.value?.seconds, total: reply.total.seconds,
                                 inputTokens: reply.usage?.inputTokens, outputTokens: reply.usage?.outputTokens,
                                 cacheReadTokens: reply.usage?.cacheReadInputTokens, ideas: result.ideas.count))
         return result
-    }
-}
-
-/// The old way, kept for measuring before and after on a phone (DEBUG, `-LarderIdeasLegacy`):
-/// one request with thinking on, no streaming, no caching.
-struct LegacyMealIdeasService: MealIdeasService {
-    var client = ClaudeClient()
-    var timings: IdeasTimingLog = .shared
-
-    func ideas(for request: IdeasRequest,
-               onIdea: @escaping @Sendable (Recipe) async -> Void) async throws(MealIdeasError) -> IdeasParseResult {
-        guard let system = Prompts.text("meal-ideas"), let schema = Prompts.data("meal-ideas.schema", ext: "json") else {
-            throw .claude(.badResponse)
-        }
-        let (pantryText, ids) = IdeasPrompt.pantryList(request.pantry)
-        let started = ContinuousClock.now
-        let reply: String
-        do {
-            reply = try await client.jsonReply(.mealIdeas, system: system,
-                                               text: IdeasPrompt.userMessage(request, pantryText: pantryText),
-                                               schemaJSON: schema)
-        } catch {
-            throw .claude(error)
-        }
-        let total = (ContinuousClock.now - started).seconds
-        do {
-            let result = try IdeasParser.parse(reply, pantryIDs: ids, servings: request.servings)
-            for recipe in result.ideas { await onIdea(recipe) }
-            timings.add(IdeasTiming(at: .now, streamed: false, firstText: nil, firstIdea: total, total: total,
-                                    inputTokens: nil, outputTokens: nil, cacheReadTokens: nil, ideas: result.ideas.count))
-            return result
-        } catch {
-            throw .unreadable
-        }
     }
 }
 
@@ -186,6 +207,8 @@ extension Duration {
 struct IdeasTiming: Codable, Sendable {
     let at: Date
     let streamed: Bool
+    /// "ideas" (short ideas) or "recipe" (one full recipe). Nil on timings from before LARD-72.
+    var kind: String? = nil
     let firstText: Double?
     let firstIdea: Double?
     let total: Double
@@ -246,13 +269,33 @@ struct FixtureMealIdeasService: MealIdeasService {
     ]}
     """
 
+    static let pitches = [
+        "Chicken, leek & mushroom pie": "Creamy pie under puff pastry, using the leeks before they go.",
+        "Spinach & cheddar frittata": "Quick eggy supper that finishes the spinach.",
+        "Creamy chicken & spinach pasta": "Weeknight pasta with chicken and wilted spinach.",
+    ]
+
+    /// The fixture as short ideas (LARD-72), matched to the pantry by name.
+    static func outline(_ recipe: Recipe, pantry: [PantryItem]) -> Recipe {
+        var short = recipe
+        short.ingredients = []
+        short.method = []
+        short.pitch = pitches[recipe.title]
+        short.usesPantryIDs = recipe.ingredients.compactMap { RecipeMatching.match($0, in: pantry)?.id }
+        short.toBuy = RecipeMatching.missing(recipe.ingredients, in: pantry).map(\.name)
+        return short
+    }
+
     /// Time before each idea arrives, as if streaming.
     var delay: Duration = .seconds(1)
+    /// False gives full recipes straight away, as before LARD-72 (tests of the full-recipe screens).
+    var short = true
 
     func ideas(for request: IdeasRequest,
                onIdea: @escaping @Sendable (Recipe) async -> Void) async throws(MealIdeasError) -> IdeasParseResult {
         do {
             var result = try IdeasParser.parse(Self.reply, pantryIDs: [:], servings: request.servings)
+            if short { result.ideas = result.ideas.map { Self.outline($0, pantry: request.pantry) } }
             // "More ideas" in the simulator: give fresh ids so the list grows visibly.
             if !request.alreadySuggested.isEmpty {
                 result.ideas = result.ideas.map { var copy = $0; copy.id = UUID(); copy.title += " (again)"; return copy }
@@ -265,5 +308,21 @@ struct FixtureMealIdeasService: MealIdeasService {
         } catch {
             throw .unreadable
         }
+    }
+}
+
+/// Full recipes for the fixture's short ideas, after a pause as if Claude were writing them.
+struct FixtureRecipeDetailService: RecipeDetailService {
+    var delay: Duration = .milliseconds(1500)
+
+    func details(for outline: Recipe, pantry: [PantryItem]) async throws(MealIdeasError) -> Recipe {
+        try? await Task.sleep(for: delay)
+        let title = outline.title.replacingOccurrences(of: " (again)", with: "")
+        guard let full = try? IdeasParser.parse(FixtureMealIdeasService.reply, pantryIDs: [:], servings: outline.servings)
+            .ideas.first(where: { $0.title == title }) else { throw .unreadable }
+        var recipe = outline
+        recipe.ingredients = full.ingredients
+        recipe.method = full.method
+        return recipe
     }
 }

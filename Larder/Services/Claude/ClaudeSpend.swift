@@ -12,12 +12,13 @@ enum ClaudeSpend {
 
     /// What a call was for, so Settings can show where the money went.
     enum Kind: String, Codable, CaseIterable, Sendable {
-        case fridgeScan, mealIdeas, foodPhoto
+        case fridgeScan, mealIdeas, recipeDetail, foodPhoto
 
         var title: String {
             switch self {
             case .fridgeScan: "Fridge scans"
             case .mealIdeas: "Meal ideas"
+            case .recipeDetail: "Full recipes"
             case .foodPhoto: "Meal photos"
             }
         }
