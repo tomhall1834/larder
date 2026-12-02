@@ -313,6 +313,7 @@ private struct IdeaPlaceholder: View {
     NavigationStack { IdeasView() }
         .environment(HouseholdStore.preview())
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(HealthModel.preview())
         .preferredColorScheme(.light)
 }
 
@@ -320,5 +321,6 @@ private struct IdeaPlaceholder: View {
     NavigationStack { IdeasView() }
         .environment(HouseholdStore.preview())
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(HealthModel.preview())
         .preferredColorScheme(.dark)
 }

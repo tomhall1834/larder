@@ -254,6 +254,7 @@ final class HouseholdStore {
     }
 
     /// "Cooked it": applies the pantry changes and marks the plan entry cooked, in one save.
+    /// `now` is when it was cooked, which can be an earlier day (LARD-70).
     func cooked(changes: [PantryChange], planEntry: PlanEntry.ID?, now: Date = .now) throws {
         for change in changes {
             guard let entity = entity(for: change.item.id) else { continue }
@@ -267,6 +268,14 @@ final class HouseholdStore {
             entry.cookedAt = now
         }
         try save()
+    }
+
+    /// Undoes a "Cooked it": the pantry items go back as they were and the meal is no longer cooked.
+    func uncook(planEntry: PlanEntry.ID?, restoring before: [PantryItem]) throws {
+        if let planEntry, let entry: PlanEntryEntity = fetchOne("PlanEntry", id: planEntry) {
+            entry.cookedAt = nil
+        }
+        try restore(before)
     }
 
     // MARK: Shopping

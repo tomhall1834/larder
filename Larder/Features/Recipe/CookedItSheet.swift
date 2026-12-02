@@ -4,19 +4,70 @@ import SwiftUI
 /// afterwards; anything we can't work out (20 g from "1 pack") is left alone
 /// until the person says otherwise.
 struct CookedItSheet: View {
-    var onConfirm: ([PantryChange]) -> Void
+    /// When it was cooked: the planned day, or a date the person picks (unplanned meals, LARD-70).
+    enum When: Equatable {
+        case planned(Date)
+        case pick
+    }
+
+    struct Confirmation {
+        var changes: [PantryChange]
+        var date: Date
+        var logIt: Bool
+    }
+
+    let when: When
+    /// The recipe has a calorie estimate, so it can go in the food log.
+    let canLog: Bool
+    var onConfirm: (Confirmation) -> Void
 
     @State private var changes: [PantryChange]
+    @State private var date: Date
+    @State private var logIt = false
     @Environment(\.dismiss) private var dismiss
 
-    init(changes: [PantryChange], onConfirm: @escaping ([PantryChange]) -> Void) {
+    init(changes: [PantryChange], when: When = .planned(.now), canLog: Bool = false,
+         onConfirm: @escaping (Confirmation) -> Void) {
         _changes = State(initialValue: changes)
+        self.when = when
+        self.canLog = canLog
         self.onConfirm = onConfirm
+        if case .planned(let day) = when, !Calendar.current.isDateInToday(day) {
+            _date = State(initialValue: day)
+        } else {
+            _date = State(initialValue: .now)
+        }
     }
+
+    private var isEarlierDay: Bool { !Calendar.current.isDateInToday(date) }
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    switch when {
+                    case .pick:
+                        DatePicker("When", selection: $date, in: BackdatedCooking.allowedDates(),
+                                   displayedComponents: .date)
+                            .frame(minHeight: 44)
+                    case .planned:
+                        LabeledContent("When", value: Calendar.current.isDateInToday(date)
+                                       ? "Today" : date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                            .frame(minHeight: 44)
+                    }
+                    if canLog {
+                        Toggle(isEarlierDay ? "Also log it to my food for that day" : "Also log it to my food today",
+                               isOn: $logIt)
+                            .frame(minHeight: 44)
+                    }
+                } footer: {
+                    if canLog {
+                        Text("One portion, from Claude's estimate. Only in your own food log; your calorie target doesn't change.")
+                            .foregroundStyle(.muted)
+                    }
+                }
+                .listRowBackground(Color.surface)
+
                 if changes.isEmpty {
                     Section {
                         Text("Nothing in this recipe is in your pantry, so nothing will change.")
@@ -45,7 +96,7 @@ struct CookedItSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(changes.isEmpty ? "Mark cooked" : "Update pantry") {
-                        onConfirm(changes)
+                        onConfirm(Confirmation(changes: changes, date: date, logIt: canLog && logIt))
                         dismiss()
                     }
                     .fontWeight(.semibold)
@@ -140,3 +191,10 @@ private struct ChangeRow: View {
     CookedItSheet(changes: PantryDeduction.changes(for: Recipe.samples[0].ingredients, pantry: PantryItem.samples)) { _ in }
         .preferredColorScheme(.dark)
 }
+
+#Preview("Cooked it · unplanned, earlier day · dark") {
+    CookedItSheet(changes: PantryDeduction.changes(for: Recipe.samples[0].ingredients, pantry: PantryItem.samples),
+                  when: .pick, canLog: true) { _ in }
+        .preferredColorScheme(.dark)
+}
+

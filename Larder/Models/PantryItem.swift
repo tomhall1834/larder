@@ -54,7 +54,7 @@ enum PantrySource: String, Codable, CaseIterable, Sendable {
 
 /// A pantry item as the app sees it: a plain value, safe to pass between actors.
 /// Stored as a `PantryItemEntity` in the household Core Data store (see docs/decisions.md).
-struct PantryItem: Identifiable, Hashable, Sendable {
+struct PantryItem: Identifiable, Hashable, Codable, Sendable {
     var id = UUID()
     var name: String
     var location: StorageLocation

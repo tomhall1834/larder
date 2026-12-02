@@ -311,6 +311,7 @@ enum KitchenText {
     KitchenView()
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(HealthModel.preview())
         .environment(ShoppingReminders())
         .preferredColorScheme(.light)
 }
@@ -319,6 +320,7 @@ enum KitchenText {
     KitchenView()
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(HealthModel.preview())
         .environment(ShoppingReminders())
         .preferredColorScheme(.dark)
 }
@@ -327,6 +329,7 @@ enum KitchenText {
     KitchenView()
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(HealthModel.preview())
         .environment(ShoppingReminders())
         .dynamicTypeSize(.accessibility5)
 }

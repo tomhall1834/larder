@@ -8,6 +8,10 @@ struct RecipeView: View {
 
     @Environment(HouseholdStore.self) private var store
     @Environment(\.modelContext) private var privateContext
+    @Environment(HealthModel.self) private var health
+    @State private var lastCook: CookedRecord?
+    /// Bumped after an undo so the cooked bar re-reads the saved records.
+    @State private var recordsVersion = 0
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var servings: Int
     @State private var cooking: CookingSheetItem?
@@ -56,20 +60,68 @@ struct RecipeView: View {
             IdeasView(target: target)
         }
         .sheet(item: $cooking) { item in
-            CookedItSheet(changes: item.changes) { confirmed in
-                do {
-                    try store.cooked(changes: confirmed, planEntry: entry?.id)
-                    saveAsUsual(recipe)
-                    let taken = confirmed.filter { $0.action != .keep }.count
-                    message = taken == 0 ? "Marked as cooked." : "Updated \(taken) item\(taken == 1 ? "" : "s") in the pantry."
-                } catch {
-                    message = "Your pantry wasn't changed. Please try again."
-                }
+            CookedItSheet(changes: item.changes,
+                          when: entry.map { .planned($0.day) } ?? .pick,
+                          canLog: (recipe.kcalPerServing ?? 0) > 0) { confirmed in
+                cooked(confirmed)
             }
         }
         .alert(message ?? "", isPresented: .constant(message != nil)) {
-            Button("OK") { message = nil }
+            if let lastCook {
+                Button("Undo") { undo(lastCook) }
+            }
+            Button("OK") { message = nil; lastCook = nil }
         }
+    }
+
+    /// Applies a confirmed "Cooked it", on the day it was cooked (LARD-70), and keeps what's
+    /// needed to undo it: the pantry items as they were, and any food log entry it made.
+    private func cooked(_ confirmed: CookedItSheet.Confirmation) {
+        let slot = entry?.slot ?? .dinner
+        let cookedAt = BackdatedCooking.mealTime(on: confirmed.date, slot: slot)
+        do {
+            try store.cooked(changes: confirmed.changes, planEntry: entry?.id, now: cookedAt)
+        } catch {
+            message = "Your pantry wasn't changed. Please try again."
+            return
+        }
+        saveAsUsual(recipe)
+        var record = CookedRecord(planEntry: entry?.id,
+                                  before: confirmed.changes.filter { $0.action != .keep }.map(\.item))
+        if confirmed.logIt, let log = BackdatedCooking.logEntry(for: recipe, slot: slot, at: cookedAt) {
+            privateContext.insert(log)
+            if (try? privateContext.save()) != nil {
+                record.logHealthIDs = [log.healthID]
+                Task { _ = await health.save(log) }
+            }
+        }
+        CookedRecords.shared.add(record)
+        lastCook = record
+        let taken = record.before.count
+        let day = Calendar.current.isDateInToday(cookedAt) ? "" : " for \(cookedAt.formatted(.dateTime.weekday(.wide)))"
+        message = (taken == 0 ? "Marked as cooked\(day)." : "Updated \(taken) item\(taken == 1 ? "" : "s") in the pantry\(day).")
+            + (record.logHealthIDs.isEmpty ? "" : " Logged to your food.")
+    }
+
+    /// Puts the pantry back, un-marks the meal, and removes the food log entry it made.
+    private func undo(_ record: CookedRecord) {
+        do {
+            try store.uncook(planEntry: record.planEntry, restoring: record.before)
+        } catch {
+            message = "It wasn't undone. Please try again."
+            return
+        }
+        if !record.logHealthIDs.isEmpty {
+            let ids = record.logHealthIDs
+            let entries = (try? privateContext.fetch(FetchDescriptor<FoodLogEntry>(predicate: #Predicate { ids.contains($0.healthID) }))) ?? []
+            entries.forEach(privateContext.delete)
+            try? privateContext.save()
+            Task { for id in ids { await health.remove(healthID: id) } }
+        }
+        CookedRecords.shared.remove(record.id)
+        recordsVersion += 1
+        lastCook = nil
+        message = nil
     }
 
     /// Cooked recipes become usuals (one portion), so they can be logged in one tap.
@@ -166,12 +218,23 @@ struct RecipeView: View {
 
     private var cookedBar: some View {
         VStack(spacing: 6) {
-            if let cookedAt = entry?.cookedAt {
-                Label("Cooked \(cookedAt.formatted(.dateTime.weekday(.wide)))", systemImage: "checkmark.circle.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.accenttext)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Color.accenttint, in: .rect(cornerRadius: 14))
+            if let entry, let cookedAt = entry.cookedAt {
+                HStack(spacing: 10) {
+                    Label("Cooked \(cookedAt.formatted(.dateTime.weekday(.wide)))", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.accenttext)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(Color.accenttint, in: .rect(cornerRadius: 14))
+                    // Undo from the plan row afterwards: only on the phone that marked it (LARD-70).
+                    if let record = undoRecord(for: entry) {
+                        Button("Undo") { undo(record) }
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.ink)
+                            .frame(minWidth: 88, minHeight: 50)
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.ink, lineWidth: 1))
+                            .accessibilityHint("Puts the ingredients back in the pantry and un-marks the meal")
+                    }
+                }
             } else {
                 HStack(spacing: 10) {
                     if !RecipeMatching.missing(ingredients, in: store.pantry).isEmpty {
@@ -211,6 +274,11 @@ struct RecipeView: View {
 }
 
 extension RecipeView {
+    fileprivate func undoRecord(for entry: PlanEntry) -> CookedRecord? {
+        _ = recordsVersion
+        return CookedRecords.shared.latest(forPlanEntry: entry.id)
+    }
+
     /// "Add missing": what this recipe needs that the pantry doesn't have, onto the shopping list.
     fileprivate func addMissing() {
         let reason = entry.map { "\($0.day.formatted(.dateTime.weekday(.wide))) · \(recipe.title)" } ?? recipe.title
@@ -296,6 +364,7 @@ private struct IngredientRow: View {
     NavigationStack { RecipeView(route: RecipeRoute(recipe: Recipe.samples[0])) }
         .environment(HouseholdStore.preview())
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(HealthModel.preview())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.light)
 }
@@ -304,6 +373,7 @@ private struct IngredientRow: View {
     NavigationStack { RecipeView(route: RecipeRoute(recipe: Recipe.samples[0])) }
         .environment(HouseholdStore.preview())
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(HealthModel.preview())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
 }

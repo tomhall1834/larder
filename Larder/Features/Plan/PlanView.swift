@@ -7,6 +7,7 @@ struct PlanView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.openTab) private var openTab
     @SceneStorage("plan.slot") private var slotRaw = MealSlot.dinner.rawValue
+    @SceneStorage("plan.earlier") private var showingEarlier = false
 
     @State private var route: RecipeRoute?
     @State private var ideasTarget: PlanTarget?
@@ -35,6 +36,16 @@ struct PlanView: View {
             .navigationDestination(item: $ideasTarget) { IdeasView(target: $0) }
             .navigationDestination(isPresented: $showingIdeas) { IdeasView() }
         }
+        #if DEBUG
+        .task {
+            // `-LarderPastMealFixture`: yesterday's dinner, so "Earlier" can be checked in the simulator.
+            guard ProcessInfo.processInfo.arguments.contains("-LarderPastMealFixture"),
+                  BackdatedCooking.earlier(store.plan, slot: .dinner).isEmpty,
+                  let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.startOfDay(for: .now))
+            else { return }
+            try? store.addToPlan(Recipe.samples[0], on: yesterday)
+        }
+        #endif
         .alert("Couldn't change the plan", isPresented: .constant(saveError != nil)) {
             Button("OK") { saveError = nil }
         } message: {
@@ -82,6 +93,8 @@ struct PlanView: View {
                     .moveDisabled(true)
             }
 
+            earlierSection
+
             if sizeClass != .regular {
                 Section {
                     Button { showingIdeas = true } label: {
@@ -109,6 +122,70 @@ struct PlanView: View {
             Button("Ideas from my pantry") { ideasTarget = PlanTarget(day: day, slot: slot) }
             Button("Eating out or takeaway") { change { try store.skip(day: day, slot: slot) } }
         }
+    }
+
+    /// The last 14 days, so a meal can be marked cooked afterwards (LARD-70).
+    @ViewBuilder
+    private var earlierSection: some View {
+        let earlier = BackdatedCooking.earlier(store.plan, slot: slot)
+        if !earlier.isEmpty {
+            let notMarked = earlier.filter { $0.cookedAt == nil }.count
+            Section {
+                DisclosureGroup(isExpanded: $showingEarlier) {
+                    ForEach(earlier) { entry in
+                        Button {
+                            if let recipe = entry.recipe { route = RecipeRoute(recipe: recipe, planEntry: entry.id) }
+                        } label: {
+                            earlierRow(entry)
+                        }
+                        .buttonStyle(.plain)
+                        .moveDisabled(true)
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Earlier")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.ink)
+                        Text(notMarked == 0 ? "Last 2 weeks · all marked cooked"
+                                            : "Last 2 weeks · \(notMarked) not marked cooked")
+                            .font(.caption)
+                            .foregroundStyle(notMarked == 0 ? Color.muted : Color.warntext)
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                }
+                .tint(.ink)
+                .moveDisabled(true)
+            }
+            .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    private func earlierRow(_ entry: PlanEntry) -> some View {
+        AdaptiveStack(spacing: 10) {
+            Text(entry.day.formatted(.dateTime.weekday(.abbreviated).day()))
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.muted)
+                .frame(minWidth: 56, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.title)
+                    .font(.subheadline)
+                    .foregroundStyle(.ink)
+                Text(entry.cookedAt == nil ? "Tap to mark cooked" : "Cooked")
+                    .font(.caption)
+                    .foregroundStyle(entry.cookedAt == nil ? Color.muted : Color.accenttext)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if entry.cookedAt != nil {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.accenttext)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: 46)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(entry.day.formatted(.dateTime.weekday(.wide).day())): \(entry.title). \(entry.cookedAt == nil ? "Not marked cooked" : "Cooked")")
     }
 
     /// "Build shopping list · 7 items": updates the list from the plan and opens the Shop tab.
@@ -289,6 +366,7 @@ private struct DefrostLabelStyle: LabelStyle {
     PlanView()
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(HealthModel.preview())
         .environment(ShoppingReminders())
         .preferredColorScheme(.light)
 }
@@ -297,6 +375,7 @@ private struct DefrostLabelStyle: LabelStyle {
     PlanView()
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(HealthModel.preview())
         .environment(ShoppingReminders())
         .preferredColorScheme(.dark)
 }
