@@ -117,7 +117,12 @@ enum WeekDrafter {
             }
             guard result[index].isOpen else { continue }
             for tier in tiers {
-                let pool = tier.recipes.filter { !taken.contains(key($0.title)) }
+                var pool = tier.recipes.filter { !taken.contains(key($0.title)) }
+                // A saved idea only "uses your stock" if some of it is still unclaimed (LARD-76);
+                // otherwise the day is left for Claude, who sees what's left.
+                if tier.reason == .usesStock {
+                    pool = pool.filter { score($0, ledger: ledger, now: now, calendar: calendar) > 0 }
+                }
                 guard let best = best(in: pool, ledger: ledger, now: now, calendar: calendar) else { continue }
                 result[index].recipe = best
                 result[index].reason = tier.reason == .favourite && best.rating == .up ? .liked : tier.reason
@@ -173,10 +178,18 @@ enum WeekDrafter {
         var result: [Date: DraftStock] = [:]
         for day in days.sorted(by: { $0.day < $1.day }) where !day.removed {
             guard let recipe = day.recipe else { continue }
-            result[day.day] = stockLine(recipe, ledger: ledger)
+            result[day.day] = stockLine(recipe, ledger: ledger, pantry: pantry)
             ledger = consume(recipe, from: ledger)
         }
         return result
+    }
+
+    /// The pantry left after every meal in the draft, for the Claude call that fills the gaps.
+    static func leftover(_ days: [DraftDay], pantry: [PantryItem]) -> [PantryItem] {
+        days.filter { !$0.removed }
+            .sorted { $0.day < $1.day }
+            .compactMap(\.recipe)
+            .reduce(pantry) { consume($1, from: $0) }
     }
 
     /// The pantry left before `day`, after the draft's earlier meals.
@@ -189,12 +202,16 @@ enum WeekDrafter {
 
     // MARK: Stock
 
-    static func stockLine(_ recipe: Recipe, ledger: [PantryItem]) -> DraftStock {
+    /// `pantry` is the stock before the draft: a short idea's item that an earlier day has
+    /// already claimed shows under "Buy" (LARD-76), as a full recipe's would.
+    static func stockLine(_ recipe: Recipe, ledger: [PantryItem], pantry: [PantryItem] = []) -> DraftStock {
         if recipe.isOutline {
             var seen = Set<UUID>()
             let ids = (recipe.usesPantryIDs ?? []).filter { seen.insert($0).inserted }
             let uses = ids.compactMap { id in ledger.first { $0.id == id }?.name.lowercased() }
-            return DraftStock(uses: uses, buy: (recipe.toBuy ?? []).map { $0.lowercased() })
+            let claimed = ids.filter { id in !ledger.contains { $0.id == id } }
+                .compactMap { id in pantry.first { $0.id == id }?.name.lowercased() }
+            return DraftStock(uses: uses, buy: claimed + (recipe.toBuy ?? []).map { $0.lowercased() })
         }
         var seen = Set<UUID>()
         var uses: [String] = []
@@ -210,9 +227,13 @@ enum WeekDrafter {
     }
 
     /// The pantry after cooking this, as "Cooked it" would leave it. Short ideas have no
-    /// amounts yet, so they take nothing off.
+    /// amounts yet, so they claim everything they use (LARD-76): later days in the draft
+    /// don't count on it, so the week spreads the stock instead of using the same items daily.
     static func consume(_ recipe: Recipe, from pantry: [PantryItem]) -> [PantryItem] {
-        guard !recipe.isOutline else { return pantry }
+        if recipe.isOutline {
+            let used = Set(recipe.usesPantryIDs ?? [])
+            return pantry.filter { !used.contains($0.id) }
+        }
         var left = pantry
         for change in PantryDeduction.changes(for: recipe.ingredients, pantry: pantry) {
             switch change.action {

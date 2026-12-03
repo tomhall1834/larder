@@ -129,8 +129,12 @@ final class WeekDraftModel {
         phase = .drafting
 
         let taken = days.compactMap { $0.recipe?.title }
-        let request = IdeasRequest(pantry: context.pantry, servings: options.servings, filters: [.useItUp],
-                                   alreadySuggested: taken + context.excludeTitles + Array(extra), count: gaps.count)
+        // Only the stock the drafted days haven't claimed, and Claude spreads it over the week (LARD-76).
+        let leftover = WeekDrafter.leftover(days, pantry: context.pantry)
+        let request = IdeasRequest(pantry: leftover.isEmpty ? context.pantry : leftover,
+                                   servings: options.servings, filters: [.useItUp],
+                                   alreadySuggested: taken + context.excludeTitles + Array(extra), count: gaps.count,
+                                   sharedWeek: true)
         let service = service
         let id = UUID()
         runID = id

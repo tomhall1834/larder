@@ -21,6 +21,7 @@ import Testing
     }
 
     private var eggs: PantryItem { PantryItem(name: "Eggs", location: .fridge, quantity: 6, useBy: calendar.date(byAdding: .day, value: 3, to: now)) }
+    private var dozenEggs: PantryItem { PantryItem(name: "Eggs", location: .fridge, quantity: 12, useBy: calendar.date(byAdding: .day, value: 3, to: now)) }
     private var chicken: PantryItem { PantryItem(name: "Chicken thighs", location: .fridge, quantity: 4, useBy: calendar.date(byAdding: .day, value: 1, to: now)) }
 
     private var omelette: Recipe { recipe("Omelette", [Ingredient(name: "Eggs", quantity: 6, unit: "count")]) }
@@ -66,7 +67,7 @@ import Testing
 
         let days = (0..<3).map { DraftDay(day: day($0)) }
         let filled = WeekDrafter.fill(days, favourites: WeekDrafter.favourites(from: plan), ideas: [omelette, frittata],
-                                      pantry: [eggs, chicken], exclude: recent, now: now, calendar: calendar)
+                                      pantry: [dozenEggs, chicken], exclude: recent, now: now, calendar: calendar)
         let titles = filled.compactMap { $0.recipe?.title }
         #expect(!titles.contains("Chicken curry"))
         #expect(Set(titles).count == titles.count)
@@ -151,15 +152,43 @@ import Testing
         #expect(WeekDrafter.stock(for: days, pantry: [eggs])[day(1)] == DraftStock(uses: ["eggs"], buy: []))
     }
 
-    @Test func shortIdeasShowTheirStockWithoutTakingAmounts() {
+    @Test func shortIdeasClaimTheirStockForTheRestOfTheWeek() {
         let items = [eggs]
         var days = [DraftDay(day: day(0)), DraftDay(day: day(1))]
-        days[0].recipe = Recipe(title: "Egg fried rice", ingredients: [], method: [], usesPantryIDs: [items[0].id], toBuy: ["Rice"])
+        days[0].recipe = outline("Egg fried rice", uses: [items[0]], buy: ["Rice"])
         days[1].recipe = frittata
         let stock = WeekDrafter.stock(for: days, pantry: items)
         #expect(stock[day(0)] == DraftStock(uses: ["eggs"], buy: ["rice"]))
-        // No amounts yet, so the eggs are still there for the next day.
-        #expect(stock[day(1)] == DraftStock(uses: ["eggs"], buy: []))
+        // No amounts yet, so Monday's idea claims the eggs: Tuesday doesn't count on them (LARD-76).
+        #expect(stock[day(1)] == DraftStock(uses: [], buy: ["eggs"]))
+
+        // Two short ideas on the same item: the second shows it under Buy.
+        days[1].recipe = outline("Shakshuka", uses: [items[0]])
+        #expect(WeekDrafter.stock(for: days, pantry: items)[day(1)] == DraftStock(uses: [], buy: ["eggs"]))
+    }
+
+    /// LARD-76: Tommy saw the same ingredients used every day.
+    @Test func savedIdeasSpreadTheStockAcrossTheWeek() {
+        let items = [chicken, eggs]
+        let ideas = [outline("Chicken curry", uses: [items[0]]), outline("Chicken pie", uses: [items[0]]),
+                     outline("Omelette", uses: [items[1]])]
+        let days = (0..<3).map { DraftDay(day: day($0)) }
+        let filled = WeekDrafter.fill(days, favourites: [], ideas: ideas, pantry: items,
+                                      exclude: [], now: now, calendar: calendar)
+        // The chicken goes off first, so it's Monday; Tuesday uses the eggs, not the same chicken again.
+        #expect(filled[0].recipe?.title == "Chicken curry")
+        #expect(filled[1].recipe?.title == "Omelette")
+        // The other chicken idea has nothing left to use, so Wednesday is left for Claude.
+        #expect(filled[2].isOpen)
+    }
+
+    @Test func leftoverIsWhatTheDraftHasNotClaimed() {
+        let items = [chicken, eggs]
+        var days = [DraftDay(day: day(0)), DraftDay(day: day(1))]
+        days[0].recipe = outline("Chicken curry", uses: [items[0]])
+        #expect(WeekDrafter.leftover(days, pantry: items).map(\.name) == ["Eggs"])
+        days[0].removed = true
+        #expect(WeekDrafter.leftover(days, pantry: items).count == 2)
     }
 
     // MARK: Options
@@ -212,6 +241,40 @@ import Testing
         #expect(ideas.requests.first?.alreadySuggested.contains("Beans on toast") == true)
         #expect(model.days.allSatisfy { $0.recipe != nil })
         #expect(model.days.filter { $0.reason == .new }.count == 3)
+    }
+
+    /// LARD-76: Claude gets only the stock the draft hasn't used, and is told the meals share it.
+    @Test func gapCallGetsTheLeftoverStockAndSpreadsIt() async {
+        let ideas = CountingIdeas()
+        let model = WeekDraftModel(service: ideas, defaults: freshDefaults())
+        model.options.skippedWeekdays = []
+        let items = [chicken, eggs]
+        model.start(week: Array(week.prefix(3)), plan: [], pantry: items,
+                    savedIdeas: [outline("Chicken curry", uses: [items[0]])], slot: .dinner, now: now, calendar: calendar)
+        await settle(model)
+        guard let request = ideas.requests.first else { Issue.record("No Claude call"); return }
+        #expect(request.pantry.map(\.name) == ["Eggs"])
+        #expect(request.sharedWeek)
+        #expect(request.count == 2)
+        let message = IdeasPrompt.userMessage(request, pantryText: "")
+        #expect(message.contains("use each item in only one meal"))
+    }
+
+    @Test func gapCallGetsTheWholeStockWhenTheDraftHasUsedItAll() async {
+        let ideas = CountingIdeas()
+        let model = WeekDraftModel(service: ideas, defaults: freshDefaults())
+        model.options.skippedWeekdays = []
+        let item = chicken
+        model.start(week: Array(week.prefix(2)), plan: [], pantry: [item],
+                    savedIdeas: [outline("Chicken curry", uses: [item])], slot: .dinner, now: now, calendar: calendar)
+        await settle(model)
+        // An empty kitchen would get no ideas back at all; the meal can say what to buy instead.
+        #expect(ideas.requests.first?.pantry.count == 1)
+    }
+
+    @Test func ideasScreenIsNotAWeek() {
+        let message = IdeasPrompt.userMessage(IdeasRequest(pantry: [], count: 3), pantryText: "")
+        #expect(!message.contains("same week"))
     }
 
     @Test func noCallWhenEverythingIsKnown() async {
@@ -296,6 +359,10 @@ import Testing
     }
 
     // MARK: Helpers
+
+    private func outline(_ title: String, uses: [PantryItem], buy: [String] = []) -> Recipe {
+        Recipe(title: title, ingredients: [], method: [], usesPantryIDs: uses.map(\.id), toBuy: buy)
+    }
 
     private func freshDefaults() -> UserDefaults {
         UserDefaults(suiteName: "WeekDraftTests-\(UUID().uuidString)")!
