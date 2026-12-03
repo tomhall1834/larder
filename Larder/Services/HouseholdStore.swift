@@ -296,6 +296,24 @@ final class HouseholdStore {
         try save()
     }
 
+    /// Moves meals to a new day and slot (LARD-80), then updates the shopping list from the plan,
+    /// so what each day claims from the pantry follows the meals.
+    func moveEntries(_ moves: [PlanMove], now: Date = .now) throws {
+        guard !moves.isEmpty else { return }
+        for move in moves {
+            let entry: PlanEntryEntity? = fetchOne("PlanEntry", id: move.id)
+            entry?.day = move.day
+            entry?.slot = move.slot.rawValue
+        }
+        try save()
+        _ = try updateShoppingFromPlan(now: now)
+    }
+
+    /// "Not cooked? Skip it": the meal stays in the history as not cooked, and leaves the banner.
+    func skipMissed(_ entry: PlanEntry) throws {
+        try skip(day: entry.day, slot: entry.slot, note: "Not cooked")
+    }
+
     /// "Cooked it": applies the pantry changes and marks the plan entry cooked, in one save.
     /// `now` is when it was cooked, which can be an earlier day (LARD-70).
     func cooked(changes: [PantryChange], planEntry: PlanEntry.ID?, now: Date = .now) throws {

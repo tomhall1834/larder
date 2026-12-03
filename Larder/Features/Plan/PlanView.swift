@@ -1,26 +1,26 @@
 import SwiftUI
 
-/// The week plan: today and the next six days, dinners or lunches for 2.
-/// Drag rows to move meals between days. Unfolded, meal ideas sit alongside.
+/// The week plan (LARD-80): a card per day, today first, each with breakfast, lunch and dinner.
+/// Drag a meal or use Move to. Unfolded, meal ideas sit alongside.
 struct PlanView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.openTab) private var openTab
     @Environment(ShoppingReminders.self) private var reminders
-    @SceneStorage("plan.slot") private var slotRaw = MealSlot.dinner.rawValue
     @SceneStorage("plan.earlier") private var showingEarlier = false
 
     @State private var route: RecipeRoute?
     @State private var ideasTarget: PlanTarget?
     @State private var showingIdeas = false
-    @State private var choosingFor: Date?
+    @State private var choosingFor: DraftKey?
+    /// The meal being moved with "Move to…" (LARD-80).
+    @State private var moving: PlanEntry?
+    @State private var pendingMove: PendingMove?
     @State private var saveError: String?
     /// "Plan my week" (LARD-74). Kept here so the draft survives folding and unfolding.
     @State private var weekDraft = WeekDraftModel()
     @State private var planningWeek = false
     @State private var acceptedCount: Int?
-
-    private var slot: MealSlot { MealSlot(rawValue: slotRaw) ?? .dinner }
 
     var body: some View {
         NavigationStack {
@@ -76,60 +76,45 @@ struct PlanView: View {
 
     private var week: some View {
         let days = WeekPlan.days()
-        let rows = WeekPlan.rows(store.plan, slot: slot, days: days)
-        return List {
-            Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("This week")
-                            .font(.larderTitle)
-                            .foregroundStyle(.ink)
-                        Text("\(slot.title) for 2 · \(WeekPlan.rangeText(days))")
-                            .font(.subheadline)
-                            .foregroundStyle(.muted)
-                    }
-                    Button { planningWeek = true } label: {
-                        Label("Plan my week", systemImage: "wand.and.stars")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Color.onaccent)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(Color.hero, in: .rect(cornerRadius: 12))
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Drafts the week's \(slot.title.lowercased()) for you to check before they go in the plan")
-                    Picker("Meal", selection: $slotRaw) {
-                        ForEach(MealSlot.allCases) { Text($0.title).tag($0.rawValue) }
-                    }
-                    .pickerStyle(.segmented)
+        let plan = store.plan
+        let missed = PlanMoves.missed(plan)
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                header(days)
+                if let first = missed.first {
+                    NotCookedBanner(entry: first, more: missed.count - 1,
+                                    canMoveToToday: moveToTodayMoves(first) != nil,
+                                    moveToToday: { if let moves = moveToTodayMoves(first) { request(moves) } },
+                                    pickDay: { moving = first },
+                                    skip: { change { try store.skipMissed(first) } },
+                                    cooked: { if let recipe = first.recipe { route = RecipeRoute(recipe: recipe, planEntry: first.id) } })
                 }
-                .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 10, trailing: 20))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            }
-
-            Section {
-                ForEach(Array(zip(days, rows)), id: \.0) { day, entry in
-                    row(day: day, entry: entry, rows: rows, days: days)
+                ForEach(days, id: \.self) { day in
+                    PlanDayCard(day: day, isToday: Calendar.current.isDateInToday(day),
+                                entries: MealSlot.allCases.map { PlanMoves.entry(plan, day: day, slot: $0) },
+                                pantry: store.pantry,
+                                open: { entry in if let recipe = entry.recipe { route = RecipeRoute(recipe: recipe, planEntry: entry.id) } },
+                                add: { slot in choosingFor = DraftKey(day: day, slot: slot) },
+                                move: { entry in moving = entry },
+                                drop: { id, slot in
+                                    guard let entry = plan.first(where: { $0.id == id }) else { return false }
+                                    guard let moves = PlanMoves.moveTo(entry, day: day, slot: slot, entries: plan) else { return false }
+                                    request(moves)
+                                    return true
+                                },
+                                eatOut: { entry in change { try store.skip(day: entry.day, slot: entry.slot) } },
+                                remove: { entry in change { try store.removePlanEntry(entry.id) } })
                 }
-                .onMove { source, destination in
-                    move(rows: rows, days: days, source: source, destination: destination)
-                }
-                Text("Drag a meal to another day, or touch and hold it for more.")
+                Text("Drag a meal to another day or meal, or touch and hold it for Move to.")
                     .font(.footnote)
                     .foregroundStyle(.muted)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 24, bottom: 0, trailing: 20))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .moveDisabled(true)
-            }
+                    .padding(.horizontal, 4)
 
-            earlierSection
+                earlierSection
 
-            if sizeClass != .regular {
-                Section {
+                if sizeClass != .regular {
                     Button { showingIdeas = true } label: {
-                        Text(rows.contains(where: { $0 == nil }) ? "Fill the empty days from my pantry" : "More ideas from my pantry")
+                        Text(plan.contains { $0.day >= days[0] } ? "More ideas from my pantry" : "Fill the empty meals from my pantry")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.accenttext)
                             .frame(maxWidth: .infinity, minHeight: 44)
@@ -138,31 +123,81 @@ struct PlanView: View {
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
                 }
             }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
         }
-        .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .safeAreaInset(edge: .bottom) { shoppingButton }
-        .confirmationDialog(choosingFor.map { "\($0.formatted(.dateTime.weekday(.wide))) \(slot.singular)" } ?? "",
+        .confirmationDialog(choosingFor.map { "\($0.day.formatted(.dateTime.weekday(.wide))) \($0.slot.singular)" } ?? "",
                             isPresented: Binding(get: { choosingFor != nil }, set: { if !$0 { choosingFor = nil } }),
-                            titleVisibility: .visible, presenting: choosingFor) { day in
-            Button("Ideas from my pantry") { ideasTarget = PlanTarget(day: day, slot: slot) }
-            Button("Eating out or takeaway") { change { try store.skip(day: day, slot: slot) } }
+                            titleVisibility: .visible, presenting: choosingFor) { key in
+            Button("Ideas from my pantry") { ideasTarget = PlanTarget(day: key.day, slot: key.slot) }
+            Button("Eating out or takeaway") { change { try store.skip(day: key.day, slot: key.slot) } }
+        }
+        .sheet(item: $moving) { entry in
+            MoveMealSheet(entry: entry, days: days, plan: store.plan, pantry: store.pantry) { moves in
+                moving = nil
+                change { try store.moveEntries(moves) }
+            }
+        }
+        .alert("Use-by before the new day", isPresented: Binding(get: { pendingMove != nil }, set: { if !$0 { pendingMove = nil } }),
+               presenting: pendingMove) { pending in
+            Button("Move anyway") { change { try store.moveEntries(pending.moves) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { pending in
+            Text(pending.warnings.map(\.text).joined(separator: "\n"))
+        }
+    }
+
+    private func header(_ days: [Date]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("This week")
+                    .font(.larderTitle)
+                    .foregroundStyle(.ink)
+                Text("For 2 · \(WeekPlan.rangeText(days))")
+                    .font(.subheadline)
+                    .foregroundStyle(.muted)
+            }
+            Button { planningWeek = true } label: {
+                Label("Plan my week", systemImage: "wand.and.stars")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.onaccent)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color.hero, in: .rect(cornerRadius: 12))
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Drafts the week's meals for you to check before they go in the plan")
+        }
+    }
+
+    /// "Move to today" for a missed meal: today's same meal, or nil if the week is too full to make room.
+    private func moveToTodayMoves(_ entry: PlanEntry) -> [PlanMove]? {
+        PlanMoves.moveTo(entry, day: .now, slot: entry.slot, entries: store.plan)
+    }
+
+    /// Moves straight away, or asks first if something fresh goes off before the new day.
+    private func request(_ moves: [PlanMove]) {
+        guard !moves.isEmpty else { return }
+        let warnings = PlanMoves.useByWarnings(moves, entries: store.plan, pantry: store.pantry)
+        if warnings.isEmpty {
+            change { try store.moveEntries(moves) }
+        } else {
+            pendingMove = PendingMove(moves: moves, warnings: warnings)
         }
     }
 
     /// The last 14 days, so a meal can be marked cooked afterwards (LARD-70).
     @ViewBuilder
     private var earlierSection: some View {
-        let earlier = BackdatedCooking.earlier(store.plan, slot: slot)
+        let earlier = MealSlot.allCases.flatMap { BackdatedCooking.earlier(store.plan, slot: $0) }
+            .sorted { ($0.day, $0.slot) > ($1.day, $1.slot) }
         if !earlier.isEmpty {
             let notMarked = earlier.filter { $0.cookedAt == nil }.count
-            Section {
-                DisclosureGroup(isExpanded: $showingEarlier) {
+            DisclosureGroup(isExpanded: $showingEarlier) {
                     ForEach(earlier) { entry in
                         Button {
                             if let recipe = entry.recipe { route = RecipeRoute(recipe: recipe, planEntry: entry.id) }
@@ -170,7 +205,6 @@ struct PlanView: View {
                             earlierRow(entry)
                         }
                         .buttonStyle(.plain)
-                        .moveDisabled(true)
                     }
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
@@ -185,10 +219,7 @@ struct PlanView: View {
                     .frame(minHeight: 44, alignment: .leading)
                 }
                 .tint(.ink)
-                .moveDisabled(true)
-            }
-            .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
-            .listRowBackground(Color.clear)
+            .padding(.top, 4)
         }
     }
 
@@ -202,7 +233,7 @@ struct PlanView: View {
                 Text(entry.title)
                     .font(.subheadline)
                     .foregroundStyle(.ink)
-                Text(entry.cookedAt == nil ? "Tap to mark cooked" : "Cooked")
+                Text("\(entry.slot.label) · \(entry.cookedAt == nil ? "Tap to mark cooked" : "Cooked")")
                     .font(.caption)
                     .foregroundStyle(entry.cookedAt == nil ? Color.muted : Color.accenttext)
             }
@@ -221,7 +252,7 @@ struct PlanView: View {
         .frame(minHeight: 46)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(entry.day.formatted(.dateTime.weekday(.wide).day())): \(entry.title). \(entry.cookedAt == nil ? "Not marked cooked" : "Cooked")\(entry.recipe?.rating == .up ? ", liked" : entry.recipe?.rating == .down ? ", not liked" : "")")
+        .accessibilityLabel("\(entry.day.formatted(.dateTime.weekday(.wide).day())) \(entry.slot.singular): \(entry.title). \(entry.cookedAt == nil ? "Not marked cooked" : "Cooked")\(entry.recipe?.rating == .up ? ", liked" : entry.recipe?.rating == .down ? ", not liked" : "")")
     }
 
     /// "Build shopping list · 7 items": updates the list from the plan and opens the Shop tab.
@@ -246,145 +277,8 @@ struct PlanView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
-    @ViewBuilder
-    private func row(day: Date, entry: PlanEntry?, rows: [PlanEntry?], days: [Date]) -> some View {
-        Button {
-            if let entry, let recipe = entry.recipe {
-                route = RecipeRoute(recipe: recipe, planEntry: entry.id)
-            } else {
-                choosingFor = day
-            }
-        } label: {
-            PlanRow(day: day, entry: entry, pantry: store.pantry)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 4)
-                .background { rowBackground(entry) }
-                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12))
-        }
-        .buttonStyle(.plain)
-        .listRowInsets(EdgeInsets(top: 3, leading: 20, bottom: 3, trailing: 20))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-        .moveDisabled(entry == nil)
-        .contextMenu {
-            if let entry {
-                Menu("Move to", systemImage: "arrow.up.arrow.down") {
-                    ForEach(days.filter { !Calendar.current.isDate($0, inSameDayAs: day) }, id: \.self) { other in
-                        Button(other.formatted(.dateTime.weekday(.wide).day())) {
-                            let moves = WeekPlan.moveTo(entry, day: other, rows: rows, days: days)
-                            change { try store.moveEntries(moves) }
-                        }
-                    }
-                }
-                if entry.recipe != nil {
-                    Button("Eating out instead", systemImage: "fork.knife") {
-                        change { try store.skip(day: day, slot: slot) }
-                    }
-                }
-                Button("Remove", systemImage: "trash", role: .destructive) {
-                    change { try store.removePlanEntry(entry.id) }
-                }
-            }
-        }
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            if let entry {
-                Button("Remove", systemImage: "trash", role: .destructive) {
-                    change { try store.removePlanEntry(entry.id) }
-                }
-                .tint(.danger)
-                if entry.recipe != nil {
-                    Button("Eating out", systemImage: "fork.knife") {
-                        change { try store.skip(day: day, slot: slot) }
-                    }
-                    .tint(.muted)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func rowBackground(_ entry: PlanEntry?) -> some View {
-        if entry?.recipe != nil {
-            RoundedRectangle(cornerRadius: 12).fill(Color.surface)
-        } else {
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(Color.linestrong, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-        }
-    }
-
-    private func move(rows: [PlanEntry?], days: [Date], source: IndexSet, destination: Int) {
-        let moves = WeekPlan.move(rows, days: days, fromOffsets: source, toOffset: destination)
-        guard !moves.isEmpty else { return }
-        change { try store.moveEntries(moves) }
-    }
-
     private func change(_ action: () throws -> Void) {
         do { try action() } catch { saveError = "Your plan wasn't changed. Please try again." }
-    }
-}
-
-private struct PlanRow: View {
-    let day: Date
-    let entry: PlanEntry?
-    let pantry: [PantryItem]
-
-    var body: some View {
-        AdaptiveStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(day.formatted(.dateTime.weekday(.abbreviated)))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.ink)
-                Text(day.formatted(.dateTime.day()))
-                    .font(.caption)
-                    .foregroundStyle(.muted)
-            }
-            .frame(minWidth: 40, alignment: .leading)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry?.title ?? "Empty")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(entry?.recipe != nil ? Color.ink : Color.muted)
-                Text(note)
-                    .font(.caption)
-                    .foregroundStyle(noteColour)
-                if let defrost {
-                    Label(defrost, systemImage: "snowflake")
-                        .labelStyle(DefrostLabelStyle())
-                        .font(.caption)
-                        .foregroundStyle(.muted)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            if entry != nil {
-                Image(systemName: "line.3.horizontal")
-                    .foregroundStyle(.muted)
-                    .accessibilityHidden(true)
-            }
-        }
-        .frame(minHeight: 46)
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide).day())): \(entry?.title ?? "nothing planned"). \(note)\(defrost.map { ". \($0)" } ?? "")")
-    }
-
-    /// "Salmon fillets from the freezer: defrost Tuesday night", until it's cooked.
-    private var defrost: String? {
-        guard let entry, let recipe = entry.recipe, entry.cookedAt == nil else { return nil }
-        return RecipeMatching.defrostLine(recipe.ingredients, in: pantry, cookingOn: day)
-    }
-
-    private var note: String {
-        guard let entry else { return "Tap to add" }
-        guard let recipe = entry.recipe else { return "Skipped" }
-        if entry.cookedAt != nil { return "Cooked" }
-        return RecipeMatching.needLine(recipe.ingredients, in: pantry)
-    }
-
-    private var noteColour: Color {
-        guard let entry, entry.recipe != nil else { return .muted }
-        if entry.cookedAt != nil { return .accenttext }
-        return note == "Nothing to buy" ? .muted : .dangertext
     }
 }
 
