@@ -6,6 +6,7 @@ struct SettingsView: View {
     @State private var confirmingRemove = false
     @FocusState private var keyFieldFocused: Bool
     @AppStorage(ClaudeSpend.limitKey) private var monthlyLimit = ClaudeSpend.defaultLimit
+    @AppStorage(Feedback.soundsKey) private var soundsOn = true
     private let spendLedger: ClaudeSpendLedger
     @Environment(\.dismiss) private var dismiss
 
@@ -22,6 +23,7 @@ struct SettingsView: View {
                 apiKeySection
                 spendSection
                 householdSection
+                feelSection
                 dataSourcesSection
                 aboutSection
             }
@@ -233,6 +235,21 @@ struct SettingsView: View {
     // MARK: About
 
     /// "1.0 (build 42)", so you can tell which TestFlight build is installed.
+    /// LARD-81: tap sounds. The silent switch mutes them too; haptics follow the system setting.
+    private var feelSection: some View {
+        Section {
+            Toggle("Sounds", isOn: $soundsOn)
+                .foregroundStyle(.ink)
+                .frame(minHeight: 44)
+                .onChange(of: soundsOn) { _, on in if on { Feedback.play(.tap) } }
+        } header: {
+            Text("Sounds")
+        } footer: {
+            Text("Soft sounds when you tick things off, use something up or cook a meal. The silent switch mutes them.")
+        }
+        .listRowBackground(Color.surface)
+    }
+
     private var aboutSection: some View {
         Section {
             LabeledContent("Version", value: Self.versionText)

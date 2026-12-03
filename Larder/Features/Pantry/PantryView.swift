@@ -274,9 +274,11 @@ struct PantryView: View {
         hintSeen = true
         switch PantryUse.use(amount, of: item) {
         case .updated(let updated):
+            Feedback.play(.use)
             change("Used \(PantryUse.amountText(amount, unit: item.unit)) · \(item.name), \(updated.quantityText) left",
                    before: [item]) { try store.update(updated) }
         case .usedUp:
+            Feedback.play(.tap)
             usingUp = item
         }
     }
@@ -348,6 +350,7 @@ struct PantryRow: View {
     var onUse: (Double) -> Void = { _ in }
     var onOpen: () -> Void = {}
     var onRemove: () -> Void = {}
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         AdaptiveStack(spacing: 10) {
@@ -377,6 +380,8 @@ struct PantryRow: View {
                 Text(item.quantityText)
                     .font(.caption)
                     .foregroundStyle(.muted)
+                    .contentTransition(.numericText(value: item.quantity))
+                    .animation(.larder(reduceMotion), value: item.quantity)
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             UseByBadge(item: item)

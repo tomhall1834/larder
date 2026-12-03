@@ -16,6 +16,8 @@ struct PlanView: View {
     /// The meal being moved with "Move to…" (LARD-80).
     @State private var moving: PlanEntry?
     @State private var pendingMove: PendingMove?
+    /// Lets a moved meal slide from its old row to its new one (LARD-81).
+    @Namespace private var planRows
     @State private var saveError: String?
     /// "Plan my week" (LARD-74). Kept here so the draft survives folding and unfolding.
     @State private var weekDraft = WeekDraftModel()
@@ -127,6 +129,7 @@ struct PlanView: View {
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
+            .environment(\.planRows, planRows)
         }
         .scrollContentBackground(.hidden)
         .safeAreaInset(edge: .bottom) { shoppingButton }
@@ -139,12 +142,12 @@ struct PlanView: View {
         .sheet(item: $moving) { entry in
             MoveMealSheet(entry: entry, days: days, plan: store.plan, pantry: store.pantry) { moves in
                 moving = nil
-                change { try store.moveEntries(moves) }
+                moveNow(moves)
             }
         }
         .alert("Use-by before the new day", isPresented: Binding(get: { pendingMove != nil }, set: { if !$0 { pendingMove = nil } }),
                presenting: pendingMove) { pending in
-            Button("Move anyway") { change { try store.moveEntries(pending.moves) } }
+            Button("Move anyway") { moveNow(pending.moves) }
             Button("Cancel", role: .cancel) {}
         } message: { pending in
             Text("Some fresh things go off first.\n" + UseByWarning.summary(pending.warnings).joined(separator: "\n"))
@@ -179,12 +182,18 @@ struct PlanView: View {
         PlanMoves.moveTo(entry, day: .now, slot: entry.slot, entries: store.plan)
     }
 
+    /// Moves with the rows sliding to their new places (LARD-81).
+    private func moveNow(_ moves: [PlanMove]) {
+        Feedback.play(.move)
+        withLarderAnimation { change { try store.moveEntries(moves) } }
+    }
+
     /// Moves straight away, or asks first if something fresh goes off before the new day.
     private func request(_ moves: [PlanMove]) {
         guard !moves.isEmpty else { return }
         let warnings = PlanMoves.useByWarnings(moves, entries: store.plan, pantry: store.pantry)
         if warnings.isEmpty {
-            change { try store.moveEntries(moves) }
+            moveNow(moves)
         } else {
             pendingMove = PendingMove(moves: moves, warnings: warnings)
         }
@@ -278,7 +287,10 @@ struct PlanView: View {
     }
 
     private func change(_ action: () throws -> Void) {
-        do { try action() } catch { saveError = "Your plan wasn't changed. Please try again." }
+        do { try action() } catch {
+            Feedback.play(.error)
+            saveError = "Your plan wasn't changed. Please try again."
+        }
     }
 }
 

@@ -259,7 +259,8 @@ struct ShoppingView: View {
 
     private func toggle(_ item: ShoppingItem) {
         let bought = !item.isBought
-        change { try store.setBought(item.id, bought) }
+        Feedback.play(bought ? .tick : .tap)
+        withLarderAnimation { change { try store.setBought(item.id, bought) } }
         reminders.setCompleted(item, bought)
     }
 
@@ -276,6 +277,7 @@ struct ShoppingView: View {
 private struct ShoppingRow: View {
     let item: ShoppingItem
     var toggle: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: toggle) {
@@ -288,9 +290,11 @@ private struct ShoppingRow: View {
                         Image(systemName: "checkmark")
                             .font(.system(size: 12, weight: .heavy))
                             .foregroundStyle(Color.onaccent)
+                            .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
                     }
                 }
                 .frame(width: 22, height: 22)
+                .animation(.larder(reduceMotion) ?? .default, value: item.isBought)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.displayText)

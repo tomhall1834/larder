@@ -58,6 +58,24 @@ struct PlanDayCard: View {
     }
 }
 
+extension EnvironmentValues {
+    /// The Plan tab's namespace, so a moved meal slides between day cards (LARD-81).
+    @Entry var planRows: Namespace.ID?
+}
+
+private struct SlidesBetweenRows: ViewModifier {
+    let id: PlanEntry.ID
+    @Environment(\.planRows) private var namespace
+
+    func body(content: Content) -> some View {
+        if let namespace {
+            content.matchedGeometryEffect(id: id, in: namespace)
+        } else {
+            content
+        }
+    }
+}
+
 private struct PlanMealRow: View {
     let day: Date
     let slot: MealSlot
@@ -89,7 +107,10 @@ private struct PlanMealRow: View {
     @ViewBuilder
     private var content: some View {
         if let entry {
-            Button { open(entry) } label: { filled(entry) }
+            Button { open(entry) } label: {
+                filled(entry)
+                    .modifier(SlidesBetweenRows(id: entry.id))
+            }
                 .buttonStyle(.plain)
                 .draggable(entry.id.uuidString) {
                     Text(entry.title)

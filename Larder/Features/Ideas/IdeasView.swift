@@ -23,6 +23,7 @@ struct IdeasView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(IdeasModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var route: RecipeRoute?
     @State private var added: [Recipe.ID: Date] = [:]
@@ -141,11 +142,13 @@ struct IdeasView: View {
                         IdeaCard(recipe: option, pantry: store.pantry, addedOn: added[option.id],
                                  addButton: { addButton(option) },
                                  open: { route = RecipeRoute(recipe: option, planEntry: nil) })
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                     if model.isAsking {
                         ForEach(0..<(model.askOptions.isEmpty ? 3 : 1), id: \.self) { _ in IdeaPlaceholder() }
                     }
                 }
+                .animation(.larder(reduceMotion), value: model.askOptions.map(\.id))
                 if case .failed(let message) = model.askPhase {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(message)
@@ -249,11 +252,13 @@ struct IdeasView: View {
                     IdeaCard(recipe: idea, pantry: store.pantry, addedOn: added[idea.id],
                              addButton: { addButton(idea) },
                              open: { route = RecipeRoute(recipe: idea, planEntry: nil) })
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
                 if model.isLoading {
                     ForEach(0..<(model.ideas.isEmpty ? 3 : (model.pantryChanged ? 0 : 1)), id: \.self) { _ in IdeaPlaceholder() }
                 }
             }
+                .animation(.larder(reduceMotion), value: model.ideas.map(\.id))
             if case .failed(let message) = model.phase {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(message)
@@ -335,9 +340,11 @@ struct IdeasView: View {
     private func save(_ idea: Recipe, on day: Date, slot: MealSlot) {
         do {
             try store.addToPlan(idea, on: day, slot: slot)
-            added[idea.id] = day
+            Feedback.play(.success)
+            withLarderAnimation { added[idea.id] = day }
             if target != nil { dismiss() }
         } catch {
+            Feedback.play(.error)
             saveError = "Your plan wasn't changed. Please try again."
         }
     }

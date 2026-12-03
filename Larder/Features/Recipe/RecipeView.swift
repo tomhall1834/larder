@@ -24,6 +24,9 @@ struct RecipeView: View {
     /// Keeps the screen on while cooking (LARD-77).
     @State private var awake = ScreenAwake()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Bumped on "Cooked it" for the small celebration (LARD-81).
+    @State private var celebrate = 0
 
     init(route: RecipeRoute) {
         self.route = route
@@ -103,11 +106,16 @@ struct RecipeView: View {
         let slot = entry?.slot ?? .dinner
         let cookedAt = BackdatedCooking.mealTime(on: confirmed.date, slot: slot)
         do {
-            try store.cooked(changes: confirmed.changes, planEntry: entry?.id, now: cookedAt)
+            try withLarderAnimation {
+                try store.cooked(changes: confirmed.changes, planEntry: entry?.id, now: cookedAt)
+            }
         } catch {
+            Feedback.play(.error)
             message = "Your pantry wasn't changed. Please try again."
             return
         }
+        Feedback.play(.cooked)
+        celebrate += 1
         saveAsUsual(recipe)
         var record = CookedRecord(planEntry: entry?.id,
                                   before: confirmed.changes.filter { $0.action != .keep }.map(\.item))
@@ -122,9 +130,14 @@ struct RecipeView: View {
         lastCook = record
         let taken = record.before.count
         let day = Calendar.current.isDateInToday(cookedAt) ? "" : " for \(cookedAt.formatted(.dateTime.weekday(.wide)))"
-        message = (taken == 0 ? "Marked as cooked\(day)." : "Updated \(taken) item\(taken == 1 ? "" : "s") in the pantry\(day).")
+        let text = (taken == 0 ? "Marked as cooked\(day)." : "Updated \(taken) item\(taken == 1 ? "" : "s") in the pantry\(day).")
             + (record.logHealthIDs.isEmpty ? "" : " Logged to your food.")
             + (entry == nil ? "" : " How was it? You can rate it below.")
+        // Let the celebration play before the alert covers it.
+        Task {
+            if !reduceMotion { try? await Task.sleep(for: .milliseconds(900)) }
+            message = text
+        }
     }
 
     /// Puts the pantry back, un-marks the meal, and removes the food log entry it made.
@@ -297,11 +310,19 @@ struct RecipeView: View {
         VStack(spacing: 6) {
             if let entry, let cookedAt = entry.cookedAt {
                 HStack(spacing: 10) {
-                    Label("Cooked \(cookedAt.formatted(.dateTime.weekday(.wide)))", systemImage: "checkmark.circle.fill")
+                    Label {
+                        Text("Cooked \(cookedAt.formatted(.dateTime.weekday(.wide)))")
+                    } icon: {
+                        // A small celebration when it's just been cooked (LARD-81).
+                        Image(systemName: "checkmark.circle.fill")
+                            .symbolEffect(.bounce.up.byLayer, options: .repeat(2), value: celebrate)
+                    }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.accenttext)
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .background(Color.accenttint, in: .rect(cornerRadius: 14))
+                        .overlay { CelebrationBurst(trigger: celebrate) }
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
                     // Undo from the plan row afterwards: only on the phone that marked it (LARD-70).
                     if let record = undoRecord(for: entry) {
                         Button("Undo") { undo(record) }
@@ -373,12 +394,15 @@ extension RecipeView {
         let selected = current == rating
         return Button {
             do {
-                try store.setRating(selected ? nil : rating, for: recipe)
+                try withLarderAnimation { try store.setRating(selected ? nil : rating, for: recipe) }
+                Feedback.play(selected ? .tap : .success)
             } catch {
+                Feedback.play(.error)
                 message = "Your rating wasn't saved. Please try again."
             }
         } label: {
             Image(systemName: selected ? symbol + ".fill" : symbol)
+                .symbolEffect(.bounce, value: selected)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(selected ? (rating == .up ? Color.accenttext : Color.dangertext) : Color.ink)
                 .frame(width: 56, height: 44)

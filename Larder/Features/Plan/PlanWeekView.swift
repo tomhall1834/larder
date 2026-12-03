@@ -11,6 +11,9 @@ struct PlanWeekView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(IdeasModel.self) private var ideas
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How many days of the draft are showing: they fill in one by one (LARD-81).
+    @State private var revealedDays = 0
 
     @State private var swapping: DraftDay?
     @State private var picking: DraftDay?
@@ -329,7 +332,8 @@ struct PlanWeekView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color.warntint, in: .rect(cornerRadius: 14))
                 }
-                ForEach(byDay.keys.sorted(), id: \.self) { day in
+                ForEach(Array(byDay.keys.sorted().enumerated()), id: \.element) { index, day in
+                  if index < revealedDays {
                     Text(Calendar.current.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.wide).day()))
                         .font(.headline)
                         .foregroundStyle(.ink)
@@ -343,14 +347,31 @@ struct PlanWeekView: View {
                                          pick: { picking = meal },
                                          remove: { model.remove(meal.id) },
                                          restore: { model.restore(meal.id) })
+                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
                         }
                     }
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                  }
                 }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
+            .animation(.larder(reduceMotion), value: model.days.map { $0.recipe?.title })
         }
+        .task(id: byDay.count) { await reveal(byDay.count) }
         .safeAreaInset(edge: .bottom) { reviewBar.dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+    }
+
+    /// Shows the draft a day at a time, with a soft tick for each, or all at once with Reduce Motion.
+    private func reveal(_ count: Int) async {
+        guard revealedDays < count else { return }
+        if reduceMotion { revealedDays = count; return }
+        while revealedDays < count {
+            withAnimation(.snappy(duration: 0.35)) { revealedDays += 1 }
+            Feedback.play(.move)
+            try? await Task.sleep(for: .milliseconds(120))
+            if Task.isCancelled { revealedDays = count; return }
+        }
     }
 
     private var reviewBar: some View {
@@ -372,6 +393,7 @@ struct PlanWeekView: View {
                     if let count = await model.accept(store: store, fullRecipe: { recipe, pantry throws(MealIdeasError) in
                         try await ideas.fullRecipe(recipe, pantry: pantry)
                     }) {
+                        Feedback.play(.success)
                         model.cancel()
                         dismiss()
                         onAccepted(count)

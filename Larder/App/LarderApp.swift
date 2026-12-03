@@ -41,16 +41,22 @@ struct LarderApp: App {
 struct RootView: View {
     // SceneStorage keeps the selected tab across fold/unfold and relaunch.
     @SceneStorage("root.tab") private var tab = "kitchen"
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
+        // In regular width (the Duo unfolded) iOS moves the tab bar to the top. The tabs stay at the
+        // bottom, within thumb reach (LARD-81): the TabView sees compact width, and each tab gets the
+        // real size class back so its own two-column layouts still work.
         TabView(selection: $tab) {
-            Tab("Kitchen", systemImage: "house", value: "kitchen") { KitchenView() }
-            Tab("Plan", systemImage: "calendar", value: "plan") { PlanView() }
-            Tab("Shop", systemImage: "cart", value: "shop") { ShoppingView() }
-            Tab("Today", systemImage: "clock", value: "today") { TodayView() }
-            Tab("Train", systemImage: "dumbbell", value: "train") { FitnessView() }
+            Tab("Kitchen", systemImage: "house", value: "kitchen") { KitchenView().modifier(RealWidth(sizeClass)) }
+            Tab("Plan", systemImage: "calendar", value: "plan") { PlanView().modifier(RealWidth(sizeClass)) }
+            Tab("Shop", systemImage: "cart", value: "shop") { ShoppingView().modifier(RealWidth(sizeClass)) }
+            Tab("Today", systemImage: "clock", value: "today") { TodayView().modifier(RealWidth(sizeClass)) }
+            Tab("Train", systemImage: "dumbbell", value: "train") { FitnessView().modifier(RealWidth(sizeClass)) }
         }
+        .environment(\.horizontalSizeClass, .compact)
         .tint(.accent)
+        .sensoryFeedback(.selection, trigger: tab)
         .environment(\.openTab, { tab = $0 })
     }
 
@@ -81,6 +87,13 @@ struct RootView: View {
         .environment(HealthModel.preview())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
+}
+
+/// Gives a tab back the window's real width class (see RootView).
+private struct RealWidth: ViewModifier {
+    let sizeClass: UserInterfaceSizeClass?
+    init(_ sizeClass: UserInterfaceSizeClass?) { self.sizeClass = sizeClass }
+    func body(content: Content) -> some View { content.environment(\.horizontalSizeClass, sizeClass) }
 }
 
 extension EnvironmentValues {
