@@ -46,3 +46,10 @@ Put these in the asset catalogue as colour sets with Any and Dark appearances.
 ## Apple Watch
 - watchOS ignores the dark (luminosity) variants in the asset catalogue, and the Watch is always dark. So the Watch app and complications use the system's semantic styles (`.primary`, `.secondary`, `.quaternary` for card backgrounds and ring tracks) plus the `accent` colour. They don't use the iPhone's `surface` or `ink` tokens. Approved by Design, 1 Dec 2026.
 - Complications use `.widgetAccentable()` and `Color.accent`, so tinted watch faces recolour them.
+
+## Feel (LARD-81)
+
+- Haptics: light tap, medium on Use 1, selection on ticks, moves and tab changes, success on Cooked it, Add to plan and Accept, error on failed saves. All go through `Feedback` (Services/Feedback.swift).
+- Sounds: soft tap, tick-off, Cooked it ding, timer chime (bundled, no timer yet). `.ambient` session, so the silent switch mutes them. Settings > Sounds (default on). Sources in `docs/credits.md`.
+- Animation: snappy 0.3 s spring (`Animation.larder`), off with Reduce Motion. Pantry counts roll, shopping ticks pop, plan meals slide between day cards (matchedGeometryEffect), the Plan my week draft fills in a day at a time, ideas fade up as they arrive, and Cooked it bounces with a small burst of dots before its alert.
+- Tabs: the tab view always gets compact width, so it never moves to the top; each tab gets the real size class back. On the Duo unfolded, iOS shows it as a rail at the bottom-right edge.
