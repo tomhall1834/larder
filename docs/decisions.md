@@ -185,3 +185,11 @@ Tommy chose option (b) on 2 Dec 2026: "optional one-tap rating after Cooked it".
 - **Saved asks** (`AskCache`, a file on this phone, last 20): keyed by the ask with case, accents, punctuation and filler words ("give me a recipe for") ignored, plus servings. Not keyed by pantry: "what you have" and "what to buy" are worked out live from each option's pantry ids, so a saved ask stays right after shopping. More options asks Claude for 3 not already listed and saves them with the rest.
 - **Not food:** the prompt returns no options, and the screen says to ask for a dish. Asks are capped at 120 characters. Disliked meals aren't filtered here, because the person asked for that dish by name.
 - **Health guardrails:** calories stay rough estimates shown as "~", as everywhere; asking doesn't change any target.
+
+## 14. Meal types and guiding Plan my week (LARD-79, 3 Dec 2026)
+
+- **Meal types:** every recipe and idea has `mealTypes` (breakfast, lunch, dinner, snack). Claude returns `meal_types` in both idea and ask schemas. Recipes saved before this are back-filled once from the title (`MealTypeRules.guess`): egg dishes fit all three, porridge and the like are breakfast, sandwiches and salads lunch, anything unknown lunch and dinner. Household model version 3 adds the field as an optional comma-separated string (additive, CloudKit-safe).
+- **Slots:** Plan my week drafts any mix of breakfast, lunch and dinner, with days or single meals switched off. A slot only takes recipes that fit it, from saved meals and from Claude. Picking by hand still shows everything, fitting meals first, with "not usually a breakfast" on the rest.
+- **Guide:** "use" ingredients (the pantry's soonest use-by items offered as chips, or typed), "avoid" ingredients, styles (Thai, Italian, Mexican, Indian, comfort, quick, light, veggie) and a free-text note. Avoids are hard rules: a meal mentioning one is never drafted, swapped in or offered to pick, and Claude is told "never use, not even a little". Use and style matches weight the choice; liked meals still come first.
+- **Remembered:** the last guide is kept with the options. "Always start with these" saves standing likes, merged into every new week's guide.
+- **Claude gaps:** one request per slot, each with the meal type and the guide's lines.
