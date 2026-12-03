@@ -200,3 +200,10 @@ Tommy chose option (b) on 2 Dec 2026: "optional one-tap rating after Cooked it".
 - **Moving** (`PlanMoves.moveTo`): to any day and slot, swapping with what's there. A missed meal from a past day never pushes another meal into the past: that one goes to the next free day for its slot, and if the week is full the move isn't offered.
 - **Not cooked?** shows the oldest planned meal from the last 3 days that isn't marked cooked. Move to today, Pick a day, Cooked it (opens the recipe, where Cooked it back-dates as in LARD-70), or Skip it (kept in the history as "Not cooked", off the banner).
 - **Stock and shopping:** every move saves and then rebuilds the shopping list from the plan, so what each day claims follows the meals. A move warns first if it makes something fresh go off before the new day (fine on the old day, past its use-by on the new one); things already past their date aren't blamed on the move.
+
+## 16. Recipe step timers (LARD-82, 3 Dec 2026)
+
+- Times are found in the step text on the phone (`StepDurations`), so no prompt change or API cost, and old recipes get timers too. A range counts down the lower figure.
+- Timers are stored in UserDefaults on this phone: they're not household data.
+- Background finishes use a local notification with the bundled chime. Notification permission is asked on the first timer.
+- No Live Activity for now: it needs a new iPhone widget extension and its signing, which isn't a quick add.

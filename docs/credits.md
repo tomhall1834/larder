@@ -11,7 +11,7 @@ Run `swift tools/make-sounds.swift` from the repo root to make them again.
 | `Larder/Resources/Sounds/tap.wav` | Soft tap: Use 1, untick | Original, tools/make-sounds.swift |
 | `Larder/Resources/Sounds/tick.wav` | Ticking off the shopping list | Original, tools/make-sounds.swift |
 | `Larder/Resources/Sounds/cooked.wav` | Cooked it | Original, tools/make-sounds.swift |
-| `Larder/Resources/Sounds/chime.wav` | Timer done (no timer in the app yet) | Original, tools/make-sounds.swift |
+| `Larder/Resources/Sounds/chime.wav` | Recipe step timer done (also the notification sound) | Original, tools/make-sounds.swift |
 
 ## Data
 

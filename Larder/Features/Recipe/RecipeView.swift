@@ -57,7 +57,10 @@ struct RecipeView: View {
             .padding(.vertical, 12)
         }
         .safeAreaInset(edge: .bottom) {
-            if !recipe.isOutline { cookedBar.dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+            VStack(spacing: 0) {
+                TimerTray()
+                if !recipe.isOutline { cookedBar.dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+            }
         }
         .task { await loadFullRecipe() }
         .background(Color.bg)
@@ -302,6 +305,8 @@ struct RecipeView: View {
                 }
                 .font(.subheadline)
                 .accessibilityElement(children: .combine)
+                StepTimerChips(recipe: recipe.title, step: index + 1, text: step)
+                    .padding(.leading, 22)
             }
         }
     }

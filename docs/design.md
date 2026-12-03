@@ -50,6 +50,13 @@ Put these in the asset catalogue as colour sets with Any and Dark appearances.
 ## Feel (LARD-81)
 
 - Haptics: light tap, medium on Use 1, selection on ticks, moves and tab changes, success on Cooked it, Add to plan and Accept, error on failed saves. All go through `Feedback` (Services/Feedback.swift).
-- Sounds: soft tap, tick-off, Cooked it ding, timer chime (bundled, no timer yet). `.ambient` session, so the silent switch mutes them. Settings > Sounds (default on). Sources in `docs/credits.md`.
+- Sounds: soft tap, tick-off, Cooked it ding, timer chime (recipe step timers). `.ambient` session, so the silent switch mutes them. Settings > Sounds (default on). Sources in `docs/credits.md`.
 - Animation: snappy 0.3 s spring (`Animation.larder`), off with Reduce Motion. Pantry counts roll, shopping ticks pop, plan meals slide between day cards (matchedGeometryEffect), the Plan my week draft fills in a day at a time, ideas fade up as they arrive, and Cooked it bounces with a small burst of dots before its alert.
 - Tabs: the tab view always gets compact width, so it never moves to the top; each tab gets the real size class back. On the Duo unfolded, iOS shows it as a rail at the bottom-right edge.
+
+## Step timers (LARD-82)
+
+- A step that mentions a time gets a tap-to-start chip under it. A range ("25–30 min") shows the range and counts down the lower figure.
+- Running timers sit in a tray above "Cooked it": time left, step and recipe, +1 min, pause, cancel. Two rows show; more scroll.
+- Timers are app-wide and survive leaving the recipe or relaunching. In the app they chime and buzz; with the app away or the phone locked, a local notification plays the chime. If notifications are off, the tray says so.
+- No Live Activity yet: it needs a new iPhone widget extension target.
