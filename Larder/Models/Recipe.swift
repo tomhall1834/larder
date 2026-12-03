@@ -55,6 +55,22 @@ struct Recipe: Identifiable, Hashable, Codable, Sendable {
     var rating: MealRating? = nil
     /// "Easy", "Medium" or "Harder", for asked-for recipes (LARD-78). Not stored in the plan.
     var difficulty: String? = nil
+    /// Which meals it's good for (LARD-79), from Claude, or from `MealTypeRules` for older recipes.
+    var mealTypes: [MealType]? = nil
+
+    /// The meals it's good for: Claude's answer, or a guess from the title for older recipes.
+    var meals: Set<MealType> { Set(mealTypes ?? MealTypeRules.guess(self)) }
+
+    /// The same recipe with its guessed meal types written in (the LARD-79 back-fill).
+    var withMealTypes: Recipe {
+        guard mealTypes == nil else { return self }
+        var copy = self
+        copy.mealTypes = MealTypeRules.guess(self)
+        return copy
+    }
+
+    /// True if it can go in this slot of the plan.
+    func fits(_ slot: MealSlot) -> Bool { meals.contains(slot.mealType) }
 
     /// True for a short idea that still needs its ingredients and method.
     var isOutline: Bool { ingredients.isEmpty || method.isEmpty }

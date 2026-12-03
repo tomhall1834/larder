@@ -6,19 +6,74 @@
       "items": {
         "type": "object",
         "properties": {
-          "title": { "type": "string" },
-          "pitch": { "type": "string" },
-          "minutes": { "type": "integer" },
-          "kcal_per_serving": { "anyOf": [{ "type": "integer" }, { "type": "null" }] },
-          "difficulty": { "type": "string", "enum": ["easy", "medium", "harder"] },
-          "uses": { "type": "array", "items": { "type": "string" } },
-          "buy": { "type": "array", "items": { "type": "string" } }
+          "title": {
+            "type": "string"
+          },
+          "pitch": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "kcal_per_serving": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "difficulty": {
+            "type": "string",
+            "enum": [
+              "easy",
+              "medium",
+              "harder"
+            ]
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "buy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "meal_types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner",
+                "snack"
+              ]
+            }
+          }
         },
-        "required": ["title", "pitch", "minutes", "kcal_per_serving", "difficulty", "uses", "buy"],
+        "required": [
+          "title",
+          "pitch",
+          "minutes",
+          "kcal_per_serving",
+          "difficulty",
+          "uses",
+          "buy",
+          "meal_types"
+        ],
         "additionalProperties": false
       }
     }
   },
-  "required": ["ideas"],
+  "required": [
+    "ideas"
+  ],
   "additionalProperties": false
 }

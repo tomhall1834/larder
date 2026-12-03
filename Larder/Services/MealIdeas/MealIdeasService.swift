@@ -40,6 +40,8 @@ struct IdeasRequest: Sendable {
     /// A meal asked for by name (LARD-78), e.g. "sourdough bread": options for that dish,
     /// not ideas from the pantry.
     var ask: String? = nil
+    /// Which meal the ideas are for (LARD-79). Dinner when not given.
+    var meal: MealType = .dinner
 }
 
 protocol MealIdeasService: Sendable {
@@ -86,6 +88,7 @@ enum IdeasPrompt {
     static func userMessage(_ request: IdeasRequest, pantryText: String) -> String {
         if let ask = request.ask { return askMessage(ask, request: request, pantryText: pantryText) }
         var parts = ["Food in the kitchen:\n" + (pantryText.isEmpty ? "(nothing)" : pantryText)]
+        parts.append("Meal: \(request.meal.rawValue)")
         parts.append("Meals wanted: \(request.count)")
         if request.sharedWeek && request.count > 1 {
             parts.append("These meals are for different days of the same week and share this food. Spread the items across the meals: use each item in only one meal, unless there is clearly enough of it for more than one. Every meal should still use at least one item from the list where possible.")

@@ -42,6 +42,12 @@ enum IdeasParser {
 
     static let maxPitchLength = 160
 
+    /// Which meals it suits (LARD-79). Nil if Claude gave none it knows, so the title rules decide.
+    static func mealTypes(_ value: Any?) -> [MealType]? {
+        let types = MealType.parse((value as? [Any] ?? []).compactMap { $0 as? String })
+        return types.isEmpty ? nil : types
+    }
+
     /// Asked-for recipes (LARD-78) say how hard they are. Anything else is dropped.
     static func difficulty(_ value: Any?) -> String? {
         guard let text = (value as? String)?.trimmingCharacters(in: .whitespaces).lowercased() else { return nil }
@@ -71,13 +77,15 @@ enum IdeasParser {
             return Recipe(title: title, minutes: minutes, kcalPerServing: kcal, servings: requested,
                           ingredients: [], method: [],
                           pitch: cleaned(fields["pitch"], max: maxPitchLength), usesPantryIDs: uses, toBuy: buy,
-                          difficulty: difficulty(fields["difficulty"]))
+                          difficulty: difficulty(fields["difficulty"]),
+                          mealTypes: mealTypes(fields["meal_types"]))
         }
 
         guard let full = details(from: fields, pantryIDs: pantryIDs) else { return nil }
         return Recipe(title: title, minutes: minutes, kcalPerServing: kcal,
                       servings: integer(fields["servings"], in: 1...12) ?? requested,
-                      ingredients: full.ingredients, method: full.method)
+                      ingredients: full.ingredients, method: full.method,
+                      mealTypes: mealTypes(fields["meal_types"]))
     }
 
     /// Ingredients and method, both needed.

@@ -11,7 +11,9 @@ enum HouseholdSchema {
     /// stores on phones are migrated rather than failing to open (LARD-75).
     /// - 1: Household, PantryItem, Recipe, PlanEntry, ShoppingItem (Milestones 1a to 1c).
     /// - 2: `Recipe.rating`, the thumbs up or down after "Cooked it".
-    static let currentVersion = 2
+    /// - 3: `Recipe.mealTypes` (LARD-79), e.g. "breakfast,lunch". Plan slots gained "breakfast",
+    ///   which needs no model change because the slot is stored as text.
+    static let currentVersion = 3
 
     nonisolated(unsafe) static let model: NSManagedObjectModel = makeModel(version: currentVersion)
 
@@ -61,6 +63,10 @@ enum HouseholdSchema {
         if version >= 2 {
             // "up", "down" or nil (not rated). Shared, like the recipe: both of you see it.
             recipe.properties.append(attribute("rating", .stringAttributeType))
+        }
+        if version >= 3 {
+            // Comma-separated `MealType` raw values. Nil until back-filled from the title.
+            recipe.properties.append(attribute("mealTypes", .stringAttributeType))
         }
 
         let entry = NSEntityDescription()
@@ -238,6 +244,7 @@ final class RecipeEntity: NSManagedObject {
     @NSManaged var methodJSON: String?
     @NSManaged var createdAt: Date?
     @NSManaged var rating: String?
+    @NSManaged var mealTypes: String?
     @NSManaged var household: HouseholdEntity?
     @NSManaged var planEntries: Set<PlanEntryEntity>?
 
@@ -252,7 +259,8 @@ final class RecipeEntity: NSManagedObject {
                       servings: servings > 0 ? Int(servings) : 2,
                       ingredients: ingredients,
                       method: method,
-                      rating: rating.flatMap(MealRating.init(rawValue:)))
+                      rating: rating.flatMap(MealRating.init(rawValue:)),
+                      mealTypes: mealTypes.map { MealType.parse($0.components(separatedBy: ",")) }.flatMap { $0.isEmpty ? nil : $0 })
     }
 
     func apply(_ recipe: Recipe) {
@@ -266,6 +274,7 @@ final class RecipeEntity: NSManagedObject {
         methodJSON = (try? encoder.encode(recipe.method)).flatMap { String(data: $0, encoding: .utf8) }
         // Planning a recipe again keeps its rating; clearing one goes through HouseholdStore.setRating.
         if let rated = recipe.rating { rating = rated.rawValue }
+        if let types = recipe.mealTypes, !types.isEmpty { mealTypes = types.map(\.rawValue).joined(separator: ",") }
         if createdAt == nil { createdAt = .now }
     }
 }

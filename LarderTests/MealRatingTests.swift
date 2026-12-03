@@ -46,45 +46,8 @@ import Testing
 
     /// Writes a store with the version 1 model (before ratings), as on a phone from before LARD-75.
     private func makeVersion1Store(in folder: URL) throws {
-        let v1 = HouseholdSchema.makeModel(version: 1)
-        #expect(v1.entitiesByName["Recipe"]?.attributesByName["rating"] == nil)
-        let container = NSPersistentContainer(name: "Household", managedObjectModel: v1)
-        container.persistentStoreDescriptions = ["private", "shared"].map { scope in
-            let description = NSPersistentStoreDescription(url: folder.appending(path: "Household-\(scope).sqlite"))
-            description.shouldAddStoreAsynchronously = false
-            description.setOption(true as NSNumber, forKey: NSPersistentHistoryTrackingKey)
-            return description
-        }
-        var loadError: Error?
-        container.loadPersistentStores { _, error in if let error { loadError = error } }
-        if let loadError { throw loadError }
-
-        let context = container.viewContext
-        let privateStore = try #require(container.persistentStoreCoordinator.persistentStores.first {
-            $0.url?.lastPathComponent == "Household-private.sqlite"
-        })
-        let household = NSEntityDescription.insertNewObject(forEntityName: "Household", into: context)
-        household.setValue(UUID(), forKey: "id")
-        context.assign(household, to: privateStore)
-        let recipe = NSEntityDescription.insertNewObject(forEntityName: "Recipe", into: context)
-        recipe.setValue(UUID(), forKey: "id")
-        recipe.setValue("Chicken curry", forKey: "title")
-        recipe.setValue("[]", forKey: "ingredientsJSON")
-        recipe.setValue("[\"Cook it.\"]", forKey: "methodJSON")
-        recipe.setValue(household, forKey: "household")
-        context.assign(recipe, to: privateStore)
-        let entry = NSEntityDescription.insertNewObject(forEntityName: "PlanEntry", into: context)
-        entry.setValue(UUID(), forKey: "id")
-        entry.setValue(Calendar.current.startOfDay(for: .now), forKey: "day")
-        entry.setValue("dinner", forKey: "slot")
-        entry.setValue(Date.now, forKey: "cookedAt")
-        entry.setValue(recipe, forKey: "recipe")
-        entry.setValue(household, forKey: "household")
-        context.assign(entry, to: privateStore)
-        try context.save()
-        for store in container.persistentStoreCoordinator.persistentStores {
-            try container.persistentStoreCoordinator.remove(store)
-        }
+        #expect(HouseholdSchema.makeModel(version: 1).entitiesByName["Recipe"]?.attributesByName["rating"] == nil)
+        try OldStores.make(version: 1, in: folder, titles: ["Chicken curry"])
     }
 
     @Test func version1StoreOpensWithMealsUnrated() throws {
@@ -119,7 +82,7 @@ import Testing
     @Test func modelVersionsDifferOnlyByTheRating() {
         let v1 = HouseholdSchema.makeModel(version: 1)
         let v2 = HouseholdSchema.makeModel(version: 2)
-        #expect(HouseholdSchema.currentVersion == 2)
+        #expect(HouseholdSchema.currentVersion >= 2)
         #expect(v2.entitiesByName["Recipe"]?.attributesByName["rating"]?.isOptional == true)
         #expect(Set(v1.entitiesByName.keys) == Set(v2.entitiesByName.keys))
         #expect(throws: Never.self) { try NSMappingModel.inferredMappingModel(forSourceModel: v1, destinationModel: v2) }

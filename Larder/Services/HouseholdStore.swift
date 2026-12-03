@@ -76,7 +76,26 @@ final class HouseholdStore {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.reload() }
         }
+        backfillMealTypes()
         reload()
+    }
+
+    /// Recipes saved before LARD-79 get meal types from their title, once (no Claude call).
+    /// Returns how many were filled.
+    @discardableResult
+    func backfillMealTypes() -> Int {
+        let request = NSFetchRequest<RecipeEntity>(entityName: "Recipe")
+        request.predicate = NSPredicate(format: "mealTypes == nil")
+        guard let recipes = try? context.fetch(request), !recipes.isEmpty else { return 0 }
+        for recipe in recipes {
+            recipe.mealTypes = MealTypeRules.guess(title: recipe.title ?? "").map(\.rawValue).joined(separator: ",")
+        }
+        do {
+            try save()
+        } catch {
+            Self.log.error("Meal type back-fill failed: \(error.localizedDescription, privacy: .public)")
+        }
+        return recipes.count
     }
 
     // MARK: Store set-up

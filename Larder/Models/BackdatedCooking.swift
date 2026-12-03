@@ -28,9 +28,10 @@ enum BackdatedCooking {
             .sorted { $0.day > $1.day }
     }
 
-    /// When a cooked meal happened: lunch at 13:00 and dinner at 19:00 on that day, but never later than now.
+    /// When a cooked meal happened: breakfast at 08:00, lunch at 13:00 and dinner at 19:00 on that day,
+    /// but never later than now.
     static func mealTime(on day: Date, slot: MealSlot, now: Date = .now, calendar: Calendar = .current) -> Date {
-        let hour = slot == .lunch ? 13 : 19
+        let hour = slot.hour
         let time = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day) ?? day
         return min(time, now)
     }
@@ -40,7 +41,7 @@ enum BackdatedCooking {
     static func logEntry(for recipe: Recipe, slot: MealSlot, at date: Date) -> FoodLogEntry? {
         guard let kcal = recipe.kcalPerServing, kcal > 0 else { return nil }
         let entry = FoodLogEntry(name: String(recipe.title.prefix(80)), kcal: kcal,
-                                 meal: slot == .lunch ? Meal.lunch.rawValue : Meal.dinner.rawValue,
+                                 meal: slot.mealType.rawValue,
                                  source: "Cooked it", loggedAt: date)
         entry.amount = "1 portion"
         return entry

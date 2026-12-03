@@ -18,3 +18,4 @@ This is a short list to choose from. Do not write the recipes: the full recipe i
 - difficulty: "easy", "medium" or "harder".
 - uses: the ids of the kitchen items the option uses, for example ["p1", "p4"]. Only use ids that are on the list.
 - buy: anything it needs that isn't on the list and isn't a staple above, as short names, e.g. ["strong white flour"]. Empty if nothing.
+- meal_types: every meal it suits, from "breakfast", "lunch", "dinner" and "snack", e.g. ["snack"] for a loaf of bread.

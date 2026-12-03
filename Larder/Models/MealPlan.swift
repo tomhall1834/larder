@@ -1,11 +1,39 @@
 import Foundation
 
-enum MealSlot: String, Codable, CaseIterable, Identifiable, Sendable {
-    case dinner, lunch
+enum MealSlot: String, Codable, CaseIterable, Identifiable, Comparable, Sendable {
+    // In the order they're eaten (LARD-79/80). Raw values are stored, so never rename them.
+    case breakfast, lunch, dinner
 
     var id: Self { self }
-    var title: String { self == .dinner ? "Dinners" : "Lunches" }
-    var singular: String { self == .dinner ? "dinner" : "lunch" }
+    var title: String {
+        switch self {
+        case .breakfast: "Breakfasts"
+        case .lunch: "Lunches"
+        case .dinner: "Dinners"
+        }
+    }
+    var singular: String { rawValue }
+    var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+    /// What a recipe must be good for to go in this slot.
+    var mealType: MealType {
+        switch self {
+        case .breakfast: .breakfast
+        case .lunch: .lunch
+        case .dinner: .dinner
+        }
+    }
+    /// The hour a meal in this slot is usually eaten, for back-dated "Cooked it".
+    var hour: Int {
+        switch self {
+        case .breakfast: 8
+        case .lunch: 13
+        case .dinner: 19
+        }
+    }
+
+    static func < (a: MealSlot, b: MealSlot) -> Bool {
+        allCases.firstIndex(of: a)! < allCases.firstIndex(of: b)!
+    }
 }
 
 /// One planned meal: a recipe, or a skipped day ("Out / takeaway").

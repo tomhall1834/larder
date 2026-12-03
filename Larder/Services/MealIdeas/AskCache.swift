@@ -24,7 +24,16 @@ final class AskCache {
         self.file = file
         if let file, let data = try? Data(contentsOf: file),
            let saved = try? JSONDecoder().decode([Entry].self, from: data) {
-            entries = saved
+            // Ideas saved before LARD-79 get meal types from their titles, once.
+            let filled = saved.map { entry -> Entry in
+                var copy = entry
+                copy.options = entry.options.map(\.withMealTypes)
+                return copy
+            }
+            entries = filled
+            if filled != saved, let data = try? JSONEncoder().encode(filled) {
+                try? data.write(to: file, options: .atomic)
+            }
         } else {
             entries = []
         }
