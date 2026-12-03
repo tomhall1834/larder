@@ -52,7 +52,7 @@ struct PlanView: View {
         }
         #endif
         .sheet(isPresented: $planningWeek) {
-            PlanWeekView(slot: slot, model: weekDraft) { count in acceptedCount = count }
+            PlanWeekView(model: weekDraft) { count in acceptedCount = count }
         }
         .alert("Your week is planned", isPresented: Binding(get: { acceptedCount != nil }, set: { if !$0 { acceptedCount = nil } })) {
             if (acceptedCount ?? 0) > 0 {

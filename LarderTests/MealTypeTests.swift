@@ -14,6 +14,11 @@ import Testing
         #expect(MealTypeRules.guess(title: "Leek & potato soup") == [.lunch, .dinner])
         #expect(MealTypeRules.guess(title: "Classic sourdough bread") == [.snack])
         #expect(MealTypeRules.guess(title: "Chicken, leek & mushroom pie") == [.lunch, .dinner])
+        // Savoury things that share a word with a snack stay mains.
+        #expect(MealTypeRules.guess(title: "Salmon traybake") == [.lunch, .dinner])
+        #expect(MealTypeRules.guess(title: "Thai fish cakes") == [.lunch, .dinner])
+        #expect(MealTypeRules.guess(title: "Lamb flatbreads with yoghurt dip") == [.lunch, .dinner])
+        #expect(MealTypeRules.guess(title: "Chocolate brownies") == [.snack])
         // The pitch helps only when the title says nothing.
         #expect(MealTypeRules.guess(title: "Sunday special", pitch: "Stacked pancakes for a slow morning.") == [.breakfast])
     }

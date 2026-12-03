@@ -1,8 +1,9 @@
 import Foundation
 import Observation
 
-/// "Plan my week" (LARD-74): drafts the week, lets the person change it, and only writes it to the
-/// plan on Accept. Cancel, or closing the sheet, leaves the plan exactly as it was.
+/// "Plan my week" (LARD-74, LARD-79): drafts the chosen meals of the week, lets the person change
+/// any of them, and only writes them to the plan on Accept. Cancel, or closing the sheet, leaves
+/// the plan exactly as it was.
 @MainActor
 @Observable
 final class WeekDraftModel {
@@ -14,9 +15,10 @@ final class WeekDraftModel {
     }
 
     var options: WeekDraftOptions
+    /// One per meal being planned, in eating order.
     private(set) var days: [DraftDay] = []
     private(set) var phase: Phase = .setup
-    /// Shown under the draft: Claude couldn't fill some days, or Accept failed.
+    /// Shown under the draft: Claude couldn't fill some meals, or Accept failed.
     private(set) var message: String?
 
     private let service: any MealIdeasService
@@ -25,9 +27,9 @@ final class WeekDraftModel {
     private var task: Task<Void, Never>?
     private var runID = UUID()
     /// On "Regenerate": the meals just cleared. New ideas with these titles are only used
-    /// if nothing else comes back, so a regenerated day changes when it can but isn't left empty.
+    /// if nothing else comes back, so a regenerated meal changes when it can but isn't left empty.
     private var avoid: Set<String> = []
-    private var fallback: [Recipe] = []
+    private var fallback: [(recipe: Recipe, slot: MealSlot)] = []
 
     /// What the draft was made from.
     private struct Context {
@@ -42,6 +44,7 @@ final class WeekDraftModel {
         var excludeTitles: [String] = []
         /// Ideas Claude gave that weren't needed, offered as swaps.
         var spare: [Recipe] = []
+        var guide = WeekGuide()
     }
 
     init(service: (any MealIdeasService)? = nil, defaults: UserDefaults = .standard) {
@@ -52,31 +55,32 @@ final class WeekDraftModel {
     }
 
     var isDrafting: Bool { phase == .drafting }
-    var stock: [Date: DraftStock] { WeekDrafter.stock(for: days, pantry: context.pantry) }
+    var stock: [DraftKey: DraftStock] { WeekDrafter.stock(for: days, pantry: context.pantry) }
     var mealCount: Int { days.filter { !$0.removed && $0.recipe != nil }.count }
 
-    /// Days in the week that already have something planned and would be replaced.
-    static func plannedCount(week: [Date], plan: [PlanEntry], slot: MealSlot, options: WeekDraftOptions) -> Int {
-        let rows = WeekPlan.rows(plan, slot: slot, days: week)
+    /// Meals in the week that already have something planned and would be replaced.
+    static func plannedCount(week: [Date], plan: [PlanEntry], options: WeekDraftOptions, calendar: Calendar = .current) -> Int {
         var replacing = options
         replacing.mode = .replace
-        let chosen = Set(replacing.days(week: week, planned: rows))
-        return zip(week, rows).filter { chosen.contains($0.0) && $0.1 != nil }.count
+        return replacing.keys(week: week, plan: plan, calendar: calendar)
+            .filter { WeekDraftOptions.planned(plan, $0.day, $0.slot, calendar) != nil }.count
     }
 
     // MARK: Drafting
 
-    /// Makes the draft: meals cooked before, then saved ideas, then one Claude call for the gaps.
+    /// Makes the draft: meals cooked before, then saved ideas, then Claude for the gaps,
+    /// one call per meal type, at the same time.
     func start(week: [Date], plan: [PlanEntry], pantry: [PantryItem], savedIdeas: [Recipe],
-               slot: MealSlot, now: Date = .now, calendar: Calendar = .current) {
+               now: Date = .now, calendar: Calendar = .current) {
         options.save(defaults)
-        let rows = WeekPlan.rows(plan, slot: slot, days: week, calendar: calendar)
-        let chosen = options.days(week: week, planned: rows, calendar: calendar)
+        let chosen = options.keys(week: week, plan: plan, calendar: calendar)
         let chosenSet = Set(chosen)
 
         // Meals staying in the plan this week can't be drafted again.
-        let staying = zip(week, rows).compactMap { day, entry -> Recipe? in
-            chosenSet.contains(day) ? nil : entry?.recipe
+        let staying = plan.compactMap { entry -> Recipe? in
+            guard week.contains(where: { calendar.isDate($0, inSameDayAs: entry.day) }) else { return nil }
+            let key = DraftKey(day: calendar.startOfDay(for: entry.day), slot: entry.slot)
+            return chosenSet.contains(key) ? nil : entry.recipe
         }
         let recent = WeekDrafter.recentlyCooked(plan, now: now, calendar: calendar)
         let recentTitles = plan.compactMap { entry -> String? in
@@ -92,35 +96,31 @@ final class WeekDraftModel {
                           cookedBefore: cookedBefore,
                           ideas: savedIdeas.filter { !disliked.contains(WeekDrafter.key($0.title)) },
                           exclude: recent.union(disliked).union(staying.map { WeekDrafter.key($0.title) }),
-                          excludeTitles: Array(Set(recentTitles + dislikedTitles + staying.map(\.title))))
-        days = chosen.map { DraftDay(day: $0) }
+                          excludeTitles: Array(Set(recentTitles + dislikedTitles + staying.map(\.title))),
+                          guide: options.guide)
+        days = chosen.map { DraftDay(day: $0.day, slot: $0.slot) }
         message = nil
-        fillAndAsk(now: now, calendar: calendar)
+        days = WeekDrafter.fill(days, favourites: context.favourites, ideas: context.ideas, pantry: context.pantry,
+                                exclude: context.exclude, guide: context.guide, now: now, calendar: calendar)
+        askClaudeForGaps(avoiding: [])
     }
 
-    /// Redoes every day that isn't locked or removed, trying different meals.
+    /// Redoes every meal that isn't locked or removed, trying different ones.
     func regenerate(now: Date = .now, calendar: Calendar = .current) {
         let (reset, cleared) = WeekDrafter.clearUnlocked(days)
         days = reset
         message = nil
         // Try for different meals: the cleared ones are left out, and Claude is asked to avoid them too.
-        let before = context.exclude
-        context.exclude.formUnion(cleared)
+        var exclude = context.exclude
+        exclude.formUnion(cleared)
         days = WeekDrafter.fill(days, favourites: context.favourites, ideas: context.ideas + context.spare,
-                                pantry: context.pantry, exclude: context.exclude, now: now, calendar: calendar)
-        context.exclude = before
+                                pantry: context.pantry, exclude: exclude, guide: context.guide, now: now, calendar: calendar)
         avoid = cleared
         fallback = []
         askClaudeForGaps(avoiding: cleared)
     }
 
-    private func fillAndAsk(now: Date, calendar: Calendar) {
-        days = WeekDrafter.fill(days, favourites: context.favourites, ideas: context.ideas, pantry: context.pantry,
-                                exclude: context.exclude, now: now, calendar: calendar)
-        askClaudeForGaps(avoiding: [])
-    }
-
-    /// One Claude call for every open day. Days fill in as the ideas stream in.
+    /// One Claude call per meal type with gaps, all at once. Meals fill in as ideas stream in.
     private func askClaudeForGaps(avoiding extra: Set<String>) {
         task?.cancel()
         let gaps = days.indices.filter { days[$0].isOpen }
@@ -129,42 +129,61 @@ final class WeekDraftModel {
         phase = .drafting
 
         let taken = days.compactMap { $0.recipe?.title }
-        // Only the stock the drafted days haven't claimed, and Claude spreads it over the week (LARD-76).
+        // Only the stock the drafted meals haven't claimed, spread over the week (LARD-76).
         let leftover = WeekDrafter.leftover(days, pantry: context.pantry)
-        let request = IdeasRequest(pantry: leftover.isEmpty ? context.pantry : leftover,
-                                   servings: options.servings, filters: [.useItUp],
-                                   alreadySuggested: taken + context.excludeTitles + Array(extra), count: gaps.count,
-                                   sharedWeek: true)
+        let pantry = leftover.isEmpty ? context.pantry : leftover
+        let bySlot = Dictionary(grouping: gaps.map { days[$0].slot }, by: { $0 })
+        let requests = bySlot.keys.sorted().map { slot in
+            (slot, IdeasRequest(pantry: pantry, servings: options.servings, filters: [.useItUp],
+                                alreadySuggested: taken + context.excludeTitles + Array(extra),
+                                count: bySlot[slot]!.count, sharedWeek: true,
+                                meal: slot.mealType, guide: context.guide))
+        }
         let service = service
         let id = UUID()
         runID = id
         task = Task {
-            do throws(MealIdeasError) {
-                let result = try await service.ideas(for: request) { [weak self] idea in
-                    await self?.place(idea, run: id)
+            var failures: [String] = []
+            await withTaskGroup(of: (MealSlot, Result<IdeasParseResult, MealIdeasError>).self) { group in
+                for (slot, request) in requests {
+                    group.addTask {
+                        do throws(MealIdeasError) {
+                            let result = try await service.ideas(for: request) { [weak self] idea in
+                                await self?.place(idea, slot: slot, run: id)
+                            }
+                            return (slot, .success(result))
+                        } catch {
+                            return (slot, .failure(error))
+                        }
+                    }
                 }
-                guard !Task.isCancelled, runID == id else { return }
-                for idea in result.ideas { place(idea, run: id) }
-                finishDrafting()
-            } catch {
-                guard !Task.isCancelled, runID == id else { return }
-                finishDrafting(error: error.message)
+                for await (slot, outcome) in group {
+                    guard !Task.isCancelled, runID == id else { return }
+                    switch outcome {
+                    case .success(let result): for idea in result.ideas { place(idea, slot: slot, run: id) }
+                    case .failure(let error): failures.append(error.message)
+                    }
+                }
             }
+            guard !Task.isCancelled, runID == id else { return }
+            finishDrafting(error: failures.first)
         }
     }
 
-    /// Puts a new idea on the next day waiting for one, unless it repeats something.
-    private func place(_ idea: Recipe, run: UUID) {
+    /// Puts a new idea on the next meal of its slot waiting for one, unless it repeats something,
+    /// isn't for that meal, or has something to avoid.
+    private func place(_ idea: Recipe, slot: MealSlot, run: UUID) {
         guard run == runID else { return }
         let key = WeekDrafter.key(idea.title)
         let used = Set(days.compactMap { $0.recipe.map { WeekDrafter.key($0.title) } })
-        guard !used.contains(key), !context.exclude.contains(key),
+        guard !used.contains(key), !context.exclude.contains(key), idea.fits(slot),
+              !context.guide.avoids(idea, pantry: context.pantry),
               !context.spare.contains(where: { WeekDrafter.key($0.title) == key }) else { return }
         guard !avoid.contains(key) else {
-            if !fallback.contains(where: { WeekDrafter.key($0.title) == key }) { fallback.append(idea) }
+            if !fallback.contains(where: { WeekDrafter.key($0.recipe.title) == key }) { fallback.append((idea, slot)) }
             return
         }
-        if let index = days.firstIndex(where: { $0.pending && $0.recipe == nil }) {
+        if let index = days.firstIndex(where: { $0.pending && $0.recipe == nil && $0.slot == slot }) {
             days[index].recipe = idea
             days[index].reason = .new
             days[index].pending = false
@@ -178,40 +197,41 @@ final class WeekDraftModel {
         let repeats = fallback
         avoid = []
         fallback = []
-        for idea in repeats { place(idea, run: runID) }
+        for (idea, slot) in repeats { place(idea, slot: slot, run: runID) }
         let unfilled = days.indices.filter { days[$0].pending }
         for index in unfilled { days[index].pending = false }
-        if let error {
-            message = "Couldn't get ideas for \(unfilled.count) day\(unfilled.count == 1 ? "" : "s"). \(error)"
+        let meals = "\(unfilled.count) meal\(unfilled.count == 1 ? "" : "s")"
+        if let error, !unfilled.isEmpty {
+            message = "Couldn't get ideas for \(meals). \(error)"
         } else if !unfilled.isEmpty {
-            message = "Nothing fitted \(unfilled.count) day\(unfilled.count == 1 ? "" : "s"). Pick a meal, or leave it empty."
+            message = "Nothing fitted \(meals). Pick a meal, or leave it empty."
         }
         phase = .ready
     }
 
-    // MARK: Changing a day
+    // MARK: Changing a meal
 
-    func toggleLock(_ day: Date) {
-        update(day) { $0.locked.toggle() }
+    func toggleLock(_ key: DraftKey) {
+        update(key) { $0.locked.toggle() }
     }
 
-    func remove(_ day: Date) {
-        update(day) { $0.removed = true; $0.locked = false }
+    func remove(_ key: DraftKey) {
+        update(key) { $0.removed = true; $0.locked = false }
     }
 
-    func restore(_ day: Date) {
-        update(day) { $0.removed = false }
+    func restore(_ key: DraftKey) {
+        update(key) { $0.removed = false }
     }
 
-    func choose(_ recipe: Recipe, reason: DraftReason, for day: Date) {
-        // Picking a meal that's on another day moves it here instead of doubling it up.
-        let key = WeekDrafter.key(recipe.title)
-        for index in days.indices where days[index].day != day && days[index].recipe.map({ WeekDrafter.key($0.title) }) == key {
+    func choose(_ recipe: Recipe, reason: DraftReason, for key: DraftKey) {
+        // Picking a meal that's elsewhere in the draft moves it here instead of doubling it up.
+        let title = WeekDrafter.key(recipe.title)
+        for index in days.indices where days[index].id != key && days[index].recipe.map({ WeekDrafter.key($0.title) }) == title {
             days[index].recipe = nil
             days[index].reason = nil
             days[index].locked = false
         }
-        update(day) {
+        update(key) {
             $0.recipe = recipe
             $0.reason = reason
             $0.removed = false
@@ -220,22 +240,25 @@ final class WeekDraftModel {
     }
 
     /// Up to 3 meals to swap in, from what's already known. No Claude call.
-    func alternatives(for day: Date, now: Date = .now) -> [(recipe: Recipe, reason: DraftReason)] {
-        WeekDrafter.alternatives(for: day, in: days, favourites: context.favourites,
+    func alternatives(for key: DraftKey, now: Date = .now) -> [(recipe: Recipe, reason: DraftReason)] {
+        WeekDrafter.alternatives(for: key, in: days, favourites: context.favourites,
                                  ideas: context.ideas + context.spare, pantry: context.pantry,
-                                 exclude: context.exclude, now: now)
+                                 exclude: context.exclude, guide: context.guide, now: now)
     }
 
     /// Three new ideas from Claude for a swap, when nothing known is left.
-    func newAlternatives() async -> Result<[Recipe], MealIdeasError> {
+    func newAlternatives(for key: DraftKey) async -> Result<[Recipe], MealIdeasError> {
         let taken = days.compactMap { $0.recipe?.title } + context.spare.map(\.title)
         let request = IdeasRequest(pantry: context.pantry, servings: options.servings, filters: [.useItUp],
-                                   alreadySuggested: taken + context.excludeTitles, count: 3)
+                                   alreadySuggested: taken + context.excludeTitles, count: 3,
+                                   meal: key.slot.mealType, guide: context.guide)
         do throws(MealIdeasError) {
             let result = try await service.ideas(for: request) { _ in }
             let fresh = result.ideas.filter { idea in
-                let key = WeekDrafter.key(idea.title)
-                return !context.exclude.contains(key) && !days.contains { $0.recipe.map { WeekDrafter.key($0.title) } == key }
+                let title = WeekDrafter.key(idea.title)
+                return idea.fits(key.slot) && !context.guide.avoids(idea, pantry: context.pantry)
+                    && !context.exclude.contains(title)
+                    && !days.contains { $0.recipe.map { WeekDrafter.key($0.title) } == title }
             }
             context.spare += fresh
             return .success(fresh)
@@ -244,42 +267,44 @@ final class WeekDraftModel {
         }
     }
 
-    /// Everything known that could go on a day, for "Pick a meal".
-    var pickable: [(recipe: Recipe, reason: DraftReason)] {
+    /// Everything known that could go in a meal, for "Pick a meal". Meals for that slot first; others
+    /// can still be picked by hand (pancakes for dinner is the person's call). Avoids are never shown.
+    func pickable(for slot: MealSlot) -> [(recipe: Recipe, reason: DraftReason)] {
         var seen = Set<String>()
-        return (context.cookedBefore.map { ($0, $0.rating == .up ? DraftReason.liked : DraftReason.favourite) }
-                + (context.ideas + context.spare).map { ($0, DraftReason.usesStock) })
-            .filter { seen.insert(WeekDrafter.key($0.0.title)).inserted }
+        let all = (context.cookedBefore.map { ($0, $0.rating == .up ? DraftReason.liked : DraftReason.favourite) }
+                   + (context.ideas + context.spare).map { ($0, DraftReason.usesStock) })
+            .filter { !context.guide.avoids($0.0, pantry: context.pantry) && seen.insert(WeekDrafter.key($0.0.title)).inserted }
             .map { (recipe: $0.0, reason: $0.1) }
+        return all.filter { $0.recipe.fits(slot) } + all.filter { !$0.recipe.fits(slot) }
     }
 
-    private func update(_ day: Date, _ change: (inout DraftDay) -> Void) {
-        guard let index = days.firstIndex(where: { $0.day == day }) else { return }
+    private func update(_ key: DraftKey, _ change: (inout DraftDay) -> Void) {
+        guard let index = days.firstIndex(where: { $0.id == key }) else { return }
         change(&days[index])
     }
 
     // MARK: Accept and cancel
 
-    /// Writes the draft to the plan, then builds the shopping list from it. Short ideas get their
-    /// full recipe first (at the same time), so the list has every ingredient. If anything fails,
-    /// nothing is written and the draft stays as it is.
+    /// Writes the draft to the plan, then builds the shopping list from it, covering every meal.
+    /// Short ideas get their full recipe first (at the same time), so the list has every ingredient.
+    /// If anything fails, nothing is written and the draft stays as it is.
     /// Returns how many things are on the shopping list for the plan.
-    func accept(store: HouseholdStore, slot: MealSlot,
+    func accept(store: HouseholdStore,
                 fullRecipe: @escaping @MainActor (Recipe, [PantryItem]) async throws(MealIdeasError) -> Recipe) async -> Int? {
         task?.cancel()
         phase = .accepting
         message = nil
         let pantry = context.pantry
         let fetches = days.filter { !$0.removed && $0.recipe?.isOutline == true }.map { day in
-            (day.day, Task<Recipe, any Error> { try await fullRecipe(day.recipe!, pantry) })
+            (day.id, Task<Recipe, any Error> { try await fullRecipe(day.recipe!, pantry) })
         }
         var failed: [String] = []
-        for (day, fetch) in fetches {
+        for (key, fetch) in fetches {
             do {
                 let recipe = try await fetch.value
-                update(day) { $0.recipe = recipe }
+                update(key) { $0.recipe = recipe }
             } catch {
-                if let title = days.first(where: { $0.day == day })?.recipe?.title { failed.append(title) }
+                if let title = days.first(where: { $0.id == key })?.recipe?.title { failed.append(title) }
             }
         }
         guard failed.isEmpty else {
@@ -297,7 +322,7 @@ final class WeekDraftModel {
                     recipe.servings = options.servings
                     recipe.id = UUID()
                 }
-                try store.addToPlan(recipe, on: day.day, slot: slot)
+                try store.addToPlan(recipe, on: day.day, slot: day.slot)
             }
             try store.updateShoppingFromPlan()
         } catch {

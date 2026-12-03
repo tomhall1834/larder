@@ -114,14 +114,13 @@ import Testing
     @Test func dislikedMealsCanStillBePickedByHand() async {
         let model = WeekDraftModel(service: FixtureMealIdeasService(delay: .zero),
                                    defaults: UserDefaults(suiteName: "MealRatingTests-\(UUID().uuidString)")!)
-        model.options.skippedWeekdays = []
+        model.options.skipped = []
         let plan = [cooked(recipe("Disliked soup"), rating: .down, daysAgo: 10)]
-        model.start(week: Array(WeekPlan.days().prefix(1)), plan: plan, pantry: [], savedIdeas: [recipe("Disliked soup")],
-                    slot: .dinner)
+        model.start(week: Array(WeekPlan.days().prefix(1)), plan: plan, pantry: [], savedIdeas: [recipe("Disliked soup")])
         for _ in 0..<200 where model.isDrafting { try? await Task.sleep(for: .milliseconds(5)) }
         #expect(model.days.first?.recipe?.title != "Disliked soup")
-        #expect(model.pickable.contains { $0.recipe.title == "Disliked soup" })
-        #expect(model.alternatives(for: WeekPlan.days()[0]).allSatisfy { $0.recipe.title != "Disliked soup" })
+        #expect(model.pickable(for: .dinner).contains { $0.recipe.title == "Disliked soup" })
+        #expect(model.alternatives(for: DraftKey(day: WeekPlan.days()[0], slot: .dinner)).allSatisfy { $0.recipe.title != "Disliked soup" })
     }
 
     // MARK: Meal ideas

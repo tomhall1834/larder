@@ -42,6 +42,8 @@ struct IdeasRequest: Sendable {
     var ask: String? = nil
     /// Which meal the ideas are for (LARD-79). Dinner when not given.
     var meal: MealType = .dinner
+    /// What to use, avoid and aim for this week (LARD-79), for "Plan my week".
+    var guide: WeekGuide? = nil
 }
 
 protocol MealIdeasService: Sendable {
@@ -90,6 +92,9 @@ enum IdeasPrompt {
         var parts = ["Food in the kitchen:\n" + (pantryText.isEmpty ? "(nothing)" : pantryText)]
         parts.append("Meal: \(request.meal.rawValue)")
         parts.append("Meals wanted: \(request.count)")
+        if let guide = request.guide, !guide.isEmpty {
+            parts.append(guide.promptLines.joined(separator: "\n"))
+        }
         if request.sharedWeek && request.count > 1 {
             parts.append("These meals are for different days of the same week and share this food. Spread the items across the meals: use each item in only one meal, unless there is clearly enough of it for more than one. Every meal should still use at least one item from the list where possible.")
         }
@@ -335,6 +340,9 @@ struct FixtureMealIdeasService: MealIdeasService {
         do {
             var result = try IdeasParser.parse(Self.reply, pantryIDs: [:], servings: request.servings)
             if short { result.ideas = result.ideas.map { Self.outline($0, pantry: request.pantry) } }
+            // Like Claude, only meals for the meal asked for (LARD-79), when any of the three fit.
+            let fitting = result.ideas.filter { $0.meals.contains(request.meal) }
+            if !fitting.isEmpty { result.ideas = fitting }
             // An asked-for meal (LARD-78): the canned three, marked as options, with a difficulty.
             if request.ask != nil {
                 let levels = ["Easy", "Medium", "Harder"]

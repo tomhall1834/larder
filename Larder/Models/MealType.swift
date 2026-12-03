@@ -23,13 +23,14 @@ enum MealTypeRules {
                                         "waffle", "french toast", "crumpet", "croissant", "full english",
                                         "fry up", "fry-up", "breakfast", "smoothie", "bircher", "kedgeree",
                                         "bacon butty", "bacon sandwich", "yoghurt bowl", "yogurt bowl"]
+    // Not "traybake", "dip" or "flatbread": too often a main ("salmon traybake").
     private static let snacks = ["cake", "cookie", "biscuit", "brownie", "flapjack", "scone", "bread", "loaf",
-                                 "focaccia", "sourdough", "bun", "energy ball", "flatbread", "dip", "houmous",
-                                 "hummus", "muffin", "traybake", "shortbread"]
+                                 "focaccia", "sourdough", "energy ball", "muffin", "shortbread"]
     private static let lunchOnly = ["sandwich", "wrap", "toastie", "panini", "bagel", "baguette", "sarnie"]
     private static let eggs = ["omelette", "frittata", "shakshuka", "scrambled", "poached egg", "boiled egg",
                                "eggs benedict", "baked eggs", "huevos"]
-    private static let lunchOrDinner = ["soup", "salad", "jacket potato", "beans on toast", "quesadilla"]
+    private static let lunchOrDinner = ["soup", "salad", "jacket potato", "beans on toast", "quesadilla",
+                                        "fish cake", "fishcake", "crab cake", "salmon cake", "potato cake"]
 
     static func guess(_ recipe: Recipe) -> [MealType] {
         guess(title: recipe.title, pitch: recipe.pitch)

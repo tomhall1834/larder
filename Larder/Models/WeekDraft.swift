@@ -24,9 +24,20 @@ enum DraftReason: String, Codable, Hashable, Sendable {
     }
 }
 
-/// One day of the draft. Nothing here is in the plan until Accept.
+/// One meal of the draft: a day and a slot (LARD-79), in eating order.
+struct DraftKey: Hashable, Comparable, Sendable {
+    var day: Date
+    var slot: MealSlot
+
+    static func < (a: DraftKey, b: DraftKey) -> Bool {
+        a.day == b.day ? a.slot < b.slot : a.day < b.day
+    }
+}
+
+/// One meal of the draft (a day and a slot). Nothing here is in the plan until Accept.
 struct DraftDay: Identifiable, Hashable, Sendable {
     var day: Date
+    var slot: MealSlot = .dinner
     var recipe: Recipe?
     var reason: DraftReason?
     /// Locked days keep their meal when the draft is regenerated.
@@ -36,7 +47,7 @@ struct DraftDay: Identifiable, Hashable, Sendable {
     /// Waiting for Claude to fill it.
     var pending = false
 
-    var id: Date { day }
+    var id: DraftKey { DraftKey(day: day, slot: slot) }
     /// Open for the drafter to fill.
     var isOpen: Bool { recipe == nil && !locked && !removed }
 }
@@ -98,9 +109,12 @@ enum WeekDrafter {
 
     /// Fills the open days, in day order, from favourites then saved ideas.
     /// Days it can't fill stay open: those are the gaps for Claude.
+    /// Each slot only takes recipes for that meal (LARD-79), avoided ingredients are never drafted,
+    /// and the guide weights the choice within each tier.
     static func fill(_ days: [DraftDay], favourites: [Recipe], ideas: [Recipe], pantry: [PantryItem],
-                     exclude: Set<String>, now: Date = .now, calendar: Calendar = .current) -> [DraftDay] {
-        var result = days.sorted { $0.day < $1.day }
+                     exclude: Set<String>, guide: WeekGuide = .init(),
+                     now: Date = .now, calendar: Calendar = .current) -> [DraftDay] {
+        var result = days.sorted { $0.id < $1.id }
         var taken = exclude.union(result.compactMap { $0.recipe.map { key($0.title) } })
         var ledger = pantry
         // Liked meals, then unrated ones, then saved ideas: each tier is used up before the next.
@@ -117,13 +131,17 @@ enum WeekDrafter {
             }
             guard result[index].isOpen else { continue }
             for tier in tiers {
-                var pool = tier.recipes.filter { !taken.contains(key($0.title)) }
+                let slot = result[index].slot
+                var pool = tier.recipes.filter {
+                    !taken.contains(key($0.title)) && $0.fits(slot) && !guide.avoids($0, pantry: pantry)
+                }
                 // A saved idea only "uses your stock" if some of it is still unclaimed (LARD-76);
                 // otherwise the day is left for Claude, who sees what's left.
                 if tier.reason == .usesStock {
                     pool = pool.filter { score($0, ledger: ledger, now: now, calendar: calendar) > 0 }
                 }
-                guard let best = best(in: pool, ledger: ledger, now: now, calendar: calendar) else { continue }
+                guard let best = best(in: pool, ledger: ledger, guide: guide, pantry: pantry,
+                                      now: now, calendar: calendar) else { continue }
                 result[index].recipe = best
                 result[index].reason = tier.reason == .favourite && best.rating == .up ? .liked : tier.reason
                 taken.insert(key(best.title))
@@ -135,19 +153,21 @@ enum WeekDrafter {
     }
 
     /// Meals not yet in the draft, best first, for "Swap".
-    static func alternatives(for day: Date, in days: [DraftDay], favourites: [Recipe], ideas: [Recipe],
-                             pantry: [PantryItem], exclude: Set<String>, limit: Int = 3,
+    static func alternatives(for target: DraftKey, in days: [DraftDay], favourites: [Recipe], ideas: [Recipe],
+                             pantry: [PantryItem], exclude: Set<String>, guide: WeekGuide = .init(), limit: Int = 3,
                              now: Date = .now, calendar: Calendar = .current) -> [(recipe: Recipe, reason: DraftReason)] {
         let taken = exclude.union(days.compactMap { $0.recipe.map { key($0.title) } })
-        let ledger = ledgerBefore(day, in: days, pantry: pantry)
+        let ledger = ledgerBefore(target, in: days, pantry: pantry)
         var seen = taken
         var result: [(recipe: Recipe, reason: DraftReason)] = []
         let reusable = favourites.filter { $0.rating != .down }
         for (recipes, reason) in [(reusable, DraftReason.favourite), (ideas, .usesStock)] {
-            let pool = recipes.filter { seen.insert(key($0.title)).inserted }
+            let pool = recipes.filter {
+                $0.fits(target.slot) && !guide.avoids($0, pantry: pantry) && seen.insert(key($0.title)).inserted
+            }
             let ranked = pool.enumerated().sorted {
-                let a = score($0.element, ledger: ledger, now: now, calendar: calendar)
-                let b = score($1.element, ledger: ledger, now: now, calendar: calendar)
+                let a = score($0.element, ledger: ledger, now: now, calendar: calendar) + guide.bonus($0.element, pantry: pantry)
+                let b = score($1.element, ledger: ledger, now: now, calendar: calendar) + guide.bonus($1.element, pantry: pantry)
                 return a == b ? $0.offset < $1.offset : a > b
             }
             result += ranked.map { ($0.element, reason == .favourite && $0.element.rating == .up ? .liked : reason) }
@@ -173,12 +193,12 @@ enum WeekDrafter {
 
     /// What each day uses from stock and needs buying, with earlier days' use taken off first,
     /// so the same eggs aren't counted for two meals.
-    static func stock(for days: [DraftDay], pantry: [PantryItem]) -> [Date: DraftStock] {
+    static func stock(for days: [DraftDay], pantry: [PantryItem]) -> [DraftKey: DraftStock] {
         var ledger = pantry
-        var result: [Date: DraftStock] = [:]
-        for day in days.sorted(by: { $0.day < $1.day }) where !day.removed {
+        var result: [DraftKey: DraftStock] = [:]
+        for day in days.sorted(by: { $0.id < $1.id }) where !day.removed {
             guard let recipe = day.recipe else { continue }
-            result[day.day] = stockLine(recipe, ledger: ledger, pantry: pantry)
+            result[day.id] = stockLine(recipe, ledger: ledger, pantry: pantry)
             ledger = consume(recipe, from: ledger)
         }
         return result
@@ -187,15 +207,15 @@ enum WeekDrafter {
     /// The pantry left after every meal in the draft, for the Claude call that fills the gaps.
     static func leftover(_ days: [DraftDay], pantry: [PantryItem]) -> [PantryItem] {
         days.filter { !$0.removed }
-            .sorted { $0.day < $1.day }
+            .sorted { $0.id < $1.id }
             .compactMap(\.recipe)
             .reduce(pantry) { consume($1, from: $0) }
     }
 
-    /// The pantry left before `day`, after the draft's earlier meals.
-    static func ledgerBefore(_ day: Date, in days: [DraftDay], pantry: [PantryItem]) -> [PantryItem] {
-        days.filter { $0.day < day && !$0.removed }
-            .sorted { $0.day < $1.day }
+    /// The pantry left before this meal, after the draft's earlier meals.
+    static func ledgerBefore(_ target: DraftKey, in days: [DraftDay], pantry: [PantryItem]) -> [PantryItem] {
+        days.filter { $0.id < target && !$0.removed }
+            .sorted { $0.id < $1.id }
             .compactMap(\.recipe)
             .reduce(pantry) { consume($1, from: $0) }
     }
@@ -263,10 +283,11 @@ enum WeekDrafter {
         }
     }
 
-    private static func best(in pool: [Recipe], ledger: [PantryItem], now: Date, calendar: Calendar) -> Recipe? {
+    private static func best(in pool: [Recipe], ledger: [PantryItem], guide: WeekGuide, pantry: [PantryItem],
+                             now: Date, calendar: Calendar) -> Recipe? {
         pool.enumerated().max { a, b in
-            let sa = score(a.element, ledger: ledger, now: now, calendar: calendar)
-            let sb = score(b.element, ledger: ledger, now: now, calendar: calendar)
+            let sa = score(a.element, ledger: ledger, now: now, calendar: calendar) + guide.bonus(a.element, pantry: pantry)
+            let sb = score(b.element, ledger: ledger, now: now, calendar: calendar) + guide.bonus(b.element, pantry: pantry)
             return sa == sb ? a.offset > b.offset : sa < sb
         }?.element
     }
@@ -276,27 +297,83 @@ enum WeekDrafter {
 struct WeekDraftOptions: Codable, Equatable, Sendable {
     enum Mode: String, Codable, Sendable { case fillGaps, replace }
 
-    /// Weekdays (1 = Sunday … 7 = Saturday) left out of the draft.
-    var skippedWeekdays: Set<Int> = []
+    /// Which meals to plan (LARD-79).
+    var slots: Set<MealSlot> = [.dinner]
+    /// Meals left out on particular weekdays, e.g. weekday lunches: "2-lunch" (1 = Sunday … 7 = Saturday).
+    var skipped: Set<String> = []
     var servings = 2
     var mode: Mode = .fillGaps
+    /// The last guide used (LARD-79).
+    var guide = WeekGuide()
+    /// "Always start with these": standing likes added to every new week.
+    var standing = WeekGuide()
 
     static let key = "weekDraftOptions"
 
+    init() {}
+
+    private enum CodingKeys: String, CodingKey { case slots, skipped, skippedWeekdays, servings, mode, guide, standing }
+
+    /// Options saved before LARD-79 had weekdays only, which were dinners.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        slots = try values.decodeIfPresent(Set<MealSlot>.self, forKey: .slots) ?? [.dinner]
+        skipped = try values.decodeIfPresent(Set<String>.self, forKey: .skipped)
+            ?? Set((try values.decodeIfPresent(Set<Int>.self, forKey: .skippedWeekdays) ?? []).map { "\($0)-dinner" })
+        servings = try values.decodeIfPresent(Int.self, forKey: .servings) ?? 2
+        mode = try values.decodeIfPresent(Mode.self, forKey: .mode) ?? .fillGaps
+        guide = try values.decodeIfPresent(WeekGuide.self, forKey: .guide) ?? WeekGuide()
+        standing = try values.decodeIfPresent(WeekGuide.self, forKey: .standing) ?? WeekGuide()
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(slots, forKey: .slots)
+        try values.encode(skipped, forKey: .skipped)
+        try values.encode(servings, forKey: .servings)
+        try values.encode(mode, forKey: .mode)
+        try values.encode(guide, forKey: .guide)
+        try values.encode(standing, forKey: .standing)
+    }
+
     static func load(_ defaults: UserDefaults = .standard) -> WeekDraftOptions {
-        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(WeekDraftOptions.self, from: $0) } ?? .init()
+        var options = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(WeekDraftOptions.self, from: $0) } ?? .init()
+        // Standing likes are always in a new week's guide.
+        options.guide = options.guide.merging(options.standing)
+        return options
     }
 
     func save(_ defaults: UserDefaults = .standard) {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) }
     }
 
-    /// The days to draft: the week minus skipped weekdays, and, when filling gaps, minus days already planned.
-    func days(week: [Date], planned: [PlanEntry?], calendar: Calendar = .current) -> [Date] {
-        zip(week, planned).compactMap { day, entry in
-            guard !skippedWeekdays.contains(calendar.component(.weekday, from: day)) else { return nil }
-            if mode == .fillGaps, entry != nil { return nil }
-            return day
+    private static func skipKey(_ day: Date, _ slot: MealSlot, _ calendar: Calendar) -> String {
+        "\(calendar.component(.weekday, from: day))-\(slot.rawValue)"
+    }
+
+    /// Whether this meal on this weekday is included (ignoring what's already planned).
+    func includes(_ day: Date, _ slot: MealSlot, calendar: Calendar = .current) -> Bool {
+        slots.contains(slot) && !skipped.contains(Self.skipKey(day, slot, calendar))
+    }
+
+    mutating func toggle(_ day: Date, _ slot: MealSlot, calendar: Calendar = .current) {
+        let key = Self.skipKey(day, slot, calendar)
+        if skipped.contains(key) { skipped.remove(key) } else { skipped.insert(key) }
+    }
+
+    /// The meals to draft: chosen meals on the days they're on, and, when filling gaps,
+    /// only where nothing is planned yet.
+    func keys(week: [Date], plan: [PlanEntry], calendar: Calendar = .current) -> [DraftKey] {
+        week.flatMap { day in
+            MealSlot.allCases.compactMap { slot -> DraftKey? in
+                guard includes(day, slot, calendar: calendar) else { return nil }
+                if mode == .fillGaps, Self.planned(plan, day, slot, calendar) != nil { return nil }
+                return DraftKey(day: day, slot: slot)
+            }
         }
+    }
+
+    static func planned(_ plan: [PlanEntry], _ day: Date, _ slot: MealSlot, _ calendar: Calendar) -> PlanEntry? {
+        plan.first { $0.slot == slot && calendar.isDate($0.day, inSameDayAs: day) }
     }
 }
