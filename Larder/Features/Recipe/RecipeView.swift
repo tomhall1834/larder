@@ -21,6 +21,9 @@ struct RecipeView: View {
     @State private var cooking: CookingSheetItem?
     @State private var swapping: PlanTarget?
     @State private var message: String?
+    /// Keeps the screen on while cooking (LARD-77).
+    @State private var awake = ScreenAwake()
+    @Environment(\.scenePhase) private var scenePhase
 
     init(route: RecipeRoute) {
         self.route = route
@@ -57,7 +60,18 @@ struct RecipeView: View {
         .background(Color.bg)
         .navigationTitle(entry.map { "\($0.day.formatted(.dateTime.weekday(.wide))) \($0.slot.singular)" } ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { awake.recipeAppeared() }
+        .onDisappear { awake.recipeDisappeared() }
+        .onChange(of: scenePhase) { _, phase in awake.appActive(phase == .active) }
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { awake.toggle() } label: {
+                    Image(systemName: awake.isOn ? "sun.max.fill" : "sun.max")
+                        .foregroundStyle(awake.isOn ? Color.accent : Color.muted)
+                }
+                .accessibilityLabel(awake.isOn ? "Screen stays on" : "Screen can lock")
+                .accessibilityHint(awake.isOn ? "Lets the screen lock as usual" : "Keeps the screen on while you cook")
+            }
             if let entry {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Swap") { swapping = PlanTarget(day: entry.day, slot: entry.slot) }

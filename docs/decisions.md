@@ -170,3 +170,10 @@ Tommy chose option (b) on 2 Dec 2026: "optional one-tap rating after Cooked it".
 - **Model versions:** the household Core Data model is built in code, so it can't use a bundled `.xcdatamodeld` for lightweight migration. `HouseholdSchema.makeModel(version:)` builds each version; version 2 only adds `Recipe.rating`. Before loading, `migrateIfNeeded` checks each store's metadata, finds which version it is, and migrates it one step at a time with an inferred mapping model, then replaces the store. Existing meals become unrated.
 - **CloudKit:** an optional attribute is an additive change, which CloudKit allows. The development schema will pick it up on the next sync; production needs a schema deploy, which needs Tommy's OK.
 - **Tests:** `MealRatingTests` builds a real version 1 SQLite store and migrates it, and checks the rating is saved, changed, cleared and shared, and the draft order.
+
+## 12. Screen stays on while cooking (LARD-77, 3 Dec 2026)
+
+- **On** when a recipe opens (`isIdleTimerDisabled`). **Off** when the recipe closes, when the app goes to the background, when the sun button is tapped, or after 2 hours.
+- **Coming back to the app** with the recipe still open turns it on again, unless the person turned it off with the sun or the 2 hours ran out. Cooking often means switching to a timer or music and back.
+- **One hold per open recipe** (`IdleTimerHold`): the screen stays on while any recipe wants it, because opening a recipe from Swap shows the new one before the old one closes.
+- The optional "larger text for the step you're on" from the ticket isn't built yet; the recipe has no step-by-step mode to hang it on.
