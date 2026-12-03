@@ -217,6 +217,16 @@ struct NotCookedBanner: View {
             .accessibilityElement(children: .combine)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { buttons }
+                Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                    GridRow {
+                        if canMoveToToday { button("Move to today", primary: true, action: moveToToday) }
+                        button("Pick a day", action: pickDay)
+                    }
+                    GridRow {
+                        button("Cooked it", action: cooked)
+                        button("Skip it", action: skip)
+                    }
+                }
                 VStack(spacing: 8) { buttons }
             }
         }
@@ -339,8 +349,8 @@ struct MoveMealSheet: View {
                          : "\(other.title) moves to \(moves[1].day.formatted(.dateTime.weekday(.wide))).")
                         .foregroundStyle(.ink)
                 }
-                ForEach(PlanMoves.useByWarnings(moves, entries: plan, pantry: pantry), id: \.text) { warning in
-                    Label(warning.text, systemImage: "exclamationmark.triangle")
+                ForEach(UseByWarning.summary(PlanMoves.useByWarnings(moves, entries: plan, pantry: pantry)), id: \.self) { line in
+                    Label("Goes off first: \(line)", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.warntext)
                 }
                 Text("The shopping list updates to match.")

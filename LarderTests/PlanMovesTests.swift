@@ -114,7 +114,12 @@ import Testing
         let later = PlanMoves.useByWarnings([PlanMove(id: curry.id, day: day(3), slot: .dinner)],
                                             entries: [curry], pantry: [chicken, rice], calendar: calendar)
         #expect(later.map(\.item) == ["Chicken thighs"])
-        #expect(later.first?.text.contains("before Chicken curry") == true)
+        #expect(UseByWarning.summary(later).first?.hasPrefix("Chicken curry on") == true)
+
+        // Already past on the old day: the move didn't cause it, so no warning.
+        let old = PantryItem(name: "Chicken thighs", location: .fridge, quantity: 6, useBy: day(-1))
+        #expect(PlanMoves.useByWarnings([PlanMove(id: curry.id, day: day(3), slot: .dinner)],
+                                        entries: [curry], pantry: [old, rice], calendar: calendar).isEmpty)
 
         // On or before its use-by day is fine.
         #expect(PlanMoves.useByWarnings([PlanMove(id: curry.id, day: day(1), slot: .lunch)],

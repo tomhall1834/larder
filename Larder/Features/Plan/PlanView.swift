@@ -147,7 +147,7 @@ struct PlanView: View {
             Button("Move anyway") { change { try store.moveEntries(pending.moves) } }
             Button("Cancel", role: .cancel) {}
         } message: { pending in
-            Text(pending.warnings.map(\.text).joined(separator: "\n"))
+            Text("Some fresh things go off first.\n" + UseByWarning.summary(pending.warnings).joined(separator: "\n"))
         }
     }
 

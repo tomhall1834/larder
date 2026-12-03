@@ -36,6 +36,13 @@ Put these in the asset catalogue as colour sets with Any and Dark appearances.
 - Use-by labels: red for urgent, amber for soon, blue tint for fine.
 - Touch targets are at least 44 pt.
 
+## Plan tab (LARD-80)
+- **Day cards**, today first with an accent border and a "Today" tag. Each card has breakfast, lunch and dinner rows: a slot icon (accent tint when planned), slot label, title, time and what to buy, and a tick once cooked. Empty slots are a quiet "+ Add".
+- **Moving:** drag a meal onto any slot, or touch and hold for "Move to…" (pick a meal and day). A taken slot swaps. VoiceOver gets "Move to…" and "Remove" as actions on each meal.
+- **Not cooked?** A warm (`warntint`) banner for the oldest uncooked meal from the last 3 days: Move to today (primary), Pick a day, Cooked it, Skip it. Folded, a 2×2 grid.
+- **Use-by warning** before a move that makes something fresh go off first, one line per meal.
+- **Unfolded:** the day list on the left, meal ideas on the right.
+
 ## Apple Watch
 - watchOS ignores the dark (luminosity) variants in the asset catalogue, and the Watch is always dark. So the Watch app and complications use the system's semantic styles (`.primary`, `.secondary`, `.quaternary` for card backgrounds and ring tracks) plus the `accent` colour. They don't use the iPhone's `surface` or `ink` tokens. Approved by Design, 1 Dec 2026.
 - Complications use `.widgetAccentable()` and `Color.accent`, so tinted watch faces recolour them.

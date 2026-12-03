@@ -193,3 +193,10 @@ Tommy chose option (b) on 2 Dec 2026: "optional one-tap rating after Cooked it".
 - **Guide:** "use" ingredients (the pantry's soonest use-by items offered as chips, or typed), "avoid" ingredients, styles (Thai, Italian, Mexican, Indian, comfort, quick, light, veggie) and a free-text note. Avoids are hard rules: a meal mentioning one is never drafted, swapped in or offered to pick, and Claude is told "never use, not even a little". Use and style matches weight the choice; liked meals still come first.
 - **Remembered:** the last guide is kept with the options. "Always start with these" saves standing likes, merged into every new week's guide.
 - **Claude gaps:** one request per slot, each with the meal type and the guide's lines.
+
+## 15. Plan tab by day, moving meals, and missed meals (LARD-80, 3 Dec 2026)
+
+- **No meal tabs:** a card per day with breakfast, lunch and dinner rows. Unfolded, the order offered "a 7-column grid, or a day list with a detail panel"; I chose the day list with meal ideas as the right-hand panel, so plan and ideas stay side by side (CLAUDE.md) and nothing gets squeezed into 130 pt columns.
+- **Moving** (`PlanMoves.moveTo`): to any day and slot, swapping with what's there. A missed meal from a past day never pushes another meal into the past: that one goes to the next free day for its slot, and if the week is full the move isn't offered.
+- **Not cooked?** shows the oldest planned meal from the last 3 days that isn't marked cooked. Move to today, Pick a day, Cooked it (opens the recipe, where Cooked it back-dates as in LARD-70), or Skip it (kept in the history as "Not cooked", off the banner).
+- **Stock and shopping:** every move saves and then rebuilds the shopping list from the plan, so what each day claims follows the meals. A move warns first if it makes something fresh go off before the new day (fine on the old day, past its use-by on the new one); things already past their date aren't blamed on the move.

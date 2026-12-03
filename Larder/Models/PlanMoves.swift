@@ -14,10 +14,22 @@ struct UseByWarning: Equatable, Sendable {
     var useBy: Date
     var day: Date
 
-    /// "Chicken thighs are use by Tue, before Thu's dinner."
-    var text: String {
-        let style = Date.FormatStyle().weekday(.abbreviated)
-        return "\(item) \(item.hasSuffix("s") ? "are" : "is") use by \(useBy.formatted(style)), before \(meal) on \(day.formatted(style))."
+    /// "Chicken thighs (use by Tue)".
+    var itemText: String { "\(item.lowercased()) (use by \(useBy.formatted(Date.FormatStyle().weekday(.abbreviated))))" }
+
+    /// One line per meal: "Creamy pasta on Wed: spinach (use by Fri), double cream (use by Sat)."
+    static func summary(_ warnings: [UseByWarning]) -> [String] {
+        var order: [String] = []
+        var byMeal: [String: [UseByWarning]] = [:]
+        for warning in warnings {
+            if byMeal[warning.meal] == nil { order.append(warning.meal) }
+            byMeal[warning.meal, default: []].append(warning)
+        }
+        return order.map { meal in
+            let items = byMeal[meal] ?? []
+            let day = items.first.map { $0.day.formatted(Date.FormatStyle().weekday(.abbreviated)) } ?? ""
+            return "\(meal) on \(day): \(items.map(\.itemText).joined(separator: ", "))."
+        }
     }
 }
 
@@ -70,8 +82,11 @@ enum PlanMoves {
     static func useByWarnings(_ moves: [PlanMove], entries: [PlanEntry], pantry: [PantryItem],
                               calendar: Calendar = .current) -> [UseByWarning] {
         moves.flatMap { move -> [UseByWarning] in
-            guard let recipe = entries.first(where: { $0.id == move.id })?.recipe else { return [] }
+            guard let entry = entries.first(where: { $0.id == move.id }), let recipe = entry.recipe else { return [] }
+            let before = calendar.startOfDay(for: entry.day)
+            // Only what the move makes go off: things already past on the old day were a problem anyway.
             return useByWarnings(recipe, slot: move.slot, cookingOn: move.day, pantry: pantry, calendar: calendar)
+                .filter { calendar.startOfDay(for: $0.useBy) >= before }
         }
     }
 
