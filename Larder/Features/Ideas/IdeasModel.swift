@@ -29,6 +29,19 @@ final class IdeasModel {
     /// Full recipes being fetched, so opening and planning the same idea makes one call.
     private var fetching: [Recipe.ID: Task<Recipe, any Error>] = [:]
     private let cache: IdeasCache
+    /// Saved asks (LARD-78).
+    let askCache: AskCache
+
+    // MARK: Ask for a recipe (LARD-78)
+
+    /// What's typed in the Ask box.
+    var askText = ""
+    /// The ask on screen and its options, newest last.
+    private(set) var asked: String?
+    private(set) var askOptions: [Recipe] = []
+    private(set) var askPhase: Phase = .idle
+    private var askTask: Task<Void, Never>?
+    private var askRunID = UUID()
     private let spend: ClaudeSpendLedger
     private var task: Task<Void, Never>?
     /// Which pantry, filters and servings the ideas on screen belong to.
@@ -44,11 +57,12 @@ final class IdeasModel {
     }
 
     init(service: (any MealIdeasService)? = nil, details: (any RecipeDetailService)? = nil,
-         cache: IdeasCache? = nil, spend: ClaudeSpendLedger = .shared) {
+         cache: IdeasCache? = nil, askCache: AskCache? = nil, spend: ClaudeSpendLedger = .shared) {
         self.service = service ?? Self.defaultService()
         self.details = details ?? (service is FixtureMealIdeasService || (service == nil && ClaudeFixtures.enabled("-LarderIdeasFixture"))
             ? FixtureRecipeDetailService() : ClaudeRecipeDetailService())
         self.cache = cache ?? IdeasCache(file: service == nil ? IdeasCache.standardFile : nil)
+        self.askCache = askCache ?? AskCache(file: service == nil ? AskCache.standardFile : nil)
         self.spend = spend
     }
 
@@ -157,7 +171,7 @@ final class IdeasModel {
     /// The full recipe for an idea (LARD-72): straight back if it has one, otherwise fetched once,
     /// put in place of the short idea, and saved with the ideas so it isn't fetched again.
     func fullRecipe(_ idea: Recipe, pantry: [PantryItem]) async throws(MealIdeasError) -> Recipe {
-        if let current = ideas.first(where: { $0.id == idea.id }), !current.isOutline { return current }
+        if let current = (ideas + askOptions).first(where: { $0.id == idea.id }), !current.isOutline { return current }
         guard idea.isOutline else { return idea }
         let task = fetching[idea.id] ?? {
             let details = details
@@ -176,6 +190,10 @@ final class IdeasModel {
             throw .unreadable
         }
         fetching[idea.id] = nil
+        if let index = askOptions.firstIndex(where: { $0.id == idea.id }) {
+            askOptions[index] = recipe
+            if askPhase != .loading, let asked { askCache.save(askOptions, ask: asked, servings: servings) }
+        }
         if let index = ideas.firstIndex(where: { $0.id == idea.id }) {
             ideas[index] = recipe
             if !isLoading, let shownKey {
@@ -183,6 +201,80 @@ final class IdeasModel {
             }
         }
         return recipe
+    }
+
+    var isAsking: Bool { askPhase == .loading }
+
+    /// "Ask for a recipe": 3 options for the dish typed in the box. A saved ask comes straight back.
+    func ask(pantry: [PantryItem]) {
+        let text = askText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !AskCache.key(text).isEmpty else { return }
+        askText = text
+        if let saved = askCache.entry(for: text, servings: servings) {
+            askTask?.cancel()
+            asked = saved.ask
+            askOptions = saved.options
+            askPhase = .idle
+            spend.addReused(.recipeAsk)
+            return
+        }
+        asked = text
+        askOptions = []
+        runAsk(text, pantry: pantry, append: false)
+    }
+
+    /// "More options": 3 different ones for the same ask, added to the list and saved.
+    func moreOptions(pantry: [PantryItem]) {
+        guard let asked else { return }
+        runAsk(asked, pantry: pantry, append: true)
+    }
+
+    /// Closes the asked-for options (they stay saved).
+    func clearAsk() {
+        askTask?.cancel()
+        askRunID = UUID()
+        asked = nil
+        askOptions = []
+        askPhase = .idle
+        askText = ""
+    }
+
+    private func runAsk(_ text: String, pantry: [PantryItem], append: Bool) {
+        askTask?.cancel()
+        let previous = append ? askOptions : []
+        let request = IdeasRequest(pantry: pantry, servings: servings, filters: [],
+                                   alreadySuggested: previous.map(\.title), count: 3, ask: text)
+        let service = service
+        let servings = servings
+        askPhase = .loading
+        let id = UUID()
+        askRunID = id
+        askTask = Task {
+            do throws(MealIdeasError) {
+                let result = try await service.ideas(for: request) { [weak self] option in
+                    await self?.receiveOption(option, run: id)
+                }
+                guard !Task.isCancelled, askRunID == id else { return }
+                for option in result.ideas where !askOptions.contains(where: { $0.id == option.id }) {
+                    askOptions.append(option)
+                }
+                if askOptions.count == previous.count {
+                    askPhase = .failed(append ? "No more options this time."
+                                              : "Claude couldn't suggest that. Try asking for a dish, like \"sourdough bread\".")
+                } else {
+                    askPhase = .idle
+                    askCache.save(askOptions, ask: text, servings: servings)
+                }
+            } catch {
+                guard !Task.isCancelled, askRunID == id else { return }
+                askPhase = .failed(error.message)
+            }
+        }
+    }
+
+    private func receiveOption(_ option: Recipe, run: UUID) {
+        guard run == askRunID, !askOptions.contains(where: { $0.id == option.id }) else { return }
+        askOptions.append(option)
     }
 
     private func receive(_ recipe: Recipe, previous: [Recipe], run: UUID) {

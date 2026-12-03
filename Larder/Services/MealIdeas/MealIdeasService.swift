@@ -37,6 +37,9 @@ struct IdeasRequest: Sendable {
     /// The meals are for different days of one week and share the pantry (LARD-76), so Claude
     /// spreads the stock instead of putting the same items in every meal.
     var sharedWeek = false
+    /// A meal asked for by name (LARD-78), e.g. "sourdough bread": options for that dish,
+    /// not ideas from the pantry.
+    var ask: String? = nil
 }
 
 protocol MealIdeasService: Sendable {
@@ -81,6 +84,7 @@ enum IdeasPrompt {
     }
 
     static func userMessage(_ request: IdeasRequest, pantryText: String) -> String {
+        if let ask = request.ask { return askMessage(ask, request: request, pantryText: pantryText) }
         var parts = ["Food in the kitchen:\n" + (pantryText.isEmpty ? "(nothing)" : pantryText)]
         parts.append("Meals wanted: \(request.count)")
         if request.sharedWeek && request.count > 1 {
@@ -100,6 +104,21 @@ enum IdeasPrompt {
 }
 
 extension IdeasPrompt {
+    /// Longest ask sent to Claude.
+    static let maxAskLength = 120
+
+    /// An asked-for recipe (LARD-78): what they asked for, then the kitchen, so options can use it.
+    static func askMessage(_ ask: String, request: IdeasRequest, pantryText: String) -> String {
+        var parts = ["Asked for: " + String(ask.prefix(maxAskLength))]
+        parts.append("Food in the kitchen:\n" + (pantryText.isEmpty ? "(nothing)" : pantryText))
+        parts.append("Options wanted: \(request.count)")
+        parts.append("Servings: \(request.servings)")
+        if !request.alreadySuggested.isEmpty {
+            parts.append("Already suggested:\n" + request.alreadySuggested.map { "- \($0)" }.joined(separator: "\n"))
+        }
+        return parts.joined(separator: "\n\n")
+    }
+
     /// The full-recipe request (LARD-72): the pantry list, then the picked idea.
     static func detailMessage(_ outline: Recipe, pantryText: String, ids: [String: UUID]) -> String {
         let keyFor = Dictionary(ids.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
@@ -162,7 +181,10 @@ struct ClaudeMealIdeasService: MealIdeasService {
 
     func ideas(for request: IdeasRequest,
                onIdea: @escaping @Sendable (Recipe) async -> Void) async throws(MealIdeasError) -> IdeasParseResult {
-        guard let system = Prompts.text("meal-ideas"), let schema = Prompts.data("meal-ideas.schema", ext: "json") else {
+        // An asked-for meal (LARD-78) has its own prompt, schema (with difficulty) and spend line.
+        let name = request.ask == nil ? "meal-ideas" : "recipe-ask"
+        let kind: ClaudeSpend.Kind = request.ask == nil ? .mealIdeas : .recipeAsk
+        guard let system = Prompts.text(name), let schema = Prompts.data(name + ".schema", ext: "json") else {
             throw .claude(.badResponse)
         }
         let (pantryText, ids) = IdeasPrompt.pantryList(request.pantry)
@@ -173,7 +195,7 @@ struct ClaudeMealIdeasService: MealIdeasService {
 
         let reply: ClaudeClient.StreamResult
         do {
-            reply = try await client.streamJSONReply(.mealIdeas, system: system, text: message, schemaJSON: schema,
+            reply = try await client.streamJSONReply(kind, system: system, text: message, schemaJSON: schema,
                                                      effort: "low", maxTokens: 4_000) { text in
                 for recipe in await reader.read(text) {
                     await firstIdea.mark(ContinuousClock.now - started)
@@ -193,7 +215,7 @@ struct ClaudeMealIdeasService: MealIdeasService {
             throw .unreadable
         }
         let result = await reader.result
-        timings.add(IdeasTiming(at: .now, streamed: true, kind: "ideas", firstText: reply.firstText?.seconds,
+        timings.add(IdeasTiming(at: .now, streamed: true, kind: request.ask == nil ? "ideas" : "ask", firstText: reply.firstText?.seconds,
                                 firstIdea: await firstIdea.value?.seconds, total: reply.total.seconds,
                                 inputTokens: reply.usage?.inputTokens, outputTokens: reply.usage?.outputTokens,
                                 cacheReadTokens: reply.usage?.cacheReadInputTokens, ideas: result.ideas.count))
@@ -310,6 +332,17 @@ struct FixtureMealIdeasService: MealIdeasService {
         do {
             var result = try IdeasParser.parse(Self.reply, pantryIDs: [:], servings: request.servings)
             if short { result.ideas = result.ideas.map { Self.outline($0, pantry: request.pantry) } }
+            // An asked-for meal (LARD-78): the canned three, marked as options, with a difficulty.
+            if request.ask != nil {
+                let levels = ["Easy", "Medium", "Harder"]
+                result.ideas = result.ideas.enumerated().map { index, idea in
+                    var copy = idea
+                    copy.id = UUID()
+                    copy.title += " · option \(index + 1)"
+                    copy.difficulty = levels[index % levels.count]
+                    return copy
+                }
+            }
             // "Plan my week" asks for as many as it has gaps: vary the three to make up the number.
             if request.count != 3 {
                 let base = result.ideas

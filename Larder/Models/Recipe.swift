@@ -53,6 +53,8 @@ struct Recipe: Identifiable, Hashable, Codable, Sendable {
     var toBuy: [String]? = nil
     /// Thumbs up or down after "Cooked it" (LARD-75). Nil until rated.
     var rating: MealRating? = nil
+    /// "Easy", "Medium" or "Harder", for asked-for recipes (LARD-78). Not stored in the plan.
+    var difficulty: String? = nil
 
     /// True for a short idea that still needs its ingredients and method.
     var isOutline: Bool { ingredients.isEmpty || method.isEmpty }

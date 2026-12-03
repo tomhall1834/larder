@@ -177,3 +177,11 @@ Tommy chose option (b) on 2 Dec 2026: "optional one-tap rating after Cooked it".
 - **Coming back to the app** with the recipe still open turns it on again, unless the person turned it off with the sun or the 2 hours ran out. Cooking often means switching to a timer or music and back.
 - **One hold per open recipe** (`IdleTimerHold`): the screen stays on while any recipe wants it, because opening a recipe from Swap shows the new one before the old one closes.
 - The optional "larger text for the step you're on" from the ticket isn't built yet; the recipe has no step-by-step mode to hang it on.
+
+## 13. Ask for a recipe (LARD-78, 3 Dec 2026)
+
+- **Same fast format as meal ideas** (LARD-72): 3 short options (title, pitch, time, kcal, difficulty, pantry ids used, things to buy), streamed with thinking off and the system prompt cached. Own prompt and schema (`Services/Prompts/recipe-ask.*`) because the job differs: options for the dish asked for, using the pantry where it fits rather than forcing it in. Difficulty is Easy, Medium or Harder; anything else is dropped. Spend shows as "Asked recipes".
+- **Opening an option** fetches its full recipe once with the existing recipe-detail call, and the full recipe replaces the option in the saved ask. From there, Add missing and Cooked it work as for any idea; Add to plan is on the card.
+- **Saved asks** (`AskCache`, a file on this phone, last 20): keyed by the ask with case, accents, punctuation and filler words ("give me a recipe for") ignored, plus servings. Not keyed by pantry: "what you have" and "what to buy" are worked out live from each option's pantry ids, so a saved ask stays right after shopping. More options asks Claude for 3 not already listed and saves them with the rest.
+- **Not food:** the prompt returns no options, and the screen says to ask for a dish. Asks are capped at 120 characters. Disliked meals aren't filtered here, because the person asked for that dish by name.
+- **Health guardrails:** calories stay rough estimates shown as "~", as everywhere; asking doesn't change any target.

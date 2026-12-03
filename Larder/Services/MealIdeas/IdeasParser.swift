@@ -41,6 +41,17 @@ enum IdeasParser {
     }
 
     static let maxPitchLength = 160
+
+    /// Asked-for recipes (LARD-78) say how hard they are. Anything else is dropped.
+    static func difficulty(_ value: Any?) -> String? {
+        guard let text = (value as? String)?.trimmingCharacters(in: .whitespaces).lowercased() else { return nil }
+        switch text {
+        case "easy": return "Easy"
+        case "medium": return "Medium"
+        case "harder", "hard": return "Harder"
+        default: return nil
+        }
+    }
     static let maxToBuy = 6
 
     private static func recipe(from entry: Any, pantryIDs: [String: UUID], servings requested: Int) -> Recipe? {
@@ -59,7 +70,8 @@ enum IdeasParser {
             let buy = ((fields["buy"] as? [Any]) ?? []).prefix(maxToBuy).compactMap { cleaned($0, max: 40) }
             return Recipe(title: title, minutes: minutes, kcalPerServing: kcal, servings: requested,
                           ingredients: [], method: [],
-                          pitch: cleaned(fields["pitch"], max: maxPitchLength), usesPantryIDs: uses, toBuy: buy)
+                          pitch: cleaned(fields["pitch"], max: maxPitchLength), usesPantryIDs: uses, toBuy: buy,
+                          difficulty: difficulty(fields["difficulty"]))
         }
 
         guard let full = details(from: fields, pantryIDs: pantryIDs) else { return nil }

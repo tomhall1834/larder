@@ -36,6 +36,8 @@ struct IdeasView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 header
+                askBox
+                askSection
                 filterChips
                 content
             }
@@ -82,6 +84,103 @@ struct IdeasView: View {
                 .disabled(model.isLoading)
                 .accessibilityLabel("New ideas")
                 .accessibilityHint("Asks Claude for fresh ideas")
+            }
+        }
+    }
+
+    // MARK: Ask for a recipe (LARD-78)
+
+    /// Type or dictate (the keyboard's mic) a dish; Return asks.
+    private var askBox: some View {
+        let text = Binding(get: { model.askText }, set: { model.askText = $0 })
+        let empty = model.askText.trimmingCharacters(in: .whitespaces).isEmpty
+        return HStack(spacing: 8) {
+            Image(systemName: "text.magnifyingglass")
+                .foregroundStyle(.muted)
+                .accessibilityHidden(true)
+            TextField("Ask for a recipe, e.g. sourdough bread", text: text)
+                .submitLabel(.search)
+                .onSubmit { model.ask(pantry: store.pantry) }
+                .foregroundStyle(.ink)
+                .accessibilityLabel("Ask for a recipe")
+            if !empty {
+                Button("Ask") { model.ask(pantry: store.pantry) }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.accenttext)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .disabled(model.isAsking)
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .frame(minHeight: 48)
+        .background(Color.surface, in: .rect(cornerRadius: 14))
+    }
+
+    @ViewBuilder
+    private var askSection: some View {
+        if let asked = model.asked {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("For \u{201C}\(asked)\u{201D}")
+                        .font(.headline)
+                        .foregroundStyle(.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button { model.clearAsk() } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(.muted)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close these options")
+                }
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(model.askOptions) { option in
+                        IdeaCard(recipe: option, pantry: store.pantry, addedOn: added[option.id],
+                                 addButton: { addButton(option) },
+                                 open: { route = RecipeRoute(recipe: option, planEntry: nil) })
+                    }
+                    if model.isAsking {
+                        ForEach(0..<(model.askOptions.isEmpty ? 3 : 1), id: \.self) { _ in IdeaPlaceholder() }
+                    }
+                }
+                if case .failed(let message) = model.askPhase {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(message)
+                            .font(.subheadline)
+                            .foregroundStyle(.dangertext)
+                        Button("Try again") {
+                            if model.askOptions.isEmpty {
+                                model.askText = asked
+                                model.ask(pantry: store.pantry)
+                            } else {
+                                model.moreOptions(pantry: store.pantry)
+                            }
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.dangertint, in: .rect(cornerRadius: 14))
+                }
+                if !model.askOptions.isEmpty {
+                    Button { model.moreOptions(pantry: store.pantry) } label: {
+                        Text("More options")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.ink)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.ink, lineWidth: 1))
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.isAsking)
+                }
+                Text("From your pantry")
+                    .font(.headline)
+                    .foregroundStyle(.ink)
+                    .padding(.top, 8)
             }
         }
     }
@@ -262,7 +361,7 @@ private struct IdeaCard<AddButton: View>: View {
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let minutes = recipe.minutes {
-                        Text("\(minutes) min")
+                        Text("\(minutes) min" + (recipe.difficulty.map { " · \($0)" } ?? ""))
                             .font(.subheadline)
                             .foregroundStyle(.muted)
                     }
