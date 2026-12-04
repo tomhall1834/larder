@@ -136,21 +136,46 @@ struct PlanWeekView: View {
                     .accessibilityElement(children: .combine)
                 }
 
-                VStack(spacing: 10) {
-                    Button { question = WeekQuestion.allCases.first } label: {
-                        WeekButtonLabel(title: "Next: a few questions", filled: true, enabled: !chosen.isEmpty)
-                    }
-                    Button(action: draft) {
-                        WeekButtonLabel(title: chosen.isEmpty ? "Nothing to plan" : "Draft \(chosen.count) meal\(chosen.count == 1 ? "" : "s") now",
-                                        filled: false, enabled: !chosen.isEmpty)
-                    }
-                }
-                .buttonStyle(.plain)
-                .disabled(chosen.isEmpty)
+                actions(chosen: chosen.count, planned: planned)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
+    }
+
+    /// The buttons under the first page. They're never just greyed out: when there's nothing to
+    /// plan it says why, and offers to replace what's planned (LARD-85).
+    @ViewBuilder
+    private func actions(chosen: Int, planned: Int) -> some View {
+        let replacing = chosen == 0 && planned > 0 && model.options.mode == .fillGaps
+        VStack(spacing: 10) {
+            if chosen == 0 {
+                Text(replacing ? "Every meal you've chosen already has something planned. Nothing changes until you accept the new draft."
+                     : model.options.slots.isEmpty ? "Pick at least one meal under Which meals."
+                     : "Every meal is turned off. Turn one on under Which days.")
+                    .font(.subheadline)
+                    .foregroundStyle(.ink)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.warntint, in: .rect(cornerRadius: 14))
+            }
+            if replacing {
+                Button {
+                    model.options.mode = .replace
+                    question = WeekQuestion.allCases.first
+                } label: {
+                    WeekButtonLabel(title: "Plan them again", filled: true)
+                }
+            } else if chosen > 0 {
+                Button { question = WeekQuestion.allCases.first } label: {
+                    WeekButtonLabel(title: "Next: a few questions", filled: true)
+                }
+                Button(action: draft) {
+                    WeekButtonLabel(title: "Draft \(chosen) meal\(chosen == 1 ? "" : "s") now", filled: false)
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private func draft() {
