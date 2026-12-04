@@ -46,7 +46,8 @@ import Testing
         try store.addToPlan(Recipe.samples[0], on: days[0])
         try store.addToPlan(Recipe.samples[1], on: days[2], slot: .lunch)
         let first = try #require(store.plan.first { $0.slot == .dinner })
-        let moves = try #require(PlanMoves.moveTo(first, day: days[2], slot: .lunch, entries: store.plan))
+        let moves = try #require(PlanMoves.moveTo(first, day: days[2], slot: .lunch, entries: store.plan,
+                                                  now: now, calendar: calendar))
         try store.moveEntries(moves)
         #expect(PlanMoves.entry(store.plan, day: days[2], slot: .lunch)?.recipe?.title == Recipe.samples[0].title)
         #expect(PlanMoves.entry(store.plan, day: days[0], slot: .dinner)?.recipe?.title == Recipe.samples[1].title)
