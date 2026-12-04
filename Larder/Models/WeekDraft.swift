@@ -8,8 +8,12 @@ enum DraftReason: String, Codable, Hashable, Sendable {
     case favourite
     /// From saved meal ideas for the current pantry. No Claude call.
     case usesStock
-    /// New from Claude, for a day nothing else fitted.
+    /// New from Claude.
     case new
+    /// The same breakfast or lunch as earlier in the week (LARD-83).
+    case again
+    /// Last night's dinner, cooked double (LARD-83).
+    case leftovers
     /// Picked by hand.
     case yourPick
 
@@ -19,6 +23,8 @@ enum DraftReason: String, Codable, Hashable, Sendable {
         case .favourite: "Cooked before"
         case .usesStock: "Uses your stock"
         case .new: "New idea"
+        case .again: "Same as earlier"
+        case .leftovers: "Leftovers"
         case .yourPick: "Your pick"
         }
     }
@@ -47,6 +53,9 @@ struct DraftDay: Identifiable, Hashable, Sendable {
     /// Waiting for Claude to fill it.
     var pending = false
 
+    /// The dinner this lunch is the leftovers of (LARD-83).
+    var leftoverOf: DraftKey? = nil
+
     var id: DraftKey { DraftKey(day: day, slot: slot) }
     /// Open for the drafter to fill.
     var isOpen: Bool { recipe == nil && !locked && !removed }
@@ -58,16 +67,31 @@ struct DraftStock: Equatable, Sendable {
     var buy: [String]
 }
 
-/// Drafts a week of meals from what's already known, then leaves gaps for one Claude call.
-/// Pure, so it's tested.
+/// Drafts a week of meals: a few cooked before, then one Claude call plans the rest as a week
+/// (LARD-83). Pure, so it's tested.
 ///
-/// Fill order: 1) meals cooked before (thumbs up, then unrated; never thumbs down), 2) saved ideas for the current pantry, 3) Claude for the gaps.
-/// Within each, meals that use the soonest use-by stock go first and get the earliest days.
-/// No meal twice in the week, and nothing cooked in the last 7 days unless picked or locked.
+/// Fill order: 1) up to `maxFavourites` meals cooked before (thumbs up, then unrated; never thumbs
+/// down), dinners first, 2) Claude for everything else, using what's in first and sharing what's bought.
+/// Saved ideas are offered in "Swap" and "Pick a meal", but not drafted.
+/// No dinner twice in the week, and nothing cooked in the last 7 days unless picked or locked.
 enum WeekDrafter {
     static let recentDays = 7
+    /// "A couple of favourites" a week; at most `maxOtherFavourites` of them aren't dinners.
+    static let maxFavourites = 3
+    static let maxOtherFavourites = 1
+    /// A lunch longer than this is a dinner. The prompt asks for 20; a little slack.
+    static let maxLunchMinutes = 30
 
     static func key(_ title: String) -> String { RecipeMatching.normalised(title) }
+
+    /// Fits the slot, and, for lunch, is quick enough to be one.
+    static func suits(_ recipe: Recipe, _ slot: MealSlot) -> Bool {
+        guard recipe.fits(slot) else { return false }
+        guard slot == .lunch else { return true }
+        if let minutes = recipe.minutes { return minutes <= maxLunchMinutes }
+        // No time given: only meals whose title says lunch, not the "could be either" default.
+        return recipe.mealTypes != nil || MealTypeRules.guess(recipe) != [.lunch, .dinner]
+    }
 
     /// Meals cooked before, newest first, once each. Only full recipes (they have ingredients).
     static func favourites(from plan: [PlanEntry]) -> [Recipe] {
@@ -76,7 +100,8 @@ enum WeekDrafter {
             .filter { $0.cookedAt != nil }
             .sorted { ($0.cookedAt ?? $0.day) > ($1.cookedAt ?? $1.day) }
             .compactMap { entry -> Recipe? in
-                guard let recipe = entry.recipe, !recipe.isOutline, seen.insert(key(recipe.title)).inserted else { return nil }
+                guard let recipe = entry.recipe, !recipe.isOutline, !Leftovers.isLeftover(recipe),
+                      seen.insert(key(recipe.title)).inserted else { return nil }
                 return recipe
             }
     }
@@ -107,45 +132,32 @@ enum WeekDrafter {
         })
     }
 
-    /// Fills the open days, in day order, from favourites then saved ideas.
-    /// Days it can't fill stay open: those are the gaps for Claude.
-    /// Each slot only takes recipes for that meal (LARD-79), avoided ingredients are never drafted,
-    /// and the guide weights the choice within each tier.
-    static func fill(_ days: [DraftDay], favourites: [Recipe], ideas: [Recipe], pantry: [PantryItem],
+    /// Puts a few meals cooked before into the open days, dinners first. The rest stay open:
+    /// those are for Claude.
+    static func fill(_ days: [DraftDay], favourites: [Recipe], pantry: [PantryItem],
                      exclude: Set<String>, guide: WeekGuide = .init(),
                      now: Date = .now, calendar: Calendar = .current) -> [DraftDay] {
         var result = days.sorted { $0.id < $1.id }
         var taken = exclude.union(result.compactMap { $0.recipe.map { key($0.title) } })
-        var ledger = pantry
-        // Liked meals, then unrated ones, then saved ideas: each tier is used up before the next.
-        let tiers: [(recipes: [Recipe], reason: DraftReason)] = [
-            (favourites.filter { $0.rating == .up }, .favourite),
-            (favourites.filter { $0.rating != .up && $0.rating != .down }, .favourite),
-            (ideas, .usesStock),
-        ]
+        var ledger = result.compactMap(\.recipe).reduce(pantry) { consume($1, from: $0) }
+        var used = result.filter { $0.reason == .liked || $0.reason == .favourite }.count
+        var usedOther = result.filter { ($0.reason == .liked || $0.reason == .favourite) && $0.slot != .dinner }.count
+        let tiers = [favourites.filter { $0.rating == .up }, favourites.filter { $0.rating != .up && $0.rating != .down }]
 
-        for index in result.indices {
-            if let recipe = result[index].recipe {
-                ledger = consume(recipe, from: ledger)
-                continue
-            }
-            guard result[index].isOpen else { continue }
+        let dinnersFirst = result.indices.filter { result[$0].slot == .dinner } + result.indices.filter { result[$0].slot != .dinner }
+        for index in dinnersFirst where result[index].isOpen {
+            let slot = result[index].slot
+            guard used < maxFavourites, slot == .dinner || usedOther < maxOtherFavourites else { continue }
             for tier in tiers {
-                let slot = result[index].slot
-                var pool = tier.recipes.filter {
-                    !taken.contains(key($0.title)) && $0.fits(slot) && !guide.avoids($0, pantry: pantry)
-                }
-                // A saved idea only "uses your stock" if some of it is still unclaimed (LARD-76);
-                // otherwise the day is left for Claude, who sees what's left.
-                if tier.reason == .usesStock {
-                    pool = pool.filter { score($0, ledger: ledger, now: now, calendar: calendar) > 0 }
-                }
+                let pool = tier.filter { !taken.contains(key($0.title)) && suits($0, slot) && !guide.avoids($0, pantry: pantry) }
                 guard let best = best(in: pool, ledger: ledger, guide: guide, pantry: pantry,
                                       now: now, calendar: calendar) else { continue }
                 result[index].recipe = best
-                result[index].reason = tier.reason == .favourite && best.rating == .up ? .liked : tier.reason
+                result[index].reason = best.rating == .up ? .liked : .favourite
                 taken.insert(key(best.title))
                 ledger = consume(best, from: ledger)
+                used += 1
+                if slot != .dinner { usedOther += 1 }
                 break
             }
         }
@@ -163,7 +175,7 @@ enum WeekDrafter {
         let reusable = favourites.filter { $0.rating != .down }
         for (recipes, reason) in [(reusable, DraftReason.favourite), (ideas, .usesStock)] {
             let pool = recipes.filter {
-                $0.fits(target.slot) && !guide.avoids($0, pantry: pantry) && seen.insert(key($0.title)).inserted
+                suits($0, target.slot) && !guide.avoids($0, pantry: pantry) && seen.insert(key($0.title)).inserted
             }
             let ranked = pool.enumerated().sorted {
                 let a = score($0.element, ledger: ledger, now: now, calendar: calendar) + guide.bonus($0.element, pantry: pantry)
@@ -186,6 +198,7 @@ enum WeekDrafter {
             open.recipe = nil
             open.reason = nil
             open.pending = false
+            open.leftoverOf = nil
             return open
         }
         return (reset, cleared)
@@ -196,12 +209,37 @@ enum WeekDrafter {
     static func stock(for days: [DraftDay], pantry: [PantryItem]) -> [DraftKey: DraftStock] {
         var ledger = pantry
         var result: [DraftKey: DraftStock] = [:]
+        var seen = Set<UUID>()
         for day in days.sorted(by: { $0.id < $1.id }) where !day.removed {
             guard let recipe = day.recipe else { continue }
+            // A repeat shares the first one's ingredients (LARD-83): the shopping list adds up the amounts.
+            guard seen.insert(recipe.id).inserted else {
+                result[day.id] = DraftStock(uses: [], buy: [])
+                continue
+            }
             result[day.id] = stockLine(recipe, ledger: ledger, pantry: pantry)
             ledger = consume(recipe, from: ledger)
         }
         return result
+    }
+
+    /// What the draft needs buying, each thing once, and which of them more than one meal uses.
+    static func shop(for days: [DraftDay], pantry: [PantryItem]) -> (items: [String], shared: [String]) {
+        let stock = stock(for: days, pantry: pantry)
+        var order: [String] = []
+        var names: [String: String] = [:]
+        var counts: [String: Int] = [:]
+        for day in days.sorted(by: { $0.id < $1.id }) where !day.removed {
+            guard let recipe = day.recipe, let line = stock[day.id], !line.buy.isEmpty || !line.uses.isEmpty else { continue }
+            // For a short idea, only what Claude said to buy: a pantry item two meals share isn't a purchase.
+            let buy = recipe.isOutline ? (recipe.toBuy ?? []).map { $0.lowercased() } : line.buy
+            for name in Set(buy).sorted() {
+                let id = key(name)
+                if names[id] == nil { names[id] = name; order.append(id) }
+                counts[id, default: 0] += 1
+            }
+        }
+        return (order.compactMap { names[$0] }, order.filter { counts[$0, default: 0] > 1 }.compactMap { names[$0] })
     }
 
     /// The pantry left after every meal in the draft, for the Claude call that fills the gaps.

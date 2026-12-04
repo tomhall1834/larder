@@ -67,7 +67,7 @@ struct PlanWeekView: View {
                     Text("A draft week of meals")
                         .font(.larderSection)
                         .foregroundStyle(.ink)
-                    Text("Meals you've liked and saved ideas first, then Claude for any gaps. You can change any meal before it goes in the plan.")
+                    Text("Uses what's in first, then plans new meals that share ingredients, with a few you've cooked before. Lunches are quick or last night's leftovers.")
                         .font(.subheadline)
                         .foregroundStyle(.muted)
                 }
@@ -332,6 +332,7 @@ struct PlanWeekView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color.warntint, in: .rect(cornerRadius: 14))
                 }
+                if !model.isDrafting { shopSummary }
                 ForEach(Array(byDay.keys.sorted().enumerated()), id: \.element) { index, day in
                   if index < revealedDays {
                     Text(Calendar.current.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.wide).day()))
@@ -341,7 +342,7 @@ struct PlanWeekView: View {
                         .accessibilityAddTraits(.isHeader)
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach((byDay[day] ?? []).sorted { $0.slot < $1.slot }) { meal in
-                            DraftDayCard(day: meal, stock: stock[meal.id], busy: model.phase != .ready,
+                            DraftDayCard(day: meal, stock: stock[meal.id], note: note(meal), busy: model.phase != .ready,
                                          lock: { model.toggleLock(meal.id) },
                                          swap: { swapping = meal },
                                          pick: { picking = meal },
@@ -360,6 +361,37 @@ struct PlanWeekView: View {
         }
         .task(id: byDay.count) { await reveal(byDay.count) }
         .safeAreaInset(edge: .bottom) { reviewBar.dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+    }
+
+    /// The whole week's shop, so it's clear what accepting will mean (LARD-83).
+    @ViewBuilder
+    private var shopSummary: some View {
+        let shop = model.shop
+        if !shop.items.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Label("About \(shop.items.count) thing\(shop.items.count == 1 ? "" : "s") to buy", systemImage: "cart")
+                    .font(.headline)
+                    .foregroundStyle(.ink)
+                Text(shop.items.joined(separator: ", "))
+                    .font(.subheadline)
+                    .foregroundStyle(.ink2)
+                if !shop.shared.isEmpty {
+                    Text("Used more than once: " + shop.shared.joined(separator: ", "))
+                        .font(.subheadline)
+                        .foregroundStyle(.accenttext)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func note(_ meal: DraftDay) -> String? {
+        if let source = meal.leftoverOf { return "From \(source.day.formatted(.dateTime.weekday(.wide)))'s dinner" }
+        if model.isCookedDouble(meal.id) { return "Cook double: lunch the next day" }
+        return nil
     }
 
     /// Shows the draft a day at a time, with a soft tick for each, or all at once with Reduce Motion.
@@ -436,6 +468,7 @@ struct FlowChips<Item: Hashable, Chip: View>: View {
 private struct DraftDayCard: View {
     let day: DraftDay
     let stock: DraftStock?
+    var note: String? = nil
     let busy: Bool
     var lock: () -> Void
     var swap: () -> Void
@@ -525,7 +558,12 @@ private struct DraftDayCard: View {
                     .font(.subheadline)
                     .foregroundStyle(.accenttext)
             }
-            if let stock {
+            if let note {
+                Text(note)
+                    .font(.subheadline)
+                    .foregroundStyle(.ink2)
+            }
+            if let stock, day.reason != .leftovers, day.reason != .again {
                 Text(stock.buy.isEmpty ? "Nothing to buy" : "Buy: " + stock.buy.joined(separator: ", "))
                     .font(.subheadline)
                     .foregroundStyle(stock.buy.isEmpty ? Color.accenttext : Color.dangertext)

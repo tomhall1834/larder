@@ -6,6 +6,7 @@ Suggest as many different meals as "Meals wanted" says. Rules:
 - Use up the items with the soonest use-by dates first. Prefer meals that use several of them.
 - Cook mostly from the list. Assume a normal kitchen has salt, pepper, cooking oil, water, and dried herbs and spices. Anything else that isn't on the list must be bought, so keep that to one or two things per meal at most, and prefer meals with nothing to buy.
 - Home cooking a person would make on a weekday. British names and spellings.
+- A lunch is quick and light (sandwiches, wraps, soups, salads, eggs on toast), 20 minutes at most, never a dinner-style cooked meal. A breakfast is quick and simple.
 - Do not repeat any meal from the "Already suggested" list.
 
 This is a short list to choose from. Do not write the recipes: the full recipe is asked for separately once a meal is picked. For each meal give only:

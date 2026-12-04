@@ -29,7 +29,7 @@ import Testing
     @Test func noBreakfastRecipeInADinnerSlot() {
         let pancakes = recipe("Pancakes", ["Eggs", "Flour"])
         let days = [DraftDay(day: week[0], slot: .breakfast), DraftDay(day: week[0], slot: .dinner)]
-        let filled = WeekDrafter.fill(days, favourites: [pancakes], ideas: [], pantry: [], exclude: [],
+        let filled = WeekDrafter.fill(days, favourites: [pancakes], pantry: [], exclude: [],
                                       now: now, calendar: calendar)
         #expect(filled[0].slot == .breakfast)
         #expect(filled[0].recipe?.title == "Pancakes")
@@ -72,7 +72,7 @@ import Testing
         var idea = Recipe(title: "Creamy pasta", ingredients: [], method: [], toBuy: ["mushroom"])
         idea.mealTypes = [.dinner]
         let days = [DraftDay(day: week[0]), DraftDay(day: week[1]), DraftDay(day: week[2])]
-        let filled = WeekDrafter.fill(days, favourites: [risotto, pie], ideas: [idea], pantry: [], exclude: [],
+        let filled = WeekDrafter.fill(days, favourites: [risotto, pie, idea], pantry: [], exclude: [],
                                       guide: guide, now: now, calendar: calendar)
         #expect(filled.compactMap(\.recipe?.title) == ["Chicken pie"])
         #expect(WeekDrafter.alternatives(for: filled[1].id, in: filled, favourites: [risotto, pie], ideas: [idea],
@@ -115,12 +115,12 @@ import Testing
         let pantry = [PantryItem(name: "Chicken thighs", location: .fridge, quantity: 4),
                       PantryItem(name: "Salmon", location: .fridge, quantity: 2)]
         let ideas = [recipe("Chicken curry", ["Chicken thighs"]), recipe("Salmon traybake", ["Salmon"])]
-        #expect(WeekDrafter.fill(days, favourites: [], ideas: ideas, pantry: pantry, exclude: [],
+        #expect(WeekDrafter.fill(days, favourites: ideas, pantry: pantry, exclude: [],
                                  now: now, calendar: calendar)[0].recipe?.title == "Chicken curry")
-        #expect(WeekDrafter.fill(days, favourites: [], ideas: ideas, pantry: pantry, exclude: [], guide: guide,
+        #expect(WeekDrafter.fill(days, favourites: ideas, pantry: pantry, exclude: [], guide: guide,
                                  now: now, calendar: calendar)[0].recipe?.title == "Salmon traybake")
         guide = WeekGuide(styles: [.indian])
-        #expect(WeekDrafter.fill(days, favourites: [], ideas: ideas.reversed(), pantry: pantry, exclude: [], guide: guide,
+        #expect(WeekDrafter.fill(days, favourites: ideas.reversed(), pantry: pantry, exclude: [], guide: guide,
                                  now: now, calendar: calendar)[0].recipe?.title == "Chicken curry")
     }
 
@@ -129,7 +129,7 @@ import Testing
         liked.rating = .up
         let guide = WeekGuide(use: ["salmon"])
         let filled = WeekDrafter.fill([DraftDay(day: week[0])], favourites: [liked, recipe("Salmon pie", ["Salmon"])],
-                                      ideas: [], pantry: [], exclude: [], guide: guide, now: now, calendar: calendar)
+                                      pantry: [], exclude: [], guide: guide, now: now, calendar: calendar)
         #expect(filled[0].recipe?.title == "Beef chilli")
         #expect(filled[0].reason == .liked)
     }

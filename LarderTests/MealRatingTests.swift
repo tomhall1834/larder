@@ -105,8 +105,7 @@ import Testing
         #expect(WeekDrafter.disliked(plan) == [WeekDrafter.key("Disliked soup")])
 
         let days = WeekPlan.days().prefix(3).map { DraftDay(day: $0) }
-        let filled = WeekDrafter.fill(Array(days), favourites: WeekDrafter.reusable(from: plan), ideas: [],
-                                      pantry: [], exclude: WeekDrafter.disliked(plan))
+        let filled = WeekDrafter.fill(Array(days), favourites: WeekDrafter.reusable(from: plan), pantry: [], exclude: WeekDrafter.disliked(plan))
         #expect(filled.map { $0.recipe?.title } == ["Liked pie", "Unrated stew", nil])
         #expect(filled.map(\.reason) == [.liked, .favourite, nil])
     }

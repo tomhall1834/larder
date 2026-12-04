@@ -50,6 +50,9 @@ protocol MealIdeasService: Sendable {
     /// `onIdea` gets each meal as soon as it's ready (streaming, LARD-69); the result has them all.
     func ideas(for request: IdeasRequest,
                onIdea: @escaping @Sendable (Recipe) async -> Void) async throws(MealIdeasError) -> IdeasParseResult
+    /// A whole week for "Plan my week" (LARD-83).
+    func week(for request: WeekPlanRequest,
+              onMeal: @escaping @Sendable (PlannedMeal) async -> Void) async throws(MealIdeasError)
 }
 
 enum MealIdeasError: Error, Equatable {
@@ -334,6 +337,20 @@ struct FixtureMealIdeasService: MealIdeasService {
     var delay: Duration = .seconds(1)
     /// False gives full recipes straight away, as before LARD-72 (tests of the full-recipe screens).
     var short = true
+
+    /// Like Claude's week (LARD-83): every other lunch that can be is last night's dinner.
+    func week(for request: WeekPlanRequest,
+              onMeal: @escaping @Sendable (PlannedMeal) async -> Void) async throws(MealIdeasError) {
+        let dinners = request.meals.map(\.key).filter { $0.slot == .dinner }
+        let leftovers = request.gaps.filter { $0.slot == .lunch }.compactMap { lunch -> (DraftKey, DraftKey)? in
+            dinners.first { Calendar.current.date(byAdding: .day, value: 1, to: $0.day) == lunch.day }.map { (lunch, $0) }
+        }.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)
+        let linked = Set(leftovers.map(\.0))
+        var rest = request
+        rest.meals.removeAll { linked.contains($0.key) }
+        try await ideasWeek(for: rest, onMeal: onMeal)
+        for (lunch, dinner) in leftovers { await onMeal(.leftovers(lunch, of: dinner)) }
+    }
 
     func ideas(for request: IdeasRequest,
                onIdea: @escaping @Sendable (Recipe) async -> Void) async throws(MealIdeasError) -> IdeasParseResult {

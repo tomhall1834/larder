@@ -31,23 +31,17 @@ import Testing
 
     // MARK: Fill order
 
-    @Test func fillsFromMealsCookedBeforeThenSavedIdeasAndLeavesGapsForClaude() {
-        let favourites = [beans]
-        let ideas = [omelette]
+    @Test func fillsFromMealsCookedBeforeAndLeavesTheRestForClaude() {
         let days = (0..<3).map { DraftDay(day: day($0)) }
-        let filled = WeekDrafter.fill(days, favourites: favourites, ideas: ideas, pantry: [eggs],
-                                      exclude: [], now: now, calendar: calendar)
+        let filled = WeekDrafter.fill(days, favourites: [beans], pantry: [eggs], exclude: [], now: now, calendar: calendar)
         #expect(filled[0].recipe?.title == "Beans on toast")
         #expect(filled[0].reason == .favourite)
-        #expect(filled[1].recipe?.title == "Omelette")
-        #expect(filled[1].reason == .usesStock)
-        // Nothing left: a gap for the one Claude call.
-        #expect(filled[2].isOpen)
+        #expect(filled[1].isOpen && filled[2].isOpen)
     }
 
     @Test func soonestUseByGoesFirst() {
         let filled = WeekDrafter.fill([DraftDay(day: day(0)), DraftDay(day: day(1))], favourites: [omelette, curry],
-                                      ideas: [], pantry: [eggs, chicken], exclude: [], now: now, calendar: calendar)
+                                      pantry: [eggs, chicken], exclude: [], now: now, calendar: calendar)
         // The chicken goes off tomorrow, the eggs in 3 days.
         #expect(filled.map { $0.recipe?.title } == ["Chicken curry", "Omelette"])
     }
@@ -66,7 +60,7 @@ import Testing
         #expect(recent == [WeekDrafter.key("Chicken curry")])
 
         let days = (0..<3).map { DraftDay(day: day($0)) }
-        let filled = WeekDrafter.fill(days, favourites: WeekDrafter.favourites(from: plan), ideas: [omelette, frittata],
+        let filled = WeekDrafter.fill(days, favourites: WeekDrafter.favourites(from: plan) + [frittata],
                                       pantry: [dozenEggs, chicken], exclude: recent, now: now, calendar: calendar)
         let titles = filled.compactMap { $0.recipe?.title }
         #expect(!titles.contains("Chicken curry"))
@@ -79,7 +73,7 @@ import Testing
         days[0].recipe = curry
         days[0].reason = .yourPick
         days[0].locked = true
-        let filled = WeekDrafter.fill(days, favourites: [curry, beans], ideas: [], pantry: [],
+        let filled = WeekDrafter.fill(days, favourites: [curry, beans], pantry: [],
                                       exclude: [WeekDrafter.key("Chicken curry")], now: now, calendar: calendar)
         #expect(filled[0].recipe?.title == "Chicken curry")
         #expect(filled[1].recipe?.title == "Beans on toast")
@@ -165,21 +159,6 @@ import Testing
         // Two short ideas on the same item: the second shows it under Buy.
         days[1].recipe = outline("Shakshuka", uses: [items[0]])
         #expect(WeekDrafter.stock(for: days, pantry: items)[DraftKey(day: day(1), slot: .dinner)] == DraftStock(uses: [], buy: ["eggs"]))
-    }
-
-    /// LARD-76: Tommy saw the same ingredients used every day.
-    @Test func savedIdeasSpreadTheStockAcrossTheWeek() {
-        let items = [chicken, eggs]
-        let ideas = [outline("Chicken curry", uses: [items[0]]), outline("Chicken pie", uses: [items[0]]),
-                     outline("Omelette", uses: [items[1]])]
-        let days = (0..<3).map { DraftDay(day: day($0)) }
-        let filled = WeekDrafter.fill(days, favourites: [], ideas: ideas, pantry: items,
-                                      exclude: [], now: now, calendar: calendar)
-        // The chicken goes off first, so it's Monday; Tuesday uses the eggs, not the same chicken again.
-        #expect(filled[0].recipe?.title == "Chicken curry")
-        #expect(filled[1].recipe?.title == "Omelette")
-        // The other chicken idea has nothing left to use, so Wednesday is left for Claude.
-        #expect(filled[2].isOpen)
     }
 
     @Test func leftoverIsWhatTheDraftHasNotClaimed() {
@@ -274,8 +253,8 @@ import Testing
         let model = WeekDraftModel(service: ideas, defaults: freshDefaults())
         model.options.skipped = []
         let items = [chicken, eggs]
-        model.start(week: Array(week.prefix(3)), plan: [], pantry: items,
-                    savedIdeas: [outline("Chicken curry", uses: [items[0]])], now: now, calendar: calendar)
+        model.start(week: Array(week.prefix(3)), plan: [cooked(curry, daysAgo: 10)], pantry: items,
+                    savedIdeas: [], now: now, calendar: calendar)
         await settle(model)
         guard let request = ideas.requests.first else { Issue.record("No Claude call"); return }
         #expect(request.pantry.map(\.name) == ["Eggs"])
@@ -290,8 +269,8 @@ import Testing
         let model = WeekDraftModel(service: ideas, defaults: freshDefaults())
         model.options.skipped = []
         let item = chicken
-        model.start(week: Array(week.prefix(2)), plan: [], pantry: [item],
-                    savedIdeas: [outline("Chicken curry", uses: [item])], now: now, calendar: calendar)
+        model.start(week: Array(week.prefix(2)), plan: [cooked(curry, daysAgo: 10)], pantry: [item],
+                    savedIdeas: [], now: now, calendar: calendar)
         await settle(model)
         // An empty kitchen would get no ideas back at all; the meal can say what to buy instead.
         #expect(ideas.requests.first?.pantry.count == 1)
@@ -306,8 +285,8 @@ import Testing
         let ideas = CountingIdeas()
         let model = WeekDraftModel(service: ideas, defaults: freshDefaults())
         model.options.skipped = []
-        model.start(week: Array(week.prefix(2)), plan: [cooked(beans, daysAgo: 10)], pantry: [eggs],
-                    savedIdeas: [omelette], now: now, calendar: calendar)
+        model.start(week: Array(week.prefix(2)), plan: [cooked(beans, daysAgo: 10), cooked(omelette, daysAgo: 10)], pantry: [eggs],
+                    savedIdeas: [], now: now, calendar: calendar)
         #expect(model.phase == .ready)
         #expect(ideas.requests.isEmpty)
     }

@@ -207,3 +207,14 @@ Tommy chose option (b) on 2 Dec 2026: "optional one-tap rating after Cooked it".
 - Timers are stored in UserDefaults on this phone: they're not household data.
 - Background finishes use a local notification with the bundled chime. Notification permission is asked on the first timer.
 - No Live Activity for now: it needs a new iPhone widget extension and its signing, which isn't a quick add.
+
+## 17. Plan my week plans a real shop (LARD-83, 4 Dec 2026)
+
+Tommy: the draft only suggested meals from what was in, so there was no real shopping list, and lunches were full meals.
+
+- **One call for the whole week** (`Services/Prompts/week-plan.*`), replacing one call per meal type. Claude uses what's in first (soonest use-by earliest), then plans meals worth shopping for, using each bought ingredient in two or three of them (about 12 to 18 things for seven dinners). Streamed, thinking off, effort medium. Spend shows as "Week plans".
+- **Favourites:** at most 3 meals cooked before, only 1 of them a breakfast or lunch. Saved ideas are no longer drafted (they were made to avoid shopping); they're still in Swap and Pick a meal.
+- **Lunches** are quick (20 minutes asked, over 30 refused), either leftovers or two or three simple ones repeated.
+- **Leftovers** are only from the dinner the night before, one lunch per dinner. The lunch is an ordinary recipe with nothing to buy ("Leftovers: …"), and the dinner is saved at double the servings, so no data model change. Swapping or removing the dinner renames or empties the lunch. Leftovers never count as a favourite.
+- **Draft screen** shows the week's shop (how many things, which are used more than once) before Accept. It's from Claude's short "buy" names; the shopping list proper is still built from the full recipes.
+- This replaces section 10's fill order and gap call.
