@@ -343,14 +343,13 @@ struct WeekDraftOptions: Codable, Equatable, Sendable {
     var mode: Mode = .fillGaps
     /// The last guide used (LARD-79).
     var guide = WeekGuide()
-    /// "Always start with these": standing likes added to every new week.
-    var standing = WeekGuide()
 
     static let key = "weekDraftOptions"
 
     init() {}
 
     private enum CodingKeys: String, CodingKey { case slots, skipped, skippedWeekdays, servings, mode, guide, standing }
+
 
     /// Options saved before LARD-79 had weekdays only, which were dinners.
     init(from decoder: Decoder) throws {
@@ -360,8 +359,10 @@ struct WeekDraftOptions: Codable, Equatable, Sendable {
             ?? Set((try values.decodeIfPresent(Set<Int>.self, forKey: .skippedWeekdays) ?? []).map { "\($0)-dinner" })
         servings = try values.decodeIfPresent(Int.self, forKey: .servings) ?? 2
         mode = try values.decodeIfPresent(Mode.self, forKey: .mode) ?? .fillGaps
-        guide = try values.decodeIfPresent(WeekGuide.self, forKey: .guide) ?? WeekGuide()
-        standing = try values.decodeIfPresent(WeekGuide.self, forKey: .standing) ?? WeekGuide()
+        // "Always start with these" went away when everything became remembered (LARD-84).
+        let standing = try values.decodeIfPresent(WeekGuide.self, forKey: .standing) ?? WeekGuide()
+        guide = (try values.decodeIfPresent(WeekGuide.self, forKey: .guide) ?? WeekGuide())
+            .merging(standing).movingStylesToAnswers()
     }
 
     func encode(to encoder: Encoder) throws {
@@ -371,14 +372,10 @@ struct WeekDraftOptions: Codable, Equatable, Sendable {
         try values.encode(servings, forKey: .servings)
         try values.encode(mode, forKey: .mode)
         try values.encode(guide, forKey: .guide)
-        try values.encode(standing, forKey: .standing)
     }
 
     static func load(_ defaults: UserDefaults = .standard) -> WeekDraftOptions {
-        var options = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(WeekDraftOptions.self, from: $0) } ?? .init()
-        // Standing likes are always in a new week's guide.
-        options.guide = options.guide.merging(options.standing)
-        return options
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(WeekDraftOptions.self, from: $0) } ?? .init()
     }
 
     func save(_ defaults: UserDefaults = .standard) {

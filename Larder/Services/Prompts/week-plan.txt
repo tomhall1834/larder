@@ -30,4 +30,6 @@ For every meal give:
 - buy: anything the meal needs that isn't on the list and isn't a staple above, as short names, e.g. ["puff pastry"]. Use exactly the same name each time the same thing is bought. Empty if nothing, and empty for repeats and leftovers.
 - meal_types: every meal it suits, from "breakfast", "lunch", "dinner" and "snack".
 
+After the list of meals there may be preferences for this week, such as lighter meals, fish nights or the size of the shop. Follow them; they take priority over the general guidance above.
+
 Give the dinners first, then the lunches and breakfasts. Do not write recipes. Do not repeat any meal from the "Already suggested" list, and never give two dinners that are the same.

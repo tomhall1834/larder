@@ -218,3 +218,11 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - **Leftovers** are only from the dinner the night before, one lunch per dinner. The lunch is an ordinary recipe with nothing to buy ("Leftovers: …"), and the dinner is saved at double the servings, so no data model change. Swapping or removing the dinner renames or empties the lunch. Leftovers never count as a favourite.
 - **Draft screen** shows the week's shop (how many things, which are used more than once) before Accept. It's from Claude's short "buy" names; the shopping list proper is still built from the full recipes.
 - This replaces section 10's fill order and gap call.
+
+## 18. Question cards and remembered preferences (LARD-84, 4 Dec 2026)
+
+- **Cards before drafting,** one per screen: lighter meals, cuisines, fish and veggie, weeknight and weekend time, size of shop, use or avoid. "Draft now" is on every card. Pre-filled with last time's answers.
+- **Tweaks on the draft** (Lighter, Quicker, More veggie, Smaller shop, More variety) change an answer and redo the unlocked meals, which costs another Claude call.
+- **Remembered on this phone** (UserDefaults, with the other draft options). Not shared with the household yet: that needs a household model change.
+- "Always start with these" is gone, because everything is remembered; what was saved with it is merged in once.
+- **Lighter** is about the meals (about 400 to 550 kcal a dinner serving, "never skimpy"). It changes nobody's calorie target.

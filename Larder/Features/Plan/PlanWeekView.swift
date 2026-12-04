@@ -17,15 +17,22 @@ struct PlanWeekView: View {
 
     @State private var swapping: DraftDay?
     @State private var picking: DraftDay?
-    @State private var newUse = ""
-    @State private var newAvoid = ""
+    /// The question card showing (LARD-84), or nil on the first page.
+    @State private var question: WeekQuestion?
 
     private let columns = [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)]
 
     var body: some View {
         NavigationStack {
             Group {
-                if model.phase == .setup { setup } else { review }
+                if model.phase != .setup {
+                    review
+                } else if let question {
+                    WeekQuestionView(model: model, question: question, suggestions: useSuggestions,
+                                     go: { self.question = $0; model.remember() }, draft: draft)
+                } else {
+                    setup
+                }
             }
             .background(Color.bg)
             .navigationTitle("Plan my week")
@@ -76,7 +83,7 @@ struct PlanWeekView: View {
                     sectionLabel("WHICH MEALS")
                     HStack(spacing: 8) {
                         ForEach(MealSlot.allCases) { slot in
-                            chip(slot.label, selected: model.options.slots.contains(slot)) {
+                            WeekChip(title: slot.label, selected: model.options.slots.contains(slot)) {
                                 if model.options.slots.contains(slot) { model.options.slots.remove(slot) } else { model.options.slots.insert(slot) }
                             }
                         }
@@ -94,8 +101,6 @@ struct PlanWeekView: View {
                         }
                     }
                 }
-
-                guideSection
 
                 VStack(alignment: .leading, spacing: 8) {
                     sectionLabel("SERVINGS")
@@ -121,16 +126,24 @@ struct PlanWeekView: View {
                     }
                 }
 
-                Button {
-                    model.start(week: week, plan: store.plan, pantry: store.pantry,
-                                savedIdeas: ideas.savedIdeas(pantry: store.pantry))
-                } label: {
-                    Text(chosen.isEmpty ? "Nothing to plan" : "Draft \(chosen.count) meal\(chosen.count == 1 ? "" : "s")")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.onaccent)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(chosen.isEmpty ? Color.muted : Color.accent, in: .rect(cornerRadius: 14))
-                        .contentShape(.rect)
+                if !model.options.guide.summary.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        sectionLabel("REMEMBERED")
+                        Text(model.options.guide.summary.joined(separator: " · "))
+                            .font(.subheadline)
+                            .foregroundStyle(.ink)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+
+                VStack(spacing: 10) {
+                    Button { question = WeekQuestion.allCases.first } label: {
+                        WeekButtonLabel(title: "Next: a few questions", filled: true, enabled: !chosen.isEmpty)
+                    }
+                    Button(action: draft) {
+                        WeekButtonLabel(title: chosen.isEmpty ? "Nothing to plan" : "Draft \(chosen.count) meal\(chosen.count == 1 ? "" : "s") now",
+                                        filled: false, enabled: !chosen.isEmpty)
+                    }
                 }
                 .buttonStyle(.plain)
                 .disabled(chosen.isEmpty)
@@ -138,6 +151,12 @@ struct PlanWeekView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
+    }
+
+    private func draft() {
+        question = nil
+        model.start(week: week, plan: store.plan, pantry: store.pantry,
+                    savedIdeas: ideas.savedIdeas(pantry: store.pantry))
     }
 
     /// A day and a small toggle per chosen meal, with what will happen to it.
@@ -182,7 +201,7 @@ struct PlanWeekView: View {
         .accessibilityAddTraits(drafted ? .isSelected : [])
     }
 
-    // MARK: Guide (LARD-79)
+    // MARK: Guide (LARD-79, LARD-84)
 
     /// Things in the pantry that go off soonest, offered as "use" chips.
     private var useSuggestions: [String] {
@@ -190,117 +209,6 @@ struct PlanWeekView: View {
         return PantrySorting.sorted(store.pantry).map(\.name)
             .filter { seen.insert(WeekGuide.key($0)).inserted }
             .prefix(6).map { $0 }
-    }
-
-    private var guideSection: some View {
-        let guide = model.options.guide
-        // Something being avoided isn't offered to use as well.
-        let useChips = (useSuggestions + guide.use.filter { term in !useSuggestions.contains { WeekGuide.same($0, term) } })
-            .filter { term in !guide.avoid.contains { WeekGuide.same($0, term) } }
-        return VStack(alignment: .leading, spacing: 10) {
-            sectionLabel("GUIDE IT (OPTIONAL)")
-            Text("Use this week")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.ink)
-            FlowChips(items: useChips) { term in
-                let on = guide.use.contains { WeekGuide.same($0, term) }
-                return chip(term, selected: on) {
-                    if on { model.options.guide.use.removeAll { WeekGuide.same($0, term) } } else { model.options.guide.add(use: term) }
-                }
-            }
-            addField("Add something to use, e.g. salmon", text: $newUse) { model.options.guide.add(use: $0) }
-
-            Text("Avoid")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.ink)
-                .padding(.top, 4)
-            if !guide.avoid.isEmpty {
-                FlowChips(items: guide.avoid) { term in
-                    chip("No \(term.lowercased())", selected: true, danger: true) {
-                        model.options.guide.avoid.removeAll { WeekGuide.same($0, term) }
-                    }
-                    .accessibilityHint("Removes this, so it can be used again")
-                }
-            }
-            addField("Add something to avoid, e.g. mushrooms", text: $newAvoid) { model.options.guide.add(avoid: $0) }
-            Text("Avoided things are never planned.")
-                .font(.footnote)
-                .foregroundStyle(.muted)
-
-            Text("Styles")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.ink)
-                .padding(.top, 4)
-            FlowChips(items: GuideStyle.allCases) { style in
-                let on = guide.styles.contains(style)
-                return chip(style.title, selected: on) {
-                    if on { model.options.guide.styles.remove(style) } else { model.options.guide.styles.insert(style) }
-                }
-            }
-
-            TextField("Anything else? e.g. one fish night", text: $model.options.guide.note, axis: .vertical)
-                .lineLimit(1...3)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .frame(minHeight: 48)
-                .background(Color.surface, in: .rect(cornerRadius: 14))
-                .foregroundStyle(.ink)
-
-            AdaptiveStack(spacing: 8) {
-                if !guide.isEmpty {
-                    let standing = { var copy = guide; copy.note = ""; return copy }()
-                    let isUsual = standing == model.options.standing
-                    Button(isUsual ? "These are your usuals" : "Always start with these") {
-                        model.options.standing = standing
-                        model.options.save()
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(minHeight: 44)
-                    .disabled(isUsual)
-                    .accessibilityHint("Saves these choices as standing likes for every new week")
-                    Button("Clear") { model.options.guide = WeekGuide() }
-                        .font(.subheadline)
-                        .frame(minHeight: 44)
-                }
-            }
-        }
-    }
-
-    private func addField(_ prompt: String, text: Binding<String>, add: @escaping (String) -> Void) -> some View {
-        HStack(spacing: 8) {
-            TextField(prompt, text: text)
-                .submitLabel(.done)
-                .onSubmit { add(text.wrappedValue); text.wrappedValue = "" }
-                .foregroundStyle(.ink)
-            if !text.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty {
-                Button("Add") { add(text.wrappedValue); text.wrappedValue = "" }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(minWidth: 44, minHeight: 44)
-            }
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, 6)
-        .frame(minHeight: 48)
-        .background(Color.surface, in: .rect(cornerRadius: 14))
-    }
-
-    private func chip(_ title: String, selected: Bool, danger: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                if danger { Image(systemName: "xmark").font(.caption.weight(.bold)) }
-                Text(title)
-            }
-            .font(.subheadline.weight(selected ? .semibold : .regular))
-            .foregroundStyle(danger ? Color.dangertext : (selected ? Color.onaccent : Color.ink))
-            .padding(.horizontal, 14)
-            .frame(minHeight: 36)
-            .background(danger ? Color.dangertint : (selected ? Color.hero : Color.surface), in: .capsule)
-            .overlay { if selected && !danger { Capsule().stroke(Color.accentline, lineWidth: 1) } }
-            .frame(minHeight: 44)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func sectionLabel(_ text: String) -> some View {
@@ -332,7 +240,10 @@ struct PlanWeekView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color.warntint, in: .rect(cornerRadius: 14))
                 }
-                if !model.isDrafting { shopSummary }
+                if !model.isDrafting {
+                    tweaks
+                    shopSummary
+                }
                 ForEach(Array(byDay.keys.sorted().enumerated()), id: \.element) { index, day in
                   if index < revealedDays {
                     Text(Calendar.current.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.wide).day()))
@@ -361,6 +272,34 @@ struct PlanWeekView: View {
         }
         .task(id: byDay.count) { await reveal(byDay.count) }
         .safeAreaInset(edge: .bottom) { reviewBar.dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+    }
+
+    /// One tap changes an answer and redoes the meals that aren't locked (LARD-84).
+    private var tweaks: some View {
+        let guide = model.options.guide
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("Change it: redoes unlocked meals")
+                .font(.footnote)
+                .foregroundStyle(.muted)
+            FlowLayout(spacing: 6) {
+                WeekChip(title: "Lighter", selected: guide.lighter == .allWeek) {
+                    model.tweak { $0.lighter = $0.lighter == .allWeek ? nil : .allWeek }
+                }
+                WeekChip(title: "Quicker", selected: guide.weeknights == .quick) {
+                    model.tweak { $0.weeknights = $0.weeknights == .quick ? nil : .quick }
+                }
+                WeekChip(title: "More veggie", selected: guide.veggie == .mostly) {
+                    model.tweak { $0.veggie = $0.veggie == .mostly ? nil : .mostly }
+                }
+                WeekChip(title: "Smaller shop", selected: guide.shop == .small) {
+                    model.tweak { $0.shop = $0.shop == .small ? nil : .small }
+                }
+                WeekChip(title: "More variety", selected: guide.shop == .variety) {
+                    model.tweak { $0.shop = $0.shop == .variety ? nil : .variety }
+                }
+            }
+            .disabled(model.phase != .ready)
+        }
     }
 
     /// The whole week's shop, so it's clear what accepting will mean (LARD-83).

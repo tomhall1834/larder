@@ -166,16 +166,46 @@ import Testing
         #expect(message.contains("Also: One fish night"))
     }
 
-    @Test func standingLikesStartEveryWeek() {
+    /// LARD-84: answers are remembered, and what was saved before the cards still counts.
+    @Test func answersAreRememberedAndOldSettingsCarryOver() {
         let defaults = freshDefaults()
-        var options = WeekDraftOptions()
-        options.standing = WeekGuide(use: ["chicken"], styles: [.quick])
-        options.guide = WeekGuide(avoid: ["mushrooms"])
+        let old = #"{"guide":{"use":[],"avoid":["mushrooms"],"styles":["light","quick","thai"],"note":""},"standing":{"use":["chicken"],"avoid":[],"styles":["veggie"],"note":""}}"#
+        defaults.set(Data(old.utf8), forKey: WeekDraftOptions.key)
+        var options = WeekDraftOptions.load(defaults)
+        #expect(options.guide.use == ["chicken"])
+        #expect(options.guide.avoid == ["mushrooms"])
+        #expect(options.guide.styles == [.thai])
+        #expect(options.guide.lighter == .allWeek && options.guide.weeknights == .quick && options.guide.veggie == .mostly)
+        options.guide.fishNights = .two
+        options.guide.shop = .small
+        options.guide.veggie = nil
         options.save(defaults)
-        let loaded = WeekDraftOptions.load(defaults)
-        #expect(loaded.guide.use == ["chicken"])
-        #expect(loaded.guide.avoid == ["mushrooms"])
-        #expect(loaded.guide.styles == [.quick])
+        // "Don't mind" stays that way: nothing standing puts it back.
+        #expect(WeekDraftOptions.load(defaults) == options)
+    }
+
+    @Test func answersReachClaudeAndSteerTheChoice() {
+        let guide = WeekGuide(lighter: .allWeek, fishNights: .one, veggie: .couple, weeknights: .quick, weekends: .ambitious, shop: .small)
+        let lines = guide.promptLines.joined(separator: "\n")
+        for text in ["400 to 550 kcal", "one fish dinner", "two vegetarian", "30 minutes or less", "more ambitious", "about 10 different"] {
+            #expect(lines.contains(text))
+        }
+        #expect(!guide.isEmpty)
+        #expect(guide.summary.contains("Small shop"))
+        #expect(WeekGuide(weeknights: .quick).bonus(recipe("Toast", ["Bread"], minutes: 10), pantry: []) > 0)
+    }
+
+    @Test func aTweakRemembersAndRedoesTheDraft() async {
+        let defaults = freshDefaults()
+        let ideas = WeekDraftTests.CountingIdeas()
+        let model = WeekDraftModel(service: ideas, defaults: defaults)
+        model.options.skipped = []
+        model.start(week: Array(week.prefix(2)), plan: [], pantry: [], savedIdeas: [], now: now, calendar: calendar)
+        await settle(model)
+        model.tweak(now: now, calendar: calendar) { $0.lighter = .allWeek }
+        await settle(model)
+        #expect(ideas.requests.last?.guide?.lighter == .allWeek)
+        #expect(WeekDraftOptions.load(defaults).guide.lighter == .allWeek)
     }
 
     @Test func acceptPlansEachMealInItsSlotAndShopsForAll() async throws {

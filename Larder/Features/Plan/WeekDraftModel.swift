@@ -244,6 +244,17 @@ final class WeekDraftModel {
     /// What the whole draft needs buying.
     var shop: (items: [String], shared: [String]) { WeekDrafter.shop(for: days, pantry: context.pantry) }
 
+    /// A tweak on the draft (LARD-84): remembers the answer and redoes the unlocked meals with it.
+    func tweak(now: Date = .now, calendar: Calendar = .current, _ change: (inout WeekGuide) -> Void) {
+        change(&options.guide)
+        options.save(defaults)
+        context.guide = options.guide
+        regenerate(now: now, calendar: calendar)
+    }
+
+    /// Keeps the answers as they're given, so closing the sheet doesn't forget them.
+    func remember() { options.save(defaults) }
+
     // MARK: Changing a meal
 
     func toggleLock(_ key: DraftKey) {
