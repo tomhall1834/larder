@@ -1,26 +1,113 @@
 {
   "type": "object",
   "properties": {
-    "minutes": { "type": "integer" },
-    "kcal_per_serving": { "anyOf": [{ "type": "integer" }, { "type": "null" }] },
-    "servings": { "type": "integer" },
+    "minutes": {
+      "type": "integer"
+    },
+    "kcal_per_serving": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "protein_g": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "carbs_g": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fat_g": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "servings": {
+      "type": "integer"
+    },
     "ingredients": {
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
-          "name": { "type": "string" },
-          "quantity": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
-          "unit": { "type": "string" },
-          "pantry_id": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-          "staple": { "type": "boolean" }
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "pantry_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "staple": {
+            "type": "boolean"
+          }
         },
-        "required": ["name", "quantity", "unit", "pantry_id", "staple"],
+        "required": [
+          "name",
+          "quantity",
+          "unit",
+          "pantry_id",
+          "staple"
+        ],
         "additionalProperties": false
       }
     },
-    "method": { "type": "array", "items": { "type": "string" } }
+    "method": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
   },
-  "required": ["minutes", "kcal_per_serving", "servings", "ingredients", "method"],
+  "required": [
+    "minutes",
+    "kcal_per_serving",
+    "protein_g",
+    "carbs_g",
+    "fat_g",
+    "servings",
+    "ingredients",
+    "method"
+  ],
   "additionalProperties": false
 }

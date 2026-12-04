@@ -193,6 +193,12 @@ struct RecipeView: View {
                 Spacer(minLength: 0)
                 servingsStepper
             }
+            if let macros = recipe.macrosText {
+                Text(macros + " a serving")
+                    .font(.subheadline)
+                    .foregroundStyle(.muted)
+                    .accessibilityLabel(macros.replacingOccurrences(of: "~", with: "About ") + " a serving, estimated")
+            }
         }
     }
 

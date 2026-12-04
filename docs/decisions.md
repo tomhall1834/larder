@@ -233,3 +233,9 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - **Cooked it adds to your calories by default.** The switch is remembered if turned off, and you choose how many servings you had (half steps, up to 4). It's only your own food log, on the day it was eaten, and Undo removes it. Recipes carry no protein, carbs or fat, so only calories count from a cooked meal.
 - **More choice:** 16 cuisines and 11 kinds of meal. Meat, fish and other proteins cycle through either, wanted and left out; left out is a hard rule like Avoid.
 - **The Plan my week sheet keeps its bar:** iOS 27 was tucking Cancel away after a scroll, so minimising is switched off there.
+
+## 20. Protein, carbs and fat on recipes (LARD-87, 4 Dec 2026)
+
+- **Claude estimates them** with the full recipe (`recipe-detail`): grams a serving, alongside the calories. Short ideas don't carry them, so the ideas calls cost no more. Values outside 0 to 300 g are dropped.
+- **Household model version 4** adds `proteinG`, `carbsG` and `fatG` to Recipe: doubles defaulted to 0 (meaning not known), like `kcalPerServing`. Additive and lightweight-migrated; existing recipes keep calories only. CloudKit's development schema picks the fields up on sync; production needs a schema deploy, which needs Tommy's OK.
+- **Shown** under the calories on the recipe. **Logged** with Cooked it (times servings eaten), saved to Health with the calories, and copied to usuals, leftovers and "planned today" in Log food.

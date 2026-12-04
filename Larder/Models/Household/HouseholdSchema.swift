@@ -13,7 +13,8 @@ enum HouseholdSchema {
     /// - 2: `Recipe.rating`, the thumbs up or down after "Cooked it".
     /// - 3: `Recipe.mealTypes` (LARD-79), e.g. "breakfast,lunch". Plan slots gained "breakfast",
     ///   which needs no model change because the slot is stored as text.
-    static let currentVersion = 3
+    /// - 4: `Recipe.proteinG`, `carbsG`, `fatG` (LARD-87), grams a serving; 0 means not known.
+    static let currentVersion = 4
 
     nonisolated(unsafe) static let model: NSManagedObjectModel = makeModel(version: currentVersion)
 
@@ -67,6 +68,10 @@ enum HouseholdSchema {
         if version >= 3 {
             // Comma-separated `MealType` raw values. Nil until back-filled from the title.
             recipe.properties.append(attribute("mealTypes", .stringAttributeType))
+        }
+        if version >= 4 {
+            // Grams a serving, Claude's estimate. Defaulted like kcalPerServing: 0 = not known.
+            recipe.properties += ["proteinG", "carbsG", "fatG"].map { attribute($0, .doubleAttributeType, default: 0.0) }
         }
 
         let entry = NSEntityDescription()
@@ -245,6 +250,9 @@ final class RecipeEntity: NSManagedObject {
     @NSManaged var createdAt: Date?
     @NSManaged var rating: String?
     @NSManaged var mealTypes: String?
+    @NSManaged var proteinG: Double
+    @NSManaged var carbsG: Double
+    @NSManaged var fatG: Double
     @NSManaged var household: HouseholdEntity?
     @NSManaged var planEntries: Set<PlanEntryEntity>?
 
@@ -260,7 +268,10 @@ final class RecipeEntity: NSManagedObject {
                       ingredients: ingredients,
                       method: method,
                       rating: rating.flatMap(MealRating.init(rawValue:)),
-                      mealTypes: mealTypes.map { MealType.parse($0.components(separatedBy: ",")) }.flatMap { $0.isEmpty ? nil : $0 })
+                      mealTypes: mealTypes.map { MealType.parse($0.components(separatedBy: ",")) }.flatMap { $0.isEmpty ? nil : $0 },
+                      proteinG: proteinG > 0 ? proteinG : nil,
+                      carbsG: carbsG > 0 ? carbsG : nil,
+                      fatG: fatG > 0 ? fatG : nil)
     }
 
     func apply(_ recipe: Recipe) {
@@ -268,6 +279,9 @@ final class RecipeEntity: NSManagedObject {
         title = recipe.title
         minutes = Int64(recipe.minutes ?? 0)
         kcalPerServing = Int64(recipe.kcalPerServing ?? 0)
+        proteinG = recipe.proteinG ?? 0
+        carbsG = recipe.carbsG ?? 0
+        fatG = recipe.fatG ?? 0
         servings = Int64(recipe.servings)
         let encoder = JSONEncoder()
         ingredientsJSON = (try? encoder.encode(recipe.ingredients)).flatMap { String(data: $0, encoding: .utf8) }

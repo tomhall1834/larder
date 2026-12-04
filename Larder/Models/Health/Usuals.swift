@@ -208,8 +208,7 @@ enum UsualBook {
     /// Returns the new usual, or nil if one was updated or there are no calories to save.
     @discardableResult
     static func save(recipe: Recipe, into usuals: [Usual], now: Date = .now) -> Usual? {
-        guard let kcal = recipe.kcalPerServing, kcal > 0 else { return nil }
-        let nutrition = Nutrition(kcal: Double(kcal))
+        guard let nutrition = recipe.nutritionPerServing else { return nil }
         let id = recipe.id.uuidString
         if let existing = usuals.first(where: { $0.recipeID == id }) ?? matching(recipe.title, in: usuals),
            existing.kind != .combo {

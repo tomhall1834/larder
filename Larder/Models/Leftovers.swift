@@ -12,7 +12,8 @@ enum Leftovers {
                ingredients: [Ingredient(name: "Leftover " + dinner.title, quantity: Double(servings), unit: "portion", isStaple: true)],
                method: ["Cool the extra portions and get them into the fridge within 2 hours of cooking.",
                         "Eat the next day. If it's a hot dish, reheat until steaming hot all the way through."],
-               pitch: "Cooked double the night before.", mealTypes: [.lunch])
+               pitch: "Cooked double the night before.", mealTypes: [.lunch],
+               proteinG: dinner.proteinG, carbsG: dinner.carbsG, fatG: dinner.fatG)
     }
 
     /// A lunch can be the leftovers of the dinner the day before, and each dinner feeds one lunch.

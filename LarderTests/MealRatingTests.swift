@@ -138,3 +138,59 @@ import Testing
         #expect(message.contains("- Disliked soup"))
     }
 }
+
+/// LARD-87: protein, carbs and fat a serving, stored in household model version 4.
+@MainActor
+@Suite struct MacrosTests {
+    @Test func version3StoreOpensWithMacrosUnknownAndCanSaveThem() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "larder-macros-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(HouseholdSchema.makeModel(version: 3).entitiesByName["Recipe"]?.attributesByName["proteinG"] == nil)
+        try OldStores.make(version: 3, in: folder, titles: ["Fish pie"])
+
+        let store = HouseholdStore(kind: .directory(folder))
+        #expect(store.loadError == nil)
+        var recipe = try #require(store.plan.first?.recipe)
+        #expect(recipe.title == "Fish pie")
+        #expect(recipe.proteinG == nil && recipe.macrosText == nil)
+
+        recipe.kcalPerServing = 600
+        recipe.proteinG = 35; recipe.carbsG = 50; recipe.fatG = 25
+        try store.addToPlan(recipe, on: WeekPlan.days()[1])
+        let saved = try #require(store.plan.first { $0.recipe?.proteinG != nil }?.recipe)
+        #expect(saved.macrosText == "~35 g protein · 50 g carbs · 25 g fat")
+    }
+
+    @Test func modelVersion4OnlyAddsOptionalDefaultedMacros() throws {
+        let v3 = HouseholdSchema.makeModel(version: 3)
+        let v4 = HouseholdSchema.makeModel(version: 4)
+        let added = Set(v4.entitiesByName["Recipe"]!.attributesByName.keys).subtracting(v3.entitiesByName["Recipe"]!.attributesByName.keys)
+        #expect(added == ["proteinG", "carbsG", "fatG"])
+        for name in added {
+            let attribute = try #require(v4.entitiesByName["Recipe"]?.attributesByName[name])
+            #expect(attribute.isOptional || attribute.defaultValue != nil)
+        }
+        #expect(throws: Never.self) { try NSMappingModel.inferredMappingModel(forSourceModel: v3, destinationModel: v4) }
+    }
+
+    @Test func fullRecipeReplyCarriesMacrosAndBadOnesAreDropped() throws {
+        let outline = Recipe(title: "Pie", ingredients: [], method: [])
+        let reply = #"{"minutes":40,"kcal_per_serving":600,"protein_g":35.26,"carbs_g":-4,"fat_g":"lots","servings":2,"ingredients":[{"name":"Fish","quantity":400,"unit":"g","pantry_id":null,"staple":false}],"method":["Bake it."]}"#
+        let recipe = try RecipeDetailParser.parse(reply, outline: outline, pantryIDs: [:], servings: 2)
+        #expect(recipe.proteinG == 35.3)
+        #expect(recipe.carbsG == nil && recipe.fatG == nil)
+        #expect(recipe.macrosText == nil)
+    }
+
+    @Test func cookedItLogsMacrosForWhatWasEaten() throws {
+        let pie = Recipe(title: "Pie", kcalPerServing: 600, ingredients: [], method: [], proteinG: 30, carbsG: 50, fatG: 20)
+        let entry = try #require(BackdatedCooking.logEntry(for: pie, slot: .dinner, at: .now, portions: 1.5))
+        #expect(entry.kcal == 900)
+        #expect(entry.proteinG == 45 && entry.carbsG == 75 && entry.fatG == 30)
+        #expect(Leftovers.recipe(of: pie, servings: 2).proteinG == 30)
+        // A recipe from before still logs its calories.
+        let old = Recipe(title: "Old", kcalPerServing: 500, ingredients: [], method: [])
+        #expect(BackdatedCooking.logEntry(for: old, slot: .dinner, at: .now)?.proteinG == 0)
+    }
+}

@@ -85,7 +85,8 @@ enum IdeasParser {
         return Recipe(title: title, minutes: minutes, kcalPerServing: kcal,
                       servings: integer(fields["servings"], in: 1...12) ?? requested,
                       ingredients: full.ingredients, method: full.method,
-                      mealTypes: mealTypes(fields["meal_types"]))
+                      mealTypes: mealTypes(fields["meal_types"]),
+                      proteinG: grams(fields["protein_g"]), carbsG: grams(fields["carbs_g"]), fatG: grams(fields["fat_g"]))
     }
 
     /// Ingredients and method, both needed.
@@ -123,6 +124,12 @@ enum IdeasParser {
         return number.doubleValue
     }
 
+    /// A serving's grams of protein, carbs or fat: 0 to 300, to one decimal place.
+    static func grams(_ value: Any?) -> Double? {
+        guard let number = number(value), number.isFinite, (0...300).contains(number) else { return nil }
+        return (number * 10).rounded() / 10
+    }
+
     static func integer(_ value: Any?, in range: ClosedRange<Int>) -> Int? {
         guard let number = number(value), number.isFinite else { return nil }
         let rounded = Int(number.rounded())
@@ -145,6 +152,10 @@ enum RecipeDetailParser {
         recipe.servings = IdeasParser.integer(fields["servings"], in: 1...12) ?? servings
         recipe.minutes = IdeasParser.integer(fields["minutes"], in: 1...600) ?? outline.minutes
         recipe.kcalPerServing = IdeasParser.integer(fields["kcal_per_serving"], in: 50...3000) ?? outline.kcalPerServing
+        // Grams a serving (LARD-87). Anything out of range is dropped rather than guessed.
+        recipe.proteinG = IdeasParser.grams(fields["protein_g"]) ?? outline.proteinG
+        recipe.carbsG = IdeasParser.grams(fields["carbs_g"]) ?? outline.carbsG
+        recipe.fatG = IdeasParser.grams(fields["fat_g"]) ?? outline.fatG
         return recipe
     }
 }

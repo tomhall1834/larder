@@ -171,8 +171,8 @@ final class LogFoodModel {
     nonisolated static func planCandidates(_ plan: [PlanEntry], on day: Date = .now, calendar: Calendar = .current) -> [FoodCandidate] {
         plan.filter { calendar.isDate($0.day, inSameDayAs: day) }
             .compactMap { entry -> FoodCandidate? in
-                guard let recipe = entry.recipe, let kcal = recipe.kcalPerServing, kcal > 0 else { return nil }
-                return FoodCandidate(name: recipe.title, nutrition: Nutrition(kcal: Double(kcal)), source: .plan,
+                guard let recipe = entry.recipe, let nutrition = recipe.nutritionPerServing else { return nil }
+                return FoodCandidate(name: recipe.title, nutrition: nutrition, source: .plan,
                                      detail: "Planned \(entry.slot.singular) · 1 of \(recipe.servings) servings")
             }
     }

@@ -288,7 +288,7 @@ final class IdeasTimingLog: Sendable {
 struct FixtureMealIdeasService: MealIdeasService {
     static let reply = """
     {"ideas":[
-      {"title":"Chicken, leek & mushroom pie","minutes":45,"kcal_per_serving":650,"servings":2,
+      {"title":"Chicken, leek & mushroom pie","minutes":45,"kcal_per_serving":650,"protein_g":38,"carbs_g":42,"fat_g":36,"servings":2,
        "ingredients":[
          {"name":"Chicken thighs","quantity":4,"unit":"count","pantry_id":null,"staple":false},
          {"name":"Leeks","quantity":2,"unit":"count","pantry_id":null,"staple":false},
@@ -298,14 +298,14 @@ struct FixtureMealIdeasService: MealIdeasService {
          {"name":"Puff pastry","quantity":1,"unit":"sheet","pantry_id":null,"staple":false},
          {"name":"Salt and pepper","quantity":null,"unit":"pinch","pantry_id":null,"staple":true}],
        "method":["Brown the chicken in the butter, then set it aside.","Soften the leeks and mushrooms for 8 minutes.","Return the chicken, add the cream and season.","Tip into a dish, top with the pastry and bake at 200°C for 25 minutes."]},
-      {"title":"Spinach & cheddar frittata","minutes":20,"kcal_per_serving":420,"servings":2,
+      {"title":"Spinach & cheddar frittata","minutes":20,"kcal_per_serving":420,"protein_g":28,"carbs_g":6,"fat_g":31,"servings":2,
        "ingredients":[
          {"name":"Eggs","quantity":6,"unit":"count","pantry_id":null,"staple":false},
          {"name":"Spinach","quantity":1,"unit":"pack","pantry_id":null,"staple":false},
          {"name":"Cheddar","quantity":80,"unit":"g","pantry_id":null,"staple":false},
          {"name":"Olive oil","quantity":1,"unit":"tbsp","pantry_id":null,"staple":true}],
        "method":["Wilt the spinach in a little oil in an ovenproof pan.","Beat the eggs with most of the cheddar and season.","Pour over the spinach and cook gently for 5 minutes.","Scatter the rest of the cheese on top and grill until set."]},
-      {"title":"Creamy chicken & spinach pasta","minutes":25,"kcal_per_serving":720,"servings":2,
+      {"title":"Creamy chicken & spinach pasta","minutes":25,"kcal_per_serving":720,"protein_g":42,"carbs_g":78,"fat_g":26,"servings":2,
        "ingredients":[
          {"name":"Chicken thighs","quantity":2,"unit":"count","pantry_id":null,"staple":false},
          {"name":"Spinach","quantity":0.5,"unit":"pack","pantry_id":null,"staple":false},
@@ -419,6 +419,9 @@ struct FixtureRecipeDetailService: RecipeDetailService {
         var recipe = outline
         recipe.ingredients = full.ingredients
         recipe.method = full.method
+        recipe.proteinG = full.proteinG
+        recipe.carbsG = full.carbsG
+        recipe.fatG = full.fatG
         return recipe
     }
 }

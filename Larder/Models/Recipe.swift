@@ -57,6 +57,22 @@ struct Recipe: Identifiable, Hashable, Codable, Sendable {
     var difficulty: String? = nil
     /// Which meals it's good for (LARD-79), from Claude, or from `MealTypeRules` for older recipes.
     var mealTypes: [MealType]? = nil
+    /// Claude's estimate for one serving, in grams (LARD-87). Nil for recipes from before, and for short ideas.
+    var proteinG: Double? = nil
+    var carbsG: Double? = nil
+    var fatG: Double? = nil
+
+    /// One serving's calories and macros, for the food log. Nil without a calorie estimate.
+    var nutritionPerServing: Nutrition? {
+        guard let kcal = kcalPerServing, kcal > 0 else { return nil }
+        return Nutrition(kcal: Double(kcal), protein: proteinG ?? 0, carbs: carbsG ?? 0, fat: fatG ?? 0)
+    }
+
+    /// "~38 g protein · 45 g carbs · 30 g fat", if Claude gave them.
+    var macrosText: String? {
+        guard let protein = proteinG, let carbs = carbsG, let fat = fatG else { return nil }
+        return "~\(Int(protein.rounded())) g protein · \(Int(carbs.rounded())) g carbs · \(Int(fat.rounded())) g fat"
+    }
 
     /// The meals it's good for: Claude's answer, or a guess from the title for older recipes.
     var meals: Set<MealType> { Set(mealTypes ?? MealTypeRules.guess(self)) }

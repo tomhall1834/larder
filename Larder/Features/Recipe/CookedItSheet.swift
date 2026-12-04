@@ -75,7 +75,7 @@ struct CookedItSheet: View {
                     }
                 } footer: {
                     if canLog {
-                        Text("Claude's estimate. Only in your own food log; your calorie target doesn't change.")
+                        Text("Calories and macros are Claude's estimate. Only in your own food log; your calorie target doesn't change.")
                             .foregroundStyle(.muted)
                     }
                 }
