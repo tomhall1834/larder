@@ -128,7 +128,7 @@ struct KitchenView: View {
         let have = Set(recipe.ingredients.compactMap { RecipeMatching.match($0, in: store.pantry)?.id }).count
         let buy = RecipeMatching.missing(recipe.ingredients, in: store.pantry).count
         var parts: [String] = []
-        if let minutes = recipe.minutes { parts.append("\(minutes) min") }
+        if let facts = recipe.timeAndKcal { parts.append(facts) }
         parts.append("uses \(have) thing\(have == 1 ? "" : "s") you have")
         parts.append(buy == 0 ? "nothing to buy" : "\(buy) to buy")
         return parts.joined(separator: " · ")

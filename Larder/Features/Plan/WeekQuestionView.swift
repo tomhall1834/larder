@@ -8,7 +8,7 @@ enum WeekQuestion: Int, CaseIterable {
         switch self {
         case .lighter: "How light this week?"
         case .styles: "What do you fancy?"
-        case .protein: "Fish and veggie?"
+        case .protein: "Meat, fish and veggie?"
         case .time: "How much time?"
         case .shop: "How big a shop?"
         case .ingredients: "Anything to use or avoid?"
@@ -19,7 +19,7 @@ enum WeekQuestion: Int, CaseIterable {
         switch self {
         case .lighter: "About the meals only. Your own targets don't change."
         case .styles: "Pick any, or none."
-        case .protein: "Across the week's dinners."
+        case .protein: "Tap once for yes please, twice to leave it out."
         case .time: "Weeknights and weekends."
         case .shop: "What's in gets used first either way."
         case .ingredients: "Avoided things are never planned."
@@ -40,10 +40,9 @@ struct WeekQuestionView: View {
     var draft: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var position = ScrollPosition(edge: .top)
     @State private var newUse = ""
     @State private var newAvoid = ""
-
-    private static let cuisines: [GuideStyle] = [.thai, .italian, .mexican, .indian, .comfort]
 
     var body: some View {
         ScrollView {
@@ -68,8 +67,10 @@ struct WeekQuestionView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
-        .id(question)
-        .transition(.opacity)
+        // One scroll view for every card, sent back to the top: swapping in a new one per card
+        // hid the sheet's title and Cancel until the person scrolled.
+        .scrollPosition($position)
+        .onChange(of: question) { position.scrollTo(edge: .top) }
         .safeAreaInset(edge: .bottom) { bar.dynamicTypeSize(...DynamicTypeSize.accessibility1) }
     }
 
@@ -79,18 +80,20 @@ struct WeekQuestionView: View {
         case .lighter:
             choices($model.options.guide.lighter, none: "No preference", advance: true)
         case .styles:
-            FlowLayout(spacing: 6) {
-                ForEach(Self.cuisines) { style in
-                    let on = model.options.guide.styles.contains(style)
-                    WeekChip(title: style.title, selected: on) {
-                        if on { model.options.guide.styles.remove(style) } else { model.options.guide.styles.insert(style) }
-                    }
-                }
-            }
+            heading("Cuisines")
+            styleChips(GuideStyle.cuisines)
+            heading("Kinds of meal")
+            styleChips(GuideStyle.kinds)
         case .protein:
+            heading("Meat")
+            proteinChips(Protein.meats)
+            heading("Fish and seafood")
+            proteinChips(Protein.fish)
+            heading("Without meat")
+            proteinChips(Protein.others)
             pair {
-                group("Fish") { choices($model.options.guide.fishNights, none: "Don't mind") }
-                group("Veggie") { choices($model.options.guide.veggie, none: "Don't mind") }
+                group("How many fish nights?") { choices($model.options.guide.fishNights, none: "Don't mind") }
+                group("How much veggie?") { choices($model.options.guide.veggie, none: "Don't mind") }
             }
         case .time:
             pair {
@@ -101,6 +104,30 @@ struct WeekQuestionView: View {
             choices($model.options.guide.shop, none: "In between", advance: true)
         case .ingredients:
             ingredients
+        }
+    }
+
+    private func styleChips(_ styles: [GuideStyle]) -> some View {
+        FlowLayout(spacing: 6) {
+            ForEach(styles) { style in
+                let on = model.options.guide.styles.contains(style)
+                WeekChip(title: style.title, selected: on) {
+                    if on { model.options.guide.styles.remove(style) } else { model.options.guide.styles.insert(style) }
+                }
+            }
+        }
+    }
+
+    private func proteinChips(_ proteins: [Protein]) -> some View {
+        FlowLayout(spacing: 6) {
+            ForEach(proteins) { protein in
+                let choice = model.options.guide.choice(protein)
+                WeekChip(title: choice == .leftOut ? "No \(protein.title.lowercased())" : protein.title,
+                         selected: choice != .either, danger: choice == .leftOut) {
+                    model.options.guide.cycle(protein)
+                }
+                .accessibilityValue(choice == .wanted ? "Wanted" : choice == .leftOut ? "Left out" : "Either")
+            }
         }
     }
 

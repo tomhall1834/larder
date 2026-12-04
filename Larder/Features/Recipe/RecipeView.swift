@@ -91,7 +91,7 @@ struct RecipeView: View {
         .sheet(item: $cooking) { item in
             CookedItSheet(changes: item.changes,
                           when: entry.map { .planned($0.day) } ?? .pick,
-                          canLog: (recipe.kcalPerServing ?? 0) > 0) { confirmed in
+                          kcalPerServing: recipe.kcalPerServing) { confirmed in
                 cooked(confirmed)
             }
         }
@@ -120,9 +120,11 @@ struct RecipeView: View {
         Feedback.play(.cooked)
         celebrate += 1
         saveAsUsual(recipe)
+        var logged = 0
         var record = CookedRecord(planEntry: entry?.id,
                                   before: confirmed.changes.filter { $0.action != .keep }.map(\.item))
-        if confirmed.logIt, let log = BackdatedCooking.logEntry(for: recipe, slot: slot, at: cookedAt) {
+        if confirmed.logIt, let log = BackdatedCooking.logEntry(for: recipe, slot: slot, at: cookedAt, portions: confirmed.portions) {
+            logged = log.kcal
             privateContext.insert(log)
             if (try? privateContext.save()) != nil {
                 record.logHealthIDs = [log.healthID]
@@ -134,7 +136,7 @@ struct RecipeView: View {
         let taken = record.before.count
         let day = Calendar.current.isDateInToday(cookedAt) ? "" : " for \(cookedAt.formatted(.dateTime.weekday(.wide)))"
         let text = (taken == 0 ? "Marked as cooked\(day)." : "Updated \(taken) item\(taken == 1 ? "" : "s") in the pantry\(day).")
-            + (record.logHealthIDs.isEmpty ? "" : " Logged to your food.")
+            + (record.logHealthIDs.isEmpty ? "" : " Added ~\(logged.formatted()) kcal to your food\(day.isEmpty ? " today" : day).")
             + (entry == nil ? "" : " How was it? You can rate it below.")
         // Let the celebration play before the alert covers it.
         Task {
@@ -185,7 +187,7 @@ struct RecipeView: View {
             HStack(spacing: 8) {
                 if let minutes = recipe.minutes { tag("\(minutes) min") }
                 if let kcal = recipe.kcalPerServing {
-                    tag("~\(kcal) kcal each")
+                    tag("~\(kcal) kcal a serving")
                         .accessibilityLabel("About \(kcal) calories a serving, estimated")
                 }
                 Spacer(minLength: 0)

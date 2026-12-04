@@ -9,6 +9,9 @@ struct WeekGuide: Codable, Equatable, Hashable, Sendable {
     /// Free text, passed to Claude as it is.
     var note = ""
     // The question cards (LARD-84). Nil means no preference.
+    /// Meat, fish and other proteins wanted or left out (LARD-86).
+    var wanted: Set<Protein>?
+    var leftOut: Set<Protein>?
     var lighter: Lighter?
     var fishNights: FishNights?
     var veggie: VeggieAmount?
@@ -18,6 +21,7 @@ struct WeekGuide: Codable, Equatable, Hashable, Sendable {
 
     var isEmpty: Bool {
         use.isEmpty && avoid.isEmpty && styles.isEmpty && note.trimmingCharacters(in: .whitespaces).isEmpty
+            && wanted?.isEmpty != false && leftOut?.isEmpty != false
             && lighter == nil && fishNights == nil && veggie == nil && weeknights == nil && weekends == nil && shop == nil
     }
 
@@ -26,6 +30,8 @@ struct WeekGuide: Codable, Equatable, Hashable, Sendable {
         var parts: [String] = []
         if let lighter { parts.append(lighter.title) }
         parts += GuideStyle.allCases.filter(styles.contains).map(\.title)
+        parts += Protein.allCases.filter { wanted?.contains($0) == true }.map(\.title)
+        parts += Protein.allCases.filter { leftOut?.contains($0) == true }.map { "No " + $0.title.lowercased() }
         if let fishNights { parts.append(fishNights.summary) }
         if let veggie { parts.append(veggie.summary) }
         if let weeknights { parts.append(weeknights.summary) }
@@ -51,6 +57,8 @@ struct WeekGuide: Codable, Equatable, Hashable, Sendable {
         for term in other.avoid where !merged.avoid.contains(where: { Self.same($0, term) }) { merged.avoid.append(term) }
         merged.styles.formUnion(other.styles)
         if merged.note.isEmpty { merged.note = other.note }
+        merged.wanted = merged.wanted ?? other.wanted
+        merged.leftOut = merged.leftOut ?? other.leftOut
         merged.lighter = merged.lighter ?? other.lighter
         merged.fishNights = merged.fishNights ?? other.fishNights
         merged.veggie = merged.veggie ?? other.veggie
@@ -75,24 +83,43 @@ struct WeekGuide: Codable, Equatable, Hashable, Sendable {
         avoid.append(term)
     }
 
+    enum ProteinChoice { case either, wanted, leftOut }
+
+    func choice(_ protein: Protein) -> ProteinChoice {
+        if wanted?.contains(protein) == true { return .wanted }
+        return leftOut?.contains(protein) == true ? .leftOut : .either
+    }
+
+    /// Tap once for yes please, again to leave it out, again for either.
+    mutating func cycle(_ protein: Protein) {
+        switch choice(protein) {
+        case .either: wanted = (wanted ?? []).union([protein])
+        case .wanted:
+            wanted?.remove(protein)
+            leftOut = (leftOut ?? []).union([protein])
+        case .leftOut: leftOut?.remove(protein)
+        }
+    }
+
     // MARK: Matching
 
     /// True if the recipe has anything to avoid in its title, pitch, ingredients, things to buy,
     /// or the pantry items it uses. Hard rule: these are never drafted or offered.
     func avoids(_ recipe: Recipe, pantry: [PantryItem]) -> Bool {
-        guard !avoid.isEmpty else { return false }
+        let terms = avoid + (leftOut ?? []).flatMap(\.keywords)
+        guard !terms.isEmpty else { return false }
         let text = Self.words(of: recipe, pantry: pantry)
-        return avoid.contains { Self.mentions(text, $0) }
+        return terms.contains { Self.mentions(text, $0) }
     }
 
     /// Extra weight for using a wanted ingredient or matching a style. Small next to "liked" or
     /// "uses stock that goes off tomorrow", so it steers rather than overrides.
     func bonus(_ recipe: Recipe, pantry: [PantryItem]) -> Double {
-        guard !use.isEmpty || !styles.isEmpty || lighter != nil || weeknights != nil || veggie != nil else { return 0 }
+        guard !use.isEmpty || !styles.isEmpty || wanted?.isEmpty == false || lighter != nil || weeknights != nil || veggie != nil else { return 0 }
         let text = Self.words(of: recipe, pantry: pantry)
         let uses = use.filter { Self.mentions(text, $0) }.count
         let matched = styles.filter { $0.matches(recipe, text: text) }.count
-        var answers = 0
+        var answers = (wanted ?? []).filter { protein in protein.keywords.contains { Self.mentions(text, $0) } }.count
         if lighter != nil, GuideStyle.light.matches(recipe, text: text) { answers += 1 }
         if weeknights == .quick, GuideStyle.quick.matches(recipe, text: text) { answers += 1 }
         if veggie != nil, GuideStyle.veggie.matches(recipe, text: text) { answers += 1 }
@@ -104,6 +131,10 @@ struct WeekGuide: Codable, Equatable, Hashable, Sendable {
         var lines: [String] = []
         if !use.isEmpty { lines.append("Use these if you can: " + use.joined(separator: ", ")) }
         if !avoid.isEmpty { lines.append("Never use, not even a little: " + avoid.joined(separator: ", ")) }
+        let yes = Protein.allCases.filter { wanted?.contains($0) == true }
+        if !yes.isEmpty { lines.append("Fancied this week, so include each at least once if you can: " + yes.map(\.promptText).joined(separator: ", ")) }
+        let no = Protein.allCases.filter { leftOut?.contains($0) == true }
+        if !no.isEmpty { lines.append("Never use, not even a little: " + no.map(\.promptText).joined(separator: ", ")) }
         if !styles.isEmpty {
             lines.append("Styles wanted, across the week: " + GuideStyle.allCases.filter(styles.contains).map(\.promptText).joined(separator: ", "))
         }
@@ -151,7 +182,17 @@ struct WeekGuide: Codable, Equatable, Hashable, Sendable {
 
 /// Styles to steer the week (LARD-79).
 enum GuideStyle: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
-    case thai, italian, mexican, indian, comfort, quick, light, veggie
+    case thai, italian, mexican, indian, chinese, japanese, korean, vietnamese, mediterranean, greek,
+         middleEastern, spanish, french, british, american, caribbean
+    case comfort, onePot, traybake, pasta, curry, stirFry, soups, salads, roasts, pies, slowCooker
+    case quick, light, veggie
+
+    /// The cuisine chips on the question card, then the kinds of meal.
+    static let cuisines: [GuideStyle] = [.british, .italian, .indian, .thai, .chinese, .japanese, .korean, .vietnamese,
+                                         .mexican, .american, .mediterranean, .greek, .spanish, .french,
+                                         .middleEastern, .caribbean]
+    static let kinds: [GuideStyle] = [.comfort, .onePot, .traybake, .pasta, .curry, .stirFry, .soups, .salads,
+                                      .roasts, .pies, .slowCooker]
 
     var id: Self { self }
 
@@ -161,7 +202,29 @@ enum GuideStyle: String, Codable, CaseIterable, Identifiable, Hashable, Sendable
         case .italian: "Italian"
         case .mexican: "Mexican"
         case .indian: "Indian"
+        case .chinese: "Chinese"
+        case .japanese: "Japanese"
+        case .korean: "Korean"
+        case .vietnamese: "Vietnamese"
+        case .mediterranean: "Mediterranean"
+        case .greek: "Greek"
+        case .middleEastern: "Middle Eastern"
+        case .spanish: "Spanish"
+        case .french: "French"
+        case .british: "British"
+        case .american: "American"
+        case .caribbean: "Caribbean"
         case .comfort: "Comfort food"
+        case .onePot: "One-pot"
+        case .traybake: "Traybakes"
+        case .pasta: "Pasta"
+        case .curry: "Curries"
+        case .stirFry: "Stir-fries"
+        case .soups: "Soups and stews"
+        case .salads: "Salads and bowls"
+        case .roasts: "Roasts"
+        case .pies: "Pies and bakes"
+        case .slowCooker: "Slow cooker"
         case .quick: "Quick, under 30 min"
         case .light: "Light"
         case .veggie: "Veggie"
@@ -173,6 +236,8 @@ enum GuideStyle: String, Codable, CaseIterable, Identifiable, Hashable, Sendable
         case .quick: "quick (under 30 minutes)"
         case .veggie: "vegetarian"
         case .comfort: "comfort food"
+        case .onePot: "one-pot meals"
+        case .slowCooker: "slow cooker meals"
         default: title
         }
     }
@@ -184,12 +249,31 @@ enum GuideStyle: String, Codable, CaseIterable, Identifiable, Hashable, Sendable
         case .mexican: ["taco", "burrito", "fajita", "enchilada", "quesadilla", "chilli", "salsa", "mexican", "nacho"]
         case .indian: ["curry", "dal", "dhal", "tikka", "masala", "korma", "biryani", "bhaji", "saag", "indian"]
         case .comfort: ["pie", "stew", "casserole", "mash", "crumble", "roast", "bake", "lasagne", "hotpot", "cottage", "shepherd"]
+        case .chinese: ["chow mein", "kung pao", "sweet and sour", "fried rice", "char siu", "hoisin", "chinese"]
+        case .japanese: ["teriyaki", "katsu", "ramen", "miso", "sushi", "udon", "japanese"]
+        case .korean: ["gochujang", "kimchi", "bibimbap", "bulgogi", "korean"]
+        case .vietnamese: ["pho", "banh mi", "vietnamese"]
+        case .mediterranean: ["mediterranean", "couscous", "halloumi", "olive", "orzo"]
+        case .greek: ["greek", "souvlaki", "moussaka", "tzatziki", "feta", "gyro"]
+        case .middleEastern: ["shawarma", "falafel", "hummus", "harissa", "tagine", "shakshuka"]
+        case .spanish: ["paella", "chorizo", "spanish", "patatas"]
+        case .french: ["french", "gratin", "cassoulet", "ratatouille", "coq au vin"]
+        case .british: ["pie", "mash", "hotpot", "cottage", "shepherd", "bangers", "roast", "british"]
+        case .american: ["burger", "mac and cheese", "bbq", "barbecue", "american"]
+        case .caribbean: ["jerk", "caribbean", "plantain"]
+        case .onePot: ["one pot", "one pan"]
+        case .traybake: ["traybake", "tray bake"]
+        case .pasta: ["pasta", "penne", "spaghetti", "gnocchi", "lasagne", "orzo"]
+        case .curry: ["curry", "dal", "dhal", "tikka", "masala", "korma"]
+        case .stirFry: ["stir fry", "chow mein", "noodle"]
+        case .soups: ["soup", "stew", "casserole", "broth"]
+        case .salads: ["salad", "bowl", "poke"]
+        case .roasts: ["roast"]
+        case .pies: ["pie", "bake", "gratin", "crumble"]
+        case .slowCooker: ["slow cooker", "slow cooked", "casserole"]
         case .quick, .light, .veggie: []
         }
     }
-
-    private static let meat = ["chicken", "beef", "pork", "lamb", "bacon", "ham", "sausage", "mince", "turkey",
-                               "duck", "salmon", "tuna", "cod", "fish", "prawn", "chorizo", "steak", "anchovy", "haddock"]
 
     func matches(_ recipe: Recipe, text: String) -> Bool {
         switch self {
@@ -197,8 +281,62 @@ enum GuideStyle: String, Codable, CaseIterable, Identifiable, Hashable, Sendable
         case .light:
             return (recipe.kcalPerServing.map { $0 <= 500 } ?? false)
                 || ["salad", "soup", "poke", "light"].contains { WeekGuide.mentions(text, $0) }
-        case .veggie: return !Self.meat.contains { WeekGuide.mentions(text, $0) }
+        case .veggie: return !Protein.meatAndFish.contains { WeekGuide.mentions(text, $0) }
         default: return keywords.contains { WeekGuide.mentions(text, $0) }
+        }
+    }
+}
+
+/// Meat, fish and other proteins to ask for or leave out (LARD-86).
+enum Protein: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
+    case chicken, beef, pork, lamb, turkey, sausages, bacon
+    case salmon, whiteFish, tuna, prawns
+    case eggs, cheese, tofu, pulses
+
+    var id: Self { self }
+
+    static let meats: [Protein] = [.chicken, .beef, .pork, .lamb, .turkey, .sausages, .bacon]
+    static let fish: [Protein] = [.salmon, .whiteFish, .tuna, .prawns]
+    static let others: [Protein] = [.eggs, .cheese, .tofu, .pulses]
+    /// Words that mean a meal isn't vegetarian.
+    static let meatAndFish = (meats + fish).flatMap(\.keywords) + ["mince", "duck", "fish", "anchovy"]
+
+    var title: String {
+        switch self {
+        case .whiteFish: "White fish"
+        case .cheese: "Halloumi or paneer"
+        case .pulses: "Beans and lentils"
+        default: rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+        }
+    }
+
+    var promptText: String {
+        switch self {
+        case .whiteFish: "white fish (cod, haddock, hake and the like)"
+        case .cheese: "halloumi or paneer"
+        case .pulses: "beans and lentils"
+        case .prawns: "prawns and other shellfish"
+        default: title.lowercased()
+        }
+    }
+
+    var keywords: [String] {
+        switch self {
+        case .chicken: ["chicken"]
+        case .beef: ["beef", "steak", "bolognese", "burger"]
+        case .pork: ["pork", "gammon", "ham", "chorizo"]
+        case .lamb: ["lamb"]
+        case .turkey: ["turkey"]
+        case .sausages: ["sausage", "banger"]
+        case .bacon: ["bacon", "pancetta"]
+        case .salmon: ["salmon"]
+        case .whiteFish: ["cod", "haddock", "hake", "pollock", "sea bass", "white fish", "fish finger", "fishcake"]
+        case .tuna: ["tuna"]
+        case .prawns: ["prawn", "shrimp", "seafood", "mussel"]
+        case .eggs: ["egg", "omelette", "frittata"]
+        case .cheese: ["halloumi", "paneer"]
+        case .tofu: ["tofu", "tempeh"]
+        case .pulses: ["lentil", "chickpea", "dal", "dhal", "black bean", "kidney bean", "butter bean", "cannellini bean", "baked bean"]
         }
     }
 }
@@ -254,12 +392,13 @@ enum FishNights: String, WeekAnswer {
 }
 
 enum VeggieAmount: String, WeekAnswer {
-    case couple, mostly
+    case couple, mostly, all
 
     var title: String {
         switch self {
         case .couple: "A couple of veggie dinners"
         case .mostly: "Mostly veggie"
+        case .all: "All veggie"
         }
     }
 
@@ -267,6 +406,7 @@ enum VeggieAmount: String, WeekAnswer {
         switch self {
         case .couple: "Include at least two vegetarian dinners."
         case .mostly: "Make most meals vegetarian."
+        case .all: "Every meal must be vegetarian: no meat or fish."
         }
     }
 }

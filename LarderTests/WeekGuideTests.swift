@@ -221,3 +221,42 @@ import Testing
         #expect(!store.shopping.isEmpty)
     }
 }
+
+/// LARD-86: more choice, calories on recipes, and logging what was eaten.
+@Suite struct MoreChoiceTests {
+    @Test func proteinsCycleAndAreHardWhenLeftOut() {
+        var guide = WeekGuide()
+        guide.cycle(.lamb)
+        #expect(guide.choice(.lamb) == .wanted)
+        #expect(guide.promptLines.joined().contains("include each at least once if you can: lamb"))
+        guide.cycle(.lamb)
+        #expect(guide.choice(.lamb) == .leftOut)
+        #expect(guide.avoids(Recipe(title: "Lamb tagine", ingredients: [], method: []), pantry: []))
+        #expect(!guide.avoids(Recipe(title: "Chicken tagine", ingredients: [], method: []), pantry: []))
+        #expect(guide.promptLines.joined().contains("Never use, not even a little: lamb"))
+        guide.cycle(.lamb)
+        #expect(guide.choice(.lamb) == .either)
+        #expect(guide.isEmpty)
+    }
+
+    @Test func leavingOutBeansAndLentilsKeepsGreenBeans() {
+        let guide = WeekGuide(leftOut: [.pulses])
+        #expect(!guide.avoids(Recipe(title: "Green beans and salmon", ingredients: [], method: []), pantry: []))
+        #expect(guide.avoids(Recipe(title: "Red lentil soup", ingredients: [], method: []), pantry: []))
+    }
+
+    @Test func everyStyleIsOfferedOnceAndSteers() {
+        let offered = GuideStyle.cuisines + GuideStyle.kinds
+        #expect(Set(offered).count == offered.count)
+        #expect(offered.count == GuideStyle.allCases.count - 3) // quick, light and veggie have their own cards
+        #expect(WeekGuide(styles: [.korean]).bonus(Recipe(title: "Gochujang chicken", ingredients: [], method: []), pantry: []) > 0)
+    }
+
+    @Test func whatWasEatenIsLogged() throws {
+        let pie = Recipe(title: "Pie", minutes: 45, kcalPerServing: 600, ingredients: [], method: [])
+        #expect(pie.timeAndKcal == "45 min · ~600 kcal")
+        let entry = try #require(BackdatedCooking.logEntry(for: pie, slot: .dinner, at: .now, portions: 1.5))
+        #expect(entry.kcal == 900)
+        #expect(entry.amount == "1.5 portions")
+    }
+}

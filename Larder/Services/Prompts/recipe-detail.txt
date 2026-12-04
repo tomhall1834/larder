@@ -9,7 +9,7 @@ Write the full recipe for that meal. Rules:
 
 Give:
 - minutes: total time, hands-on plus cooking.
-- kcal_per_serving: a rough estimate for one serving, or null if you can't estimate it.
+- kcal_per_serving: your best rough estimate for one serving. Always give one for food; null only if there is nothing to estimate.
 - servings: the number of people the amounts are for (the number you're asked for).
 - ingredients: every ingredient. For each one:
   - name: what it is, e.g. "Chicken thighs".

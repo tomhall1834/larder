@@ -367,15 +367,16 @@ private struct IdeaCard<AddButton: View>: View {
                         .foregroundStyle(.ink)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if let minutes = recipe.minutes {
-                        Text("\(minutes) min" + (recipe.difficulty.map { " · \($0)" } ?? ""))
-                            .font(.subheadline)
-                            .foregroundStyle(.muted)
-                    }
                 }
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+
+            if let facts = [recipe.timeAndKcal, recipe.difficulty].compactMap({ $0 }).nonEmptyJoined {
+                Text(facts)
+                    .font(.subheadline)
+                    .foregroundStyle(.muted)
+            }
 
             if let pitch = recipe.pitch {
                 Text(pitch)
@@ -461,4 +462,8 @@ private struct IdeaPlaceholder: View {
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(HealthModel.preview())
         .preferredColorScheme(.dark)
+}
+
+private extension [String] {
+    var nonEmptyJoined: String? { isEmpty ? nil : joined(separator: " · ") }
 }

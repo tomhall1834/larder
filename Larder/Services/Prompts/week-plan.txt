@@ -25,7 +25,7 @@ For every meal give:
 - title: short and plain, e.g. "Chicken, leek & mushroom pie". For a repeat or leftovers, the title of the meal it comes from.
 - pitch: one plain sentence of at most 12 words.
 - minutes: total time, hands-on plus cooking.
-- kcal_per_serving: a rough estimate for one serving, or null.
+- kcal_per_serving: your best rough estimate for one serving. Always give one for food, including repeats and leftovers.
 - uses: the ids of the kitchen items the meal uses, e.g. ["p1", "p4"]. Only ids on the list.
 - buy: anything the meal needs that isn't on the list and isn't a staple above, as short names, e.g. ["puff pastry"]. Use exactly the same name each time the same thing is bought. Empty if nothing, and empty for repeats and leftovers.
 - meal_types: every meal it suits, from "breakfast", "lunch", "dinner" and "snack".

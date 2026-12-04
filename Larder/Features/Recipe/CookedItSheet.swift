@@ -14,23 +14,29 @@ struct CookedItSheet: View {
         var changes: [PantryChange]
         var date: Date
         var logIt: Bool
+        /// How many servings the person ate.
+        var portions: Double = 1
     }
 
     let when: When
-    /// The recipe has a calorie estimate, so it can go in the food log.
-    let canLog: Bool
+    /// Claude's estimate for a serving. With one, the meal can go in the food log.
+    let kcalPerServing: Int?
+    private var canLog: Bool { (kcalPerServing ?? 0) > 0 }
     var onConfirm: (Confirmation) -> Void
 
     @State private var changes: [PantryChange]
     @State private var date: Date
-    @State private var logIt = false
+    /// On unless the person turns it off (LARD-86): what you cook and eat counts for the day.
+    @AppStorage(CookedItSheet.logKey) private var logIt = true
+    @State private var portions = 1.0
+    static let logKey = "cooked.logIt"
     @Environment(\.dismiss) private var dismiss
 
-    init(changes: [PantryChange], when: When = .planned(.now), canLog: Bool = false,
+    init(changes: [PantryChange], when: When = .planned(.now), kcalPerServing: Int? = nil,
          onConfirm: @escaping (Confirmation) -> Void) {
         _changes = State(initialValue: changes)
         self.when = when
-        self.canLog = canLog
+        self.kcalPerServing = kcalPerServing
         self.onConfirm = onConfirm
         if case .planned(let day) = when, !Calendar.current.isDateInToday(day) {
             _date = State(initialValue: day)
@@ -56,13 +62,20 @@ struct CookedItSheet: View {
                             .frame(minHeight: 44)
                     }
                     if canLog {
-                        Toggle(isEarlierDay ? "Also log it to my food for that day" : "Also log it to my food today",
+                        Toggle(isEarlierDay ? "Add to my calories for that day" : "Add to my calories today",
                                isOn: $logIt)
                             .frame(minHeight: 44)
+                        if logIt, let kcal = kcalPerServing {
+                            Stepper(value: $portions, in: 0.5...4, step: 0.5) {
+                                LabeledContent("I had \(portions.formatted()) serving\(portions == 1 ? "" : "s")",
+                                               value: "~\(Int((Double(kcal) * portions).rounded()).formatted()) kcal")
+                            }
+                            .frame(minHeight: 44)
+                        }
                     }
                 } footer: {
                     if canLog {
-                        Text("One portion, from Claude's estimate. Only in your own food log; your calorie target doesn't change.")
+                        Text("Claude's estimate. Only in your own food log; your calorie target doesn't change.")
                             .foregroundStyle(.muted)
                     }
                 }
@@ -96,7 +109,7 @@ struct CookedItSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(changes.isEmpty ? "Mark cooked" : "Update pantry") {
-                        onConfirm(Confirmation(changes: changes, date: date, logIt: canLog && logIt))
+                        onConfirm(Confirmation(changes: changes, date: date, logIt: canLog && logIt, portions: portions))
                         dismiss()
                     }
                     .fontWeight(.semibold)
@@ -194,7 +207,7 @@ private struct ChangeRow: View {
 
 #Preview("Cooked it · unplanned, earlier day · dark") {
     CookedItSheet(changes: PantryDeduction.changes(for: Recipe.samples[0].ingredients, pantry: PantryItem.samples),
-                  when: .pick, canLog: true) { _ in }
+                  when: .pick, kcalPerServing: 650) { _ in }
         .preferredColorScheme(.dark)
 }
 

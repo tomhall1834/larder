@@ -72,6 +72,15 @@ struct Recipe: Identifiable, Hashable, Codable, Sendable {
     /// True if it can go in this slot of the plan.
     func fits(_ slot: MealSlot) -> Bool { meals.contains(slot.mealType) }
 
+    /// "~650 kcal": Claude's estimate for one serving, if it gave one.
+    var kcalText: String? { kcalPerServing.map { "~\($0.formatted()) kcal" } }
+
+    /// "45 min · ~650 kcal", for lists of recipes (LARD-86).
+    var timeAndKcal: String? {
+        let parts = [minutes.map { "\($0) min" }, kcalText].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     /// True for a short idea that still needs its ingredients and method.
     var isOutline: Bool { ingredients.isEmpty || method.isEmpty }
 

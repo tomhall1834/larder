@@ -226,3 +226,10 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - **Remembered on this phone** (UserDefaults, with the other draft options). Not shared with the household yet: that needs a household model change.
 - "Always start with these" is gone, because everything is remembered; what was saved with it is merged in once.
 - **Lighter** is about the meals (about 400 to 550 kcal a dinner serving, "never skimpy"). It changes nobody's calorie target.
+
+## 19. Calories, logging what you eat, and more choice (LARD-86, 4 Dec 2026)
+
+- **Calories a serving** ("~650 kcal") show on recipes, ideas, plan rows, the draft, Swap, Pick a meal and Tonight. Prompts now always ask for an estimate.
+- **Cooked it adds to your calories by default.** The switch is remembered if turned off, and you choose how many servings you had (half steps, up to 4). It's only your own food log, on the day it was eaten, and Undo removes it. Recipes carry no protein, carbs or fat, so only calories count from a cooked meal.
+- **More choice:** 16 cuisines and 11 kinds of meal. Meat, fish and other proteins cycle through either, wanted and left out; left out is a hard rule like Avoid.
+- **The Plan my week sheet keeps its bar:** iOS 27 was tucking Cancel away after a scroll, so minimising is switched off there.

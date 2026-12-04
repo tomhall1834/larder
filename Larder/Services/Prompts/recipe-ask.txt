@@ -14,7 +14,7 @@ This is a short list to choose from. Do not write the recipes: the full recipe i
 - title: short and plain, e.g. "Classic overnight sourdough".
 - pitch: one plain sentence of at most 12 words on how this option differs.
 - minutes: total time, hands-on plus cooking, including any proving or resting.
-- kcal_per_serving: a rough estimate for one serving, or null if you can't estimate it.
+- kcal_per_serving: your best rough estimate for one serving. Always give one for food; null only if there is nothing to estimate.
 - difficulty: "easy", "medium" or "harder".
 - uses: the ids of the kitchen items the option uses, for example ["p1", "p4"]. Only use ids that are on the list.
 - buy: anything it needs that isn't on the list and isn't a staple above, as short names, e.g. ["strong white flour"]. Empty if nothing.

@@ -194,9 +194,9 @@ private struct PlanMealRow: View {
 
     private func note(_ entry: PlanEntry) -> (text: String, colour: Color)? {
         guard let recipe = entry.recipe else { return nil }
-        if entry.cookedAt != nil { return ("Cooked", .accenttext) }
+        if entry.cookedAt != nil { return (["Cooked", recipe.kcalText].compactMap { $0 }.joined(separator: " · "), .accenttext) }
         let need = RecipeMatching.needLine(recipe.ingredients, in: pantry)
-        let time = recipe.minutes.map { "\($0) min" }
+        let time = recipe.timeAndKcal
         let text = [time, need].compactMap { $0 }.joined(separator: " · ")
         return (text, need == "Nothing to buy" ? .muted : .dangertext)
     }

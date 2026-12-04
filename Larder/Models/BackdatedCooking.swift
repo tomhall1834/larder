@@ -36,14 +36,14 @@ enum BackdatedCooking {
         return min(time, now)
     }
 
-    /// One portion of the recipe in the food log, on that day. Nil if Claude gave no calories.
+    /// What was eaten of the recipe in the food log, on that day. Nil if Claude gave no calories.
     /// The calorie target never changes for this; it's only a log entry.
-    static func logEntry(for recipe: Recipe, slot: MealSlot, at date: Date) -> FoodLogEntry? {
-        guard let kcal = recipe.kcalPerServing, kcal > 0 else { return nil }
-        let entry = FoodLogEntry(name: String(recipe.title.prefix(80)), kcal: kcal,
+    static func logEntry(for recipe: Recipe, slot: MealSlot, at date: Date, portions: Double = 1) -> FoodLogEntry? {
+        guard let kcal = recipe.kcalPerServing, kcal > 0, portions > 0 else { return nil }
+        let entry = FoodLogEntry(name: String(recipe.title.prefix(80)), kcal: Int((Double(kcal) * portions).rounded()),
                                  meal: slot.mealType.rawValue,
                                  source: "Cooked it", loggedAt: date)
-        entry.amount = "1 portion"
+        entry.amount = portions == 1 ? "1 portion" : "\(portions.formatted()) portions"
         return entry
     }
 }

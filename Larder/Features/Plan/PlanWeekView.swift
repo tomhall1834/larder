@@ -37,6 +37,7 @@ struct PlanWeekView: View {
             .background(Color.bg)
             .navigationTitle("Plan my week")
             .navigationBarTitleDisplayMode(.inline)
+            .modifier(KeepsNavigationBar())
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
@@ -416,6 +417,17 @@ struct PlanWeekView: View {
     }
 }
 
+/// Stops iOS 27 tucking the bar away on scroll, so Cancel is always there, card after card.
+private struct KeepsNavigationBar: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 27, *) {
+            content.toolbarMinimizationBehavior(.never, for: .navigationBar)
+        } else {
+            content
+        }
+    }
+}
+
 /// Chips that wrap onto as many lines as they need.
 struct FlowChips<Item: Hashable, Chip: View>: View {
     let items: [Item]
@@ -503,11 +515,11 @@ private struct DraftDayCard: View {
                     .font(.system(.headline, design: .rounded, weight: .heavy))
                     .foregroundStyle(.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if let minutes = recipe.minutes {
-                    Text("\(minutes) min")
-                        .font(.subheadline)
-                        .foregroundStyle(.muted)
-                }
+            }
+            if let facts = recipe.timeAndKcal {
+                Text(facts)
+                    .font(.subheadline)
+                    .foregroundStyle(.muted)
             }
             if let reason = day.reason {
                 Text(reason.title)
@@ -598,7 +610,7 @@ private struct SwapSheet: View {
                             if let pitch = option.recipe.pitch {
                                 Text(pitch).font(.subheadline).foregroundStyle(.ink2)
                             }
-                            Text(option.reason.title + (option.recipe.minutes.map { " · \($0) min" } ?? ""))
+                            Text(option.reason.title + (option.recipe.timeAndKcal.map { " · " + $0 } ?? ""))
                                 .font(.caption)
                                 .foregroundStyle(.muted)
                         }
@@ -666,7 +678,8 @@ private struct PickSheet: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(choice.recipe.title).foregroundStyle(.ink)
-                            Text(choice.reason.title + (choice.recipe.fits(target.slot) ? "" : " · not usually a \(target.slot.singular)"))
+                            Text(choice.reason.title + (choice.recipe.timeAndKcal.map { " · " + $0 } ?? "")
+                                 + (choice.recipe.fits(target.slot) ? "" : " · not usually a \(target.slot.singular)"))
                                 .font(.caption).foregroundStyle(.muted)
                         }
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

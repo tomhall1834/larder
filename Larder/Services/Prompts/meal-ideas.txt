@@ -13,7 +13,7 @@ This is a short list to choose from. Do not write the recipes: the full recipe i
 - title: short and plain, e.g. "Chicken, leek & mushroom pie".
 - pitch: one plain sentence of at most 12 words on what it is, e.g. "Creamy pie under puff pastry, using the leeks before they go."
 - minutes: total time, hands-on plus cooking.
-- kcal_per_serving: a rough estimate for one serving, or null if you can't estimate it.
+- kcal_per_serving: your best rough estimate for one serving. Always give one for food; null only if there is nothing to estimate.
 - uses: the ids of the list items the meal uses, for example ["p1", "p4"]. Only use ids that are on the list.
 - buy: anything the meal needs that isn't on the list and isn't a staple above, as short names, e.g. ["puff pastry"]. Empty if nothing.
 - meal_types: every meal it suits, from "breakfast", "lunch", "dinner" and "snack", e.g. ["lunch", "dinner"] for a soup.
