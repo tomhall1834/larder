@@ -48,6 +48,14 @@ enum PantrySorting {
         items.sorted(by: areInIncreasingOrder)
     }
 
+    /// Things to use in the next few days, past their date included (LARD-90), soonest first.
+    static func useSoon(_ items: [PantryItem], within days: Int = 3, now: Date = .now,
+                        calendar: Calendar = .current) -> [PantryItem] {
+        let today = calendar.startOfDay(for: now)
+        guard let limit = calendar.date(byAdding: .day, value: days + 1, to: today) else { return [] }
+        return sorted(items.filter { item in item.useBy.map { $0 < limit } ?? false })
+    }
+
     /// Groups in fixed order (fridge, freezer, cupboard), skipping empty locations.
     /// `search` matches names, case- and diacritic-insensitive.
     static func groups(_ items: [PantryItem],

@@ -6,14 +6,21 @@ struct PendingMove {
     var warnings: [UseByWarning]
 }
 
-/// One day on the Plan tab (LARD-80): breakfast, lunch and dinner rows. Today is highlighted.
+/// One day on the Week tab (LARD-80, LARD-90): breakfast, lunch and dinner, then the day's exercise.
+/// Today is highlighted.
 struct PlanDayCard: View {
     let day: Date
     let isToday: Bool
     /// One per `MealSlot.allCases`, in order.
     let entries: [PlanEntry?]
     let pantry: [PantryItem]
+    /// Recipes Claude is still writing after a swap (LARD-88).
+    var writing: Set<Recipe.ID> = []
+    /// The day's training session, if there's a plan.
+    var exercise: (day: PlannedDay, state: DayState)?
+    var openExercise: (PlannedDay) -> Void = { _ in }
     var open: (PlanEntry) -> Void
+    /// Opens the swap sheet: for an empty meal, to plan one; for a planned one, to swap it.
     var add: (MealSlot) -> Void
     var move: (PlanEntry) -> Void
     /// A meal dropped on a slot. Returns whether it moved.
@@ -45,8 +52,12 @@ struct PlanDayCard: View {
             .padding(.bottom, 4)
 
             ForEach(Array(zip(MealSlot.allCases, entries)), id: \.0) { slot, entry in
-                PlanMealRow(day: day, slot: slot, entry: entry, pantry: pantry,
+                PlanMealRow(day: day, slot: slot, entry: entry, pantry: pantry, writing: writing,
                             open: open, add: add, move: move, drop: drop, eatOut: eatOut, remove: remove)
+            }
+            if let exercise {
+                Divider().overlay(Color.linesoft).padding(.vertical, 2)
+                ExerciseRow(day: exercise.day, state: exercise.state) { openExercise(exercise.day) }
             }
         }
         .padding(14)
@@ -81,6 +92,7 @@ private struct PlanMealRow: View {
     let slot: MealSlot
     let entry: PlanEntry?
     let pantry: [PantryItem]
+    let writing: Set<Recipe.ID>
     var open: (PlanEntry) -> Void
     var add: (MealSlot) -> Void
     var move: (PlanEntry) -> Void
@@ -107,11 +119,25 @@ private struct PlanMealRow: View {
     @ViewBuilder
     private var content: some View {
         if let entry {
-            Button { open(entry) } label: {
-                filled(entry)
-                    .modifier(SlidesBetweenRows(id: entry.id))
-            }
+            HStack(spacing: 4) {
+                Button { open(entry) } label: {
+                    filled(entry)
+                        .modifier(SlidesBetweenRows(id: entry.id))
+                }
                 .buttonStyle(.plain)
+                if entry.cookedAt == nil {
+                    // Swap is one tap from the plan (LARD-88), not only on the recipe.
+                    Button { add(slot) } label: {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.accenttext)
+                            .frame(width: 44, height: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Swap \(day.formatted(.dateTime.weekday(.wide))) \(slot.singular)")
+                }
+            }
                 .draggable(entry.id.uuidString) {
                     Text(entry.title)
                         .font(.subheadline.weight(.semibold))
@@ -119,15 +145,19 @@ private struct PlanMealRow: View {
                         .background(Color.surface, in: .rect(cornerRadius: 10))
                 }
                 .contextMenu {
+                    Button("Swap…", systemImage: "arrow.triangle.2.circlepath") { add(slot) }
                     Button("Move to…", systemImage: "arrow.up.arrow.down") { move(entry) }
                     if entry.recipe != nil {
                         Button("Eating out instead", systemImage: "fork.knife") { eatOut(entry) }
                     }
                     Button("Remove", systemImage: "trash", role: .destructive) { remove(entry) }
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isButton)
                 .accessibilityLabel(label(entry))
                 .accessibilityHint(entry.recipe != nil ? "Opens the recipe" : "")
+                .accessibilityAction { open(entry) }
+                .accessibilityAction(named: "Swap") { add(slot) }
                 .accessibilityAction(named: "Move to…") { move(entry) }
                 .accessibilityAction(named: "Remove") { remove(entry) }
         } else {
@@ -194,6 +224,10 @@ private struct PlanMealRow: View {
 
     private func note(_ entry: PlanEntry) -> (text: String, colour: Color)? {
         guard let recipe = entry.recipe else { return nil }
+        if recipe.isOutline {
+            let state = writing.contains(recipe.id) ? "Writing the recipe…" : "Open to finish the recipe"
+            return ([recipe.timeAndKcal, state].compactMap { $0 }.joined(separator: " · "), .muted)
+        }
         if entry.cookedAt != nil { return (["Cooked", recipe.kcalText].compactMap { $0 }.joined(separator: " · "), .accenttext) }
         let need = RecipeMatching.needLine(recipe.ingredients, in: pantry)
         let time = recipe.timeAndKcal

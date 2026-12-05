@@ -44,6 +44,9 @@ struct IdeasRequest: Sendable {
     var meal: MealType = .dinner
     /// What to use, avoid and aim for this week (LARD-79), for "Plan my week".
     var guide: WeekGuide? = nil
+    /// What they typed when swapping a meal (LARD-89), e.g. "something with salmon" or "a curry".
+    /// Every idea must fit it; it beats the pantry-first rule and the week's guide.
+    var wish: String? = nil
 }
 
 protocol MealIdeasService: Sendable {
@@ -95,6 +98,9 @@ enum IdeasPrompt {
         var parts = ["Food in the kitchen:\n" + (pantryText.isEmpty ? "(nothing)" : pantryText)]
         parts.append("Meal: \(request.meal.rawValue)")
         parts.append("Meals wanted: \(request.count)")
+        if let wish = request.wish?.trimmingCharacters(in: .whitespacesAndNewlines), !wish.isEmpty {
+            parts.append("They asked for: " + String(wish.prefix(maxAskLength)))
+        }
         if let guide = request.guide, !guide.isEmpty {
             parts.append(guide.promptLines.joined(separator: "\n"))
         }
@@ -360,6 +366,15 @@ struct FixtureMealIdeasService: MealIdeasService {
             // Like Claude, only meals for the meal asked for (LARD-79), when any of the three fit.
             let fitting = result.ideas.filter { $0.meals.contains(request.meal) }
             if !fitting.isEmpty { result.ideas = fitting }
+            // A typed swap request (LARD-89): the canned three, named for it, so it shows it was used.
+            if let wish = request.wish, !wish.isEmpty {
+                result.ideas = result.ideas.map { idea in
+                    var copy = idea
+                    copy.id = UUID()
+                    copy.title += " · \(wish)"
+                    return copy
+                }
+            }
             // An asked-for meal (LARD-78): the canned three, marked as options, with a difficulty.
             if request.ask != nil {
                 let levels = ["Easy", "Medium", "Harder"]

@@ -23,12 +23,17 @@ struct PantryView: View {
     @AppStorage("pantry.useHintSeen") private var hintSeen = false
 
     private var filter: StorageLocation? { StorageLocation(rawValue: filterRaw) }
-    private var groups: [PantryGroup] { PantrySorting.groups(store.pantry, location: filter, search: search) }
+    /// "Use soon" (LARD-90): only things to use in the next 3 days, wherever they are.
+    private var soonOnly: Bool { filterRaw == "soon" }
+    private var soonItems: [PantryItem] { PantrySorting.useSoon(store.pantry) }
+    private var groups: [PantryGroup] {
+        PantrySorting.groups(soonOnly ? soonItems : store.pantry, location: filter, search: search)
+    }
 
     var body: some View {
         content
             .background(Color.bg)
-            .navigationTitle("Pantry")
+            .navigationTitle("Larder")
             .searchable(text: $search, prompt: "Search \(store.pantry.count) items")
             .toolbar {
                 addMenu
@@ -163,7 +168,10 @@ struct PantryView: View {
     private var filterChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                chip("All", count: nil, selected: filter == nil) { filterRaw = "" }
+                chip("All", count: nil, selected: filterRaw.isEmpty) { filterRaw = "" }
+                if !soonItems.isEmpty || soonOnly {
+                    chip("Use soon", count: soonItems.count, selected: soonOnly, urgent: true) { filterRaw = "soon" }
+                }
                 ForEach(StorageLocation.allCases) { location in
                     chip(location.title, count: store.pantry.filter { $0.location == location }.count,
                          selected: filter == location) { filterRaw = location.rawValue }
@@ -175,11 +183,12 @@ struct PantryView: View {
         .background(Color.bg)
     }
 
-    private func chip(_ title: String, count: Int?, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func chip(_ title: String, count: Int?, selected: Bool, urgent: Bool = false,
+                      action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(count.map { "\(title) \($0)" } ?? title)
-                .font(.subheadline.weight(selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Color.onaccent : Color.ink)
+                .font(.subheadline.weight(selected || urgent ? .semibold : .regular))
+                .foregroundStyle(selected ? Color.onaccent : urgent ? Color.warntext : Color.ink)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
                 .background(selected ? Color.hero : Color.surface, in: .capsule)
@@ -323,7 +332,7 @@ struct PantryView: View {
 
     private var emptyState: some View {
         ContentUnavailableView {
-            Label("Nothing in the pantry yet", systemImage: "refrigerator")
+            Label("Nothing in the larder yet", systemImage: "refrigerator")
         } description: {
             Text("Scan your fridge, freezer or cupboard, or add things by hand.")
         } actions: {

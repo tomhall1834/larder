@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// Where a screen opened from the plan should put a meal: a day and slot.
-struct PlanTarget: Hashable {
+struct PlanTarget: Hashable, Identifiable {
     var day: Date
     var slot: MealSlot
+    var id: Self { self }
 }
 
 /// Opens a recipe, from an idea or from the plan.

@@ -594,10 +594,34 @@ private struct SwapSheet: View {
     @State private var options: [(recipe: Recipe, reason: DraftReason)] = []
     @State private var loading = false
     @State private var error: String?
+    @State private var wish = ""
+    @FocusState private var typing: Bool
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    HStack(spacing: 8) {
+                        Image(systemName: "text.bubble")
+                            .foregroundStyle(.muted)
+                            .accessibilityHidden(true)
+                        TextField("What do you fancy?", text: $wish)
+                            .focused($typing)
+                            .submitLabel(.go)
+                            .onSubmit(ask)
+                            .foregroundStyle(.ink)
+                        if !wish.trimmingCharacters(in: .whitespaces).isEmpty {
+                            Button("Ask", action: ask)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.accenttext)
+                                .buttonStyle(.borderless)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .disabled(loading)
+                        }
+                    }
+                } footer: {
+                    Text("Say what you fancy for this one, like “fish and chips” or “something veggie”.")
+                }
                 ForEach(options, id: \.recipe.id) { option in
                     Button {
                         choose(option.recipe, option.reason)
@@ -646,6 +670,26 @@ private struct SwapSheet: View {
                 }
                 loading = false
             }
+        }
+    }
+
+    /// Replaces the options with three from Claude that fit what they typed (LARD-89).
+    private func ask() {
+        let text = wish.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !loading else { return }
+        typing = false
+        loading = true
+        error = nil
+        options = []
+        Task {
+            switch await model.newAlternatives(for: target, wish: text) {
+            case .success(let fresh):
+                options = fresh.prefix(3).map { (recipe: $0, reason: DraftReason.new) }
+                if fresh.isEmpty { error = "Claude couldn't find anything for that. Try different words." }
+            case .failure(let failure):
+                error = failure.message
+            }
+            loading = false
         }
     }
 }

@@ -10,6 +10,7 @@ struct RecipeView: View {
     @Environment(\.modelContext) private var privateContext
     @Environment(HealthModel.self) private var health
     @Environment(IdeasModel.self) private var ideasModel
+    @Environment(\.dismiss) private var dismiss
     /// The full recipe, once fetched for a short idea (LARD-72).
     @State private var full: Recipe?
     @State private var detailError: String?
@@ -85,8 +86,11 @@ struct RecipeView: View {
                 }
             }
         }
-        .navigationDestination(item: $swapping) { target in
-            IdeasView(target: target)
+        // Swaps straight away (LARD-88); this meal has gone from the plan, so go back to it.
+        .sheet(item: $swapping, onDismiss: {
+            if route.planEntry != nil, entry == nil { dismiss() }
+        }) { target in
+            MealSwapSheet(target: target, current: entry)
         }
         .sheet(item: $cooking) { item in
             CookedItSheet(changes: item.changes,
@@ -207,7 +211,14 @@ struct RecipeView: View {
         guard recipe.isOutline else { return }
         detailError = nil
         do throws(MealIdeasError) {
-            full = try await ideasModel.fullRecipe(route.recipe, pantry: store.pantry)
+            var loaded = try await ideasModel.fullRecipe(recipe, pantry: store.pantry)
+            // A short idea swapped into the plan (LARD-88): keep the full recipe there too.
+            if let planned = entry?.recipe, planned.isOutline {
+                loaded.id = planned.id
+                try? store.updateRecipe(loaded)
+                _ = try? store.updateShoppingFromPlan()
+            }
+            full = loaded
         } catch {
             detailError = error.message
         }

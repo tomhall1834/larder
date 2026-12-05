@@ -298,18 +298,22 @@ final class WeekDraftModel {
                                  exclude: context.exclude, guide: context.guide, now: now)
     }
 
-    /// Three new ideas from Claude for a swap, when nothing known is left.
-    func newAlternatives(for key: DraftKey) async -> Result<[Recipe], MealIdeasError> {
+    /// Three new ideas from Claude for a swap, when nothing known is left, or for what the person
+    /// typed (LARD-89). A typed request is their call, so the guide and meal rules don't filter it.
+    func newAlternatives(for key: DraftKey, wish: String? = nil) async -> Result<[Recipe], MealIdeasError> {
         let taken = days.compactMap { $0.recipe?.title } + context.spare.map(\.title)
+        let wish = wish?.trimmingCharacters(in: .whitespacesAndNewlines)
         let request = IdeasRequest(pantry: context.pantry, servings: options.servings, filters: [.useItUp],
                                    alreadySuggested: taken + context.excludeTitles, count: 3,
-                                   meal: key.slot.mealType, guide: context.guide)
+                                   meal: key.slot.mealType, guide: context.guide,
+                                   wish: wish?.isEmpty == false ? wish : nil)
         do throws(MealIdeasError) {
             let result = try await service.ideas(for: request) { _ in }
             let fresh = result.ideas.filter { idea in
                 let title = WeekDrafter.key(idea.title)
-                return WeekDrafter.suits(idea, key.slot) && !context.guide.avoids(idea, pantry: context.pantry)
-                    && !context.exclude.contains(title)
+                let fits = request.wish != nil
+                    || (WeekDrafter.suits(idea, key.slot) && !context.guide.avoids(idea, pantry: context.pantry))
+                return fits && !context.exclude.contains(title)
                     && !days.contains { $0.recipe.map { WeekDrafter.key($0.title) } == title }
             }
             context.spare += fresh

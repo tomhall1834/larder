@@ -1,11 +1,17 @@
 import SwiftData
 import SwiftUI
 
-/// Today, as in the design: calories left against the daily target, activity from
-/// Apple Health (for information only: it doesn't add to the target), macros, and what's logged.
-/// Unfolded, the logged list sits beside the numbers.
+/// Today, the home tab (LARD-90): calories left against the daily target, activity from
+/// Apple Health (for information only: it doesn't add to the target), macros, today's meals and
+/// session, and what's logged. Unfolded, the plan and the logged list sit beside the numbers.
 struct TodayView: View {
     @Environment(HealthModel.self) private var health
+    @Environment(HouseholdStore.self) private var store
+    @Environment(MealSwapModel.self) private var swap
+    @SceneStorage("today.showingSettings") private var showingSettings = false
+    @State private var route: RecipeRoute?
+    @State private var swapping: PlanTarget?
+    @State private var exerciseDate: Date?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The ring grows with the text inside it, up to a size that still fits the folded Duo.
@@ -34,13 +40,14 @@ struct TodayView: View {
                     header
                     if sizeClass == .regular {
                         HStack(alignment: .top, spacing: 20) {
-                            VStack(alignment: .leading, spacing: 14) { ringCard; tiles; macros }
-                            VStack(alignment: .leading, spacing: 14) { loggedList; progressLink; note }
+                            VStack(alignment: .leading, spacing: 14) { ringCard; tiles; macros; progressLink }
+                            VStack(alignment: .leading, spacing: 14) { todayPlan; loggedList; note }
                         }
                     } else {
                         ringCard
                         tiles
                         macros
+                        todayPlan
                         loggedList
                         progressLink
                         note
@@ -54,6 +61,12 @@ struct TodayView: View {
             .refreshable { await health.refresh() }
             .sheet(isPresented: $showingGoal) { GoalView() }
             .sheet(isPresented: $showingLog) { LogFoodView() }
+            .sheet(isPresented: $showingSettings) { SettingsView() }
+            .sheet(item: $swapping) { target in
+                MealSwapSheet(target: target, current: PlanMoves.entry(store.plan, day: target.day, slot: target.slot))
+            }
+            .navigationDestination(item: $route) { RecipeView(route: $0) }
+            .navigationDestination(item: $exerciseDate) { TrainingDayScreen(date: $0) }
         }
         .task { await health.refresh() }
         .onChange(of: scenePhase) { _, phase in
@@ -92,6 +105,11 @@ struct TodayView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(goal == nil ? "Set your goal" : "Edit your goal")
+            Button { showingSettings = true } label: {
+                HeaderIcon(systemName: "gearshape")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
         }
     }
 
@@ -100,6 +118,20 @@ struct TodayView: View {
         case .unavailable: "Apple Health isn't available"
         case .notAsked: "Apple Health not connected"
         case .asked: health.snapshot.isEmpty ? "No Apple Health data yet" : "Apple Health connected"
+        }
+    }
+
+    // MARK: Today's plan
+
+    private var todayPlan: some View {
+        let today = Calendar.current.startOfDay(for: .now)
+        return WithTraining(dates: [today]) { training in
+            TodayPlanCard(entries: MealSlot.allCases.map { PlanMoves.entry(store.plan, day: today, slot: $0) },
+                          pantry: store.pantry, writing: swap.writing,
+                          exercise: training.day(on: today).map { ($0, training.state(for: $0)) },
+                          open: { entry in if let recipe = entry.recipe { route = RecipeRoute(recipe: recipe, planEntry: entry.id) } },
+                          swap: { swapping = PlanTarget(day: today, slot: $0) },
+                          openExercise: { exerciseDate = $0.date })
         }
     }
 
@@ -329,7 +361,7 @@ struct TodayView: View {
         Task { await health.remove(healthID: healthID) }
     }
 
-    /// Progress is also on the Train tab; the design reaches it from Today too.
+    /// Progress is also on the Week tab; the design reaches it from Today too.
     private var progressLink: some View {
         NavigationLink {
             ProgressScreen()
@@ -374,6 +406,8 @@ struct TodayView: View {
     TodayView()
         .environment(HealthModel.preview())
         .environment(HouseholdStore.preview(withPlan: true))
+        .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.light)
 }
@@ -382,6 +416,8 @@ struct TodayView: View {
     TodayView()
         .environment(HealthModel.preview())
         .environment(HouseholdStore.preview(withPlan: true))
+        .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
 }
@@ -390,6 +426,7 @@ struct TodayView: View {
     TodayView()
         .environment(HealthModel.preview(HealthSnapshot()))
         .environment(HouseholdStore.preview())
+        .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
         .modelContainer(PrivateStore.preview(withGoal: false, withLogs: false))
 }
 
@@ -416,6 +453,8 @@ private struct MealThumbnail: View {
     TodayView()
         .environment(HealthModel.preview())
         .environment(HouseholdStore.preview(withPlan: true))
+        .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
         .modelContainer(PrivateStore.preview())
         .dynamicTypeSize(.accessibility5)
 }

@@ -32,7 +32,7 @@ Put these in the asset catalogue as colour sets with Any and Dark appearances.
 - Body: **Inter**, or the system font (SF Pro).
 
 ## Patterns
-- Bottom tabs: Kitchen, Plan, Shop, Today, Train.
+- Bottom tabs (LARD-90): Today (home), Week, Larder, Shop. The Kitchen and Train tabs were folded into these on 5 Dec 2026.
 - Use-by labels: red for urgent, amber for soon, blue tint for fine.
 - Touch targets are at least 44 pt.
 

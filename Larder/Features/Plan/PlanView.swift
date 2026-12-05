@@ -1,18 +1,26 @@
+import SwiftData
 import SwiftUI
 
-/// The week plan (LARD-80): a card per day, today first, each with breakfast, lunch and dinner.
-/// Drag a meal or use Move to. Unfolded, meal ideas sit alongside.
+/// The Week tab (LARD-80, LARD-90): a card per day, today first, each with breakfast, lunch, dinner
+/// and the day's exercise. Swap any meal in one tap, drag a meal or use Move to. Unfolded, meal ideas
+/// sit alongside.
 struct PlanView: View {
     @Environment(HouseholdStore.self) private var store
+    @Environment(MealSwapModel.self) private var swap
+    @Environment(\.modelContext) private var privateContext
+    @Query(sort: \FitnessPlanRecord.createdAt, order: .reverse) private var trainingPlans: [FitnessPlanRecord]
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.openTab) private var openTab
     @Environment(ShoppingReminders.self) private var reminders
     @SceneStorage("plan.earlier") private var showingEarlier = false
 
     @State private var route: RecipeRoute?
-    @State private var ideasTarget: PlanTarget?
     @State private var showingIdeas = false
-    @State private var choosingFor: DraftKey?
+    /// The meal being swapped or planned (LARD-88).
+    @State private var swapping: PlanTarget?
+    @State private var exerciseDate: Date?
+    @SceneStorage("week.showingProgress") private var showingProgress = false
+    @State private var confirmingRestart = false
     /// The meal being moved with "Move to…" (LARD-80).
     @State private var moving: PlanEntry?
     @State private var pendingMove: PendingMove?
@@ -40,8 +48,9 @@ struct PlanView: View {
             .background(Color.bg)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(item: $route) { RecipeView(route: $0) }
-            .navigationDestination(item: $ideasTarget) { IdeasView(target: $0) }
             .navigationDestination(isPresented: $showingIdeas) { IdeasView() }
+            .navigationDestination(item: $exerciseDate) { TrainingDayScreen(date: $0) }
+            .navigationDestination(isPresented: $showingProgress) { ProgressScreen() }
         }
         #if DEBUG
         .task {
@@ -80,7 +89,7 @@ struct PlanView: View {
         let days = WeekPlan.days()
         let plan = store.plan
         let missed = PlanMoves.missed(plan)
-        return ScrollView {
+        return WithTraining(dates: days) { training in ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 header(days)
                 if let first = missed.first {
@@ -95,8 +104,11 @@ struct PlanView: View {
                     PlanDayCard(day: day, isToday: Calendar.current.isDateInToday(day),
                                 entries: MealSlot.allCases.map { PlanMoves.entry(plan, day: day, slot: $0) },
                                 pantry: store.pantry,
+                                writing: swap.writing,
+                                exercise: training.day(on: day).map { ($0, training.state(for: $0)) },
+                                openExercise: { exerciseDate = $0.date },
                                 open: { entry in if let recipe = entry.recipe { route = RecipeRoute(recipe: recipe, planEntry: entry.id) } },
-                                add: { slot in choosingFor = DraftKey(day: day, slot: slot) },
+                                add: { slot in swapping = PlanTarget(day: day, slot: slot) },
                                 move: { entry in moving = entry },
                                 drop: { id, slot in
                                     guard let entry = plan.first(where: { $0.id == id }) else { return false }
@@ -107,7 +119,7 @@ struct PlanView: View {
                                 eatOut: { entry in change { try store.skip(day: entry.day, slot: entry.slot) } },
                                 remove: { entry in change { try store.removePlanEntry(entry.id) } })
                 }
-                Text("Drag a meal to another day or meal, or touch and hold it for Move to.")
+                Text("Tap the arrows to swap a meal. Drag a meal to another day, or touch and hold it for Move to. Workouts are recorded by your Apple Watch.")
                     .font(.footnote)
                     .foregroundStyle(.muted)
                     .padding(.horizontal, 4)
@@ -130,14 +142,11 @@ struct PlanView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
             .environment(\.planRows, planRows)
-        }
+        } }
         .scrollContentBackground(.hidden)
         .safeAreaInset(edge: .bottom) { shoppingButton }
-        .confirmationDialog(choosingFor.map { "\($0.day.formatted(.dateTime.weekday(.wide))) \($0.slot.singular)" } ?? "",
-                            isPresented: Binding(get: { choosingFor != nil }, set: { if !$0 { choosingFor = nil } }),
-                            titleVisibility: .visible, presenting: choosingFor) { key in
-            Button("Ideas from my pantry") { ideasTarget = PlanTarget(day: key.day, slot: key.slot) }
-            Button("Eating out or takeaway") { change { try store.skip(day: key.day, slot: key.slot) } }
+        .sheet(item: $swapping) { target in
+            MealSwapSheet(target: target, current: PlanMoves.entry(store.plan, day: target.day, slot: target.slot))
         }
         .sheet(item: $moving) { entry in
             MoveMealSheet(entry: entry, days: days, plan: store.plan, pantry: store.pantry) { moves in
@@ -156,13 +165,22 @@ struct PlanView: View {
 
     private func header(_ days: [Date]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("This week")
-                    .font(.larderTitle)
-                    .foregroundStyle(.ink)
-                Text("For 2 · \(WeekPlan.rangeText(days))")
-                    .font(.subheadline)
-                    .foregroundStyle(.muted)
+            ScreenHeader {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("This week")
+                        .font(.larderTitle)
+                        .foregroundStyle(.ink)
+                    Text("For 2 · \(WeekPlan.rangeText(days))")
+                        .font(.subheadline)
+                        .foregroundStyle(.muted)
+                }
+            } actions: {
+                Button { showingProgress = true } label: {
+                    HeaderIcon(systemName: "chart.line.uptrend.xyaxis")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Progress")
+                trainingMenu
             }
             Button { planningWeek = true } label: {
                 Label("Plan my week", systemImage: "wand.and.stars")
@@ -174,6 +192,30 @@ struct PlanView: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Drafts the week's meals for you to check before they go in the plan")
+        }
+    }
+
+    /// Training settings, from the old Train tab (LARD-90).
+    private var trainingMenu: some View {
+        let current = trainingPlans.first
+        let sessions = current?.sessionsPerWeek ?? TrainingPlanner.defaultSessions
+        return Menu {
+            Picker("Sessions a week", selection: Binding(get: { sessions }, set: {
+                TrainingRecords.setSessions($0, restart: false, current: current, context: privateContext)
+            })) {
+                ForEach(TrainingPlanner.sessionChoices, id: \.self) { Text("\($0) sessions a week").tag($0) }
+            }
+            Button("Start training again from week 1", systemImage: "arrow.counterclockwise") { confirmingRestart = true }
+        } label: {
+            HeaderIcon(systemName: "figure.strengthtraining.traditional")
+        }
+        .accessibilityLabel("Training settings")
+        .confirmationDialog("Start the training plan again from week 1?", isPresented: $confirmingRestart, titleVisibility: .visible) {
+            Button("Start again") {
+                TrainingRecords.setSessions(sessions, restart: true, current: current, context: privateContext)
+            }
+        } message: {
+            Text("Sets go back to the easier week 1 amounts. Workouts you've done stay in Apple Health.")
         }
     }
 
@@ -310,6 +352,8 @@ private struct DefrostLabelStyle: LabelStyle {
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(HealthModel.preview())
         .environment(ShoppingReminders())
+        .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
+        .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.light)
 }
 
@@ -319,5 +363,7 @@ private struct DefrostLabelStyle: LabelStyle {
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(HealthModel.preview())
         .environment(ShoppingReminders())
+        .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
+        .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
 }

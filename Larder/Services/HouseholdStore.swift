@@ -256,6 +256,14 @@ final class HouseholdStore {
         try save()
     }
 
+    /// Fills in a planned recipe in place (LARD-88): the full recipe for a short idea that was swapped
+    /// in straight away. The plan entry keeps its id. Does nothing if the recipe is no longer saved.
+    func updateRecipe(_ recipe: Recipe) throws {
+        guard let entity: RecipeEntity = fetchOne("Recipe", id: recipe.id) else { return }
+        entity.apply(recipe)
+        try save()
+    }
+
     /// Thumbs up, down, or nil to clear (LARD-75). Set on every saved copy of the meal
     /// (same title), so it reads the same whichever day it was planned on.
     func setRating(_ rating: MealRating?, for recipe: Recipe) throws {
