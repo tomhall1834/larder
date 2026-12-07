@@ -17,6 +17,7 @@ struct ProgressScreen: View {
     @Query(sort: \GoalRecord.createdAt, order: .reverse) private var goals: [GoalRecord]
     @Query(sort: \FitnessPlanRecord.createdAt, order: .reverse) private var plans: [FitnessPlanRecord]
     @Query private var marks: [SessionMark]
+    @Query private var changes: [SessionChange]
     @Query private var entries: [FoodLogEntry]
     @SceneStorage("progress.tab") private var tab: Tab = .weight
 
@@ -211,7 +212,7 @@ struct ProgressScreen: View {
         let vsTarget = goal.flatMap { ProgressStats.intakeVsTarget(intake.filter { $0.date >= start }, targetKcal: $0.dailyTargetKcal) }
         let plan = plans.first
         let workouts = ProgressStats.workoutsDone(planStart: max(plan?.startDate ?? now, start),
-                                                  sessions: plan?.sessionsPerWeek ?? TrainingPlanner.defaultSessions,
+                                                  setup: TrainingSetup(plans: plans, changes: changes),
                                                   workouts: health.snapshot.workouts, marked: Set(marks.map(\.day)))
         let active = health.snapshot.dailyActive.filter { $0.date >= start && $0.value > 0 }.map(\.value)
         return VStack(spacing: 0) {

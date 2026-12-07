@@ -94,7 +94,7 @@ final class FoodLogEntry {
 /// the Core Data household store (docs/decisions.md, section 4).
 enum PrivateStore {
     static let cloudKitContainerID = "iCloud.com.tommyhall.Larder.Private"
-    static let schema = Schema([GoalRecord.self, FoodLogEntry.self, Usual.self, FitnessPlanRecord.self, SessionMark.self])
+    static let schema = Schema([GoalRecord.self, FoodLogEntry.self, Usual.self, FitnessPlanRecord.self, SessionMark.self, SessionChange.self])
 
     @MainActor
     static func makeContainer(inMemory: Bool = false) -> ModelContainer {

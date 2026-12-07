@@ -49,16 +49,15 @@ struct WatchGlance: Codable, Equatable, Sendable {
 
     /// Builds today's glance. Pure, so it's tested.
     static func make(now: Date = .now, targetKcal: Int?, eatenKcal: Int,
-                     planStart: Date?, sessionsPerWeek: Int?, marked: Set<Date>, workouts: [WorkoutRecord],
+                     planStart: Date?, setup: TrainingSetup?, marked: Set<Date>, workouts: [WorkoutRecord],
                      calendar: Calendar = TrainingPlanner.calendar) -> WatchGlance {
         let day = calendar.startOfDay(for: now)
         var session: SessionKind?
         var status = SessionStatus.rest
         var week = 1
-        if let planStart, let sessionsPerWeek {
+        if let planStart, let setup {
             week = TrainingPlanner.weekNumber(planStart: planStart, on: now, calendar: calendar)
-            let days = TrainingPlanner.adjusted(TrainingPlanner.week(containing: now, sessions: sessionsPerWeek, calendar: calendar),
-                                                workouts: workouts, marked: marked, today: now, calendar: calendar)
+            let days = setup.adjustedWeek(containing: now, workouts: workouts, marked: marked, today: now, calendar: calendar)
             if let today = days.first(where: { calendar.isDate($0.date, inSameDayAs: now) }) {
                 session = today.kind
                 if today.kind.isRest {

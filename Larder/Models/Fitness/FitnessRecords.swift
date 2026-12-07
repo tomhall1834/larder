@@ -9,11 +9,60 @@ final class FitnessPlanRecord {
     /// The plan's week 1 starts the Monday of this date.
     var startDate: Date = Date.now
     var sessionsPerWeek: Int = TrainingPlanner.defaultSessions
+    /// Days they can train, Monday = 0 to Sunday = 6, as "0123456" (LARD-92).
+    var trainingDays: String = "0123456"
+    var includesHIIT: Bool = true
 
     init(startDate: Date = .now, sessionsPerWeek: Int = TrainingPlanner.defaultSessions) {
         createdAt = .now
         self.startDate = startDate
         self.sessionsPerWeek = sessionsPerWeek
+    }
+
+    convenience init(startDate: Date, preferences: TrainingPreferences) {
+        self.init(startDate: startDate, sessionsPerWeek: preferences.sessions)
+        trainingDays = preferences.daysText
+        includesHIIT = preferences.includesHIIT
+    }
+
+    var preferences: TrainingPreferences {
+        TrainingPreferences(sessions: sessionsPerWeek, days: TrainingPreferences.days(from: trainingDays), includesHIIT: includesHIIT)
+    }
+}
+
+/// A day's session the person chose themselves, instead of the plan's (LARD-92). The newest for a
+/// day wins; "back to the plan" deletes them.
+@Model
+final class SessionChange {
+    /// Start of the day.
+    var day: Date = Date.now
+    var kindRaw: String = SessionKind.rest.rawValue
+    var changedAt: Date = Date.now
+
+    init(day: Date, kind: SessionKind, calendar: Calendar = TrainingPlanner.calendar) {
+        self.day = calendar.startOfDay(for: day)
+        kindRaw = kind.rawValue
+        changedAt = .now
+    }
+
+    var kind: SessionKind? { SessionKind(rawValue: kindRaw) }
+}
+
+extension TrainingSetup {
+    /// The setup from every plan record (each one's settings apply from the day it was saved) and
+    /// the person's changes.
+    init(plans: [FitnessPlanRecord], changes: [SessionChange], calendar: Calendar = TrainingPlanner.calendar) {
+        var map: [Date: SessionKind] = [:]
+        for change in changes.sorted(by: { $0.changedAt < $1.changedAt }) {
+            if let kind = change.kind { map[change.day] = kind }
+        }
+        // Several saves on one day: the newest wins.
+        var byDay: [Date: (at: Date, preferences: TrainingPreferences)] = [:]
+        for plan in plans {
+            let day = calendar.startOfDay(for: plan.createdAt)
+            if byDay[day].map({ $0.at <= plan.createdAt }) ?? true { byDay[day] = (plan.createdAt, plan.preferences) }
+        }
+        self.init(history: byDay.map { Era(from: $0.key, preferences: $0.value.preferences) }, changes: map)
     }
 }
 

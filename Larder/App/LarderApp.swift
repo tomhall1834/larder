@@ -40,10 +40,10 @@ struct LarderApp: App {
     }
 }
 
-/// Four tabs (LARD-90): Today (home: tracking, health, today's meals and session), Week (meals and
-/// exercise for each day), Larder (what's in) and Shop.
+/// Five tabs (LARD-90, LARD-92): Today (home: tracking, health, today's meals and session), Week (meals
+/// and exercise for each day), Larder (what's in), Shop, and Fitness (the training plan and its settings).
 struct RootView: View {
-    static let tabs = ["today", "week", "larder", "shop"]
+    static let tabs = ["today", "week", "larder", "shop", "fitness"]
 
     // SceneStorage keeps the selected tab across fold/unfold and relaunch.
     @SceneStorage("root.tab") private var tab = "today"
@@ -63,6 +63,7 @@ struct RootView: View {
                 NavigationStack { PantryView() }.modifier(RealWidth(sizeClass))
             }
             Tab("Shop", systemImage: "cart", value: "shop") { ShoppingView().modifier(RealWidth(sizeClass)) }
+            Tab("Fitness", systemImage: "figure.run", value: "fitness") { FitnessView().modifier(RealWidth(sizeClass)) }
         }
         .environment(\.horizontalSizeClass, .compact)
         .tint(.accent)
@@ -84,20 +85,14 @@ struct RootView: View {
     /// The tab for a name, old names included.
     static func tab(for name: String) -> String {
         switch name {
-        case "plan", "train": "week"
+        case "plan": "week"
+        case "train": "fitness"
         case "kitchen": "today"
         case "pantry": "larder"
         default: tabs.contains(name) ? name : "today"
         }
     }
 
-    private func placeholder(_ title: String) -> some View {
-        Text(title)
-            .font(.larderSection)
-            .foregroundStyle(.ink)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.bg)
-    }
 }
 
 #Preview("Root · light") {
@@ -130,6 +125,6 @@ private struct RealWidth: ViewModifier {
 }
 
 extension EnvironmentValues {
-    /// Switches the root tab ("today", "week", "larder", "shop"), e.g. "Build shopping list" on the Week tab.
+    /// Switches the root tab ("today", "week", "larder", "shop", "fitness"), e.g. "Build shopping list" on the Week tab.
     @Entry var openTab: @MainActor (String) -> Void = { _ in }
 }

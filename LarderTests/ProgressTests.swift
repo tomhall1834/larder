@@ -113,7 +113,7 @@ struct ProgressTests {
         let planStart = calendar.date(byAdding: .weekOfYear, value: -1, to: TrainingPlanner.weekStart(for: now))!
         let workouts = [WorkoutRecord(start: planStart.addingTimeInterval(8 * 3600), minutes: 30, activity: .strength)]
         // Last week: 5 sessions. This week Mon–Thu: strength, walk, HIIT (rest Thu).
-        let result = ProgressStats.workoutsDone(planStart: planStart, sessions: 5, workouts: workouts, marked: [], now: now, calendar: calendar)
+        let result = ProgressStats.workoutsDone(planStart: planStart, setup: TrainingSetup(sessions: 5), workouts: workouts, marked: [], now: now, calendar: calendar)
         #expect(result.done == 1 && result.of == 8)
     }
 }

@@ -11,7 +11,7 @@ struct WatchGlanceTests {
     func glance(now: Date? = nil, target: Int? = 1890, eaten: Int = 490, sessions: Int? = 5,
                 marked: Set<Date> = [], workouts: [WorkoutRecord] = []) -> WatchGlance {
         WatchGlance.make(now: now ?? tuesday, targetKcal: target, eatenKcal: eaten,
-                         planStart: sessions == nil ? nil : planStart, sessionsPerWeek: sessions,
+                         planStart: sessions == nil ? nil : planStart, setup: sessions.map { TrainingSetup(sessions: $0) },
                          marked: marked, workouts: workouts, calendar: calendar)
     }
 

@@ -103,7 +103,7 @@ import Testing
         let cal = TrainingPlanner.calendar
         let saturday = cal.date(from: DateComponents(year: 2026, month: 12, day: 5))!
         let dates = (0..<7).map { cal.date(byAdding: .day, value: $0, to: saturday)! }
-        let schedule = TrainingSchedule(dates: dates, sessions: 5, planStart: saturday, workouts: [], marked: [],
+        let schedule = TrainingSchedule(dates: dates, setup: TrainingSetup(sessions: 5), planStart: saturday, workouts: [], marked: [],
                                         today: saturday, calendar: cal)
         #expect(dates.allSatisfy { schedule.day(on: $0, calendar: cal) != nil })
         // Monday 7 December starts a new week with strength.
@@ -122,7 +122,7 @@ import Testing
     @Test func oldTabNamesOpenTheirNewHome() {
         #expect(RootView.tab(for: "kitchen") == "today")
         #expect(RootView.tab(for: "plan") == "week")
-        #expect(RootView.tab(for: "train") == "week")
+        #expect(RootView.tab(for: "train") == "fitness")
         #expect(RootView.tab(for: "shop") == "shop")
         #expect(RootView.tab(for: "nonsense") == "today")
     }

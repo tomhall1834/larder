@@ -33,6 +33,7 @@ Put these in the asset catalogue as colour sets with Any and Dark appearances.
 
 ## Patterns
 - Bottom tabs (LARD-90): Today (home), Week, Larder, Shop. The Kitchen and Train tabs were folded into these on 5 Dec 2026.
+- Fitness tab (LARD-92, 7 Dec 2026): this week and next week, and the plan settings (sessions a week, days you can train, HIIT on or off) with Rebuild my plan. Exercise still shows on Today and Week. Each tab's main action is a full-width bar pinned above the tab bar (Today: Log food, LARD-91).
 - Use-by labels: red for urgent, amber for soon, blue tint for fine.
 - Touch targets are at least 44 pt.
 

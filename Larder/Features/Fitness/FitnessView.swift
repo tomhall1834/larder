@@ -1,0 +1,283 @@
+import SwiftData
+import SwiftUI
+
+/// The Fitness tab (LARD-92): this week's and next week's sessions, and the plan's settings — sessions a
+/// week, the days you can train, HIIT on or off — with a button to rebuild the plan from them. Any
+/// day from today on can be changed by hand (also from Today and Week). Unfolded, the settings sit
+/// beside the weeks. Training stays private to this phone (CLAUDE.md).
+struct FitnessView: View {
+    @Environment(HealthModel.self) private var health
+    @Environment(\.modelContext) private var context
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Query(sort: \FitnessPlanRecord.createdAt, order: .reverse) private var plans: [FitnessPlanRecord]
+    @Query private var changes: [SessionChange]
+    @SceneStorage("fitness.showingProgress") private var showingProgress = false
+    @State private var openDate: Date?
+    /// Settings being edited; nil until changed, so it always starts from what's saved.
+    @State private var draft: TrainingPreferences?
+    @State private var confirmingRebuild = false
+    @State private var confirmingRestart = false
+    @State private var rebuilt = false
+
+    private var record: FitnessPlanRecord? { plans.first }
+    private var saved: TrainingPreferences { record?.preferences ?? .standard }
+    private var editing: TrainingPreferences { draft ?? saved }
+    private var calendar: Calendar { TrainingPlanner.calendar }
+    private var thisWeek: [Date] { days(from: TrainingPlanner.weekStart(for: .now)) }
+    private var nextWeek: [Date] {
+        days(from: calendar.date(byAdding: .day, value: 7, to: TrainingPlanner.weekStart(for: .now)) ?? .now)
+    }
+    private var changesAhead: Int {
+        let today = calendar.startOfDay(for: .now)
+        return Set(changes.filter { $0.day >= today }.map(\.day)).count
+    }
+    private var canRebuild: Bool { editing != saved || changesAhead > 0 }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    header
+                    if sizeClass == .regular {
+                        HStack(alignment: .top, spacing: 20) {
+                            VStack(alignment: .leading, spacing: 14) { weeks }
+                            VStack(alignment: .leading, spacing: 14) { settings }
+                        }
+                    } else {
+                        weeks
+                        settings
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+            }
+            .background(Color.bg)
+            .toolbar(.hidden, for: .navigationBar)
+            .refreshable { await health.refresh() }
+            .navigationDestination(item: $openDate) { TrainingDayScreen(date: $0) }
+            .navigationDestination(isPresented: $showingProgress) { ProgressScreen() }
+        }
+        .task { await health.refresh() }
+    }
+
+    private func days(from start: Date) -> [Date] {
+        (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        ScreenHeader {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Fitness")
+                    .font(.larderTitle)
+                    .foregroundStyle(.ink)
+                Text("Week \(TrainingPlanner.weekNumber(planStart: record?.startDate ?? .now, on: .now)) · \(saved.sessions) sessions a week")
+                    .font(.subheadline)
+                    .foregroundStyle(.muted)
+            }
+        } actions: {
+            Button { showingProgress = true } label: {
+                HeaderIcon(systemName: "chart.line.uptrend.xyaxis")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Progress")
+        }
+    }
+
+    // MARK: Weeks
+
+    private var weeks: some View {
+        WithTraining(dates: thisWeek + nextWeek) { schedule in
+            VStack(alignment: .leading, spacing: 14) {
+                weekCard("THIS WEEK", dates: thisWeek, schedule: schedule)
+                weekCard("NEXT WEEK", dates: nextWeek, schedule: schedule)
+                Text("Tap the swap button on a day to change its session. Only that day changes.")
+                    .font(.caption)
+                    .foregroundStyle(.muted)
+            }
+        }
+    }
+
+    private func weekCard(_ title: String, dates: [Date], schedule: TrainingSchedule) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(title) · \(WeekPlan.rangeText(dates))")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.muted)
+            VStack(spacing: 0) {
+                ForEach(Array(dates.enumerated()), id: \.element) { index, date in
+                    if let day = schedule.day(on: date, calendar: calendar) {
+                        HStack(spacing: 8) {
+                            dayLabel(date)
+                            ExerciseRow(day: day, state: schedule.state(for: day), label: nil) { openDate = day.date }
+                        }
+                        if index < dates.count - 1 { Divider().overlay(Color.linesoft) }
+                    }
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Color.surface, in: .rect(cornerRadius: 16))
+        }
+    }
+
+    private func dayLabel(_ date: Date) -> some View {
+        let isToday = calendar.isDateInToday(date)
+        return VStack(spacing: 0) {
+            Text(date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "en_GB"))))
+                .font(.caption2.weight(.semibold))
+            Text(date.formatted(.dateTime.day()))
+                .font(.subheadline.weight(.semibold))
+        }
+        .foregroundStyle(isToday ? Color.accenttext : Color.muted)
+        .frame(minWidth: 34)
+        .accessibilityHidden(true)
+    }
+
+    // MARK: Settings
+
+    private var settings: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("YOUR PLAN")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.muted)
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Sessions a week").font(.subheadline.weight(.medium)).foregroundStyle(.ink)
+                    Picker("Sessions a week", selection: binding(\.sessions)) {
+                        ForEach(TrainingPlanner.sessionChoices, id: \.self) { Text("\($0)").tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Days you can train").font(.subheadline.weight(.medium)).foregroundStyle(.ink)
+                    dayChips
+                }
+                Toggle(isOn: binding(\.includesHIIT)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("HIIT with Fitness+").font(.subheadline.weight(.medium)).foregroundStyle(.ink)
+                        Text("Off swaps it for a brisk walk.").font(.caption).foregroundStyle(.muted)
+                    }
+                }
+                .tint(.accent)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("YOUR WEEK").font(.caption2.weight(.semibold)).foregroundStyle(.muted)
+                    Text(FitnessText.weekLine(TrainingPlanner.template(editing)))
+                        .font(.subheadline)
+                        .foregroundStyle(.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                rebuildButton
+            }
+            .padding(14)
+            .background(Color.surface, in: .rect(cornerRadius: 16))
+            Button("Start again from week 1", systemImage: "arrow.counterclockwise") { confirmingRestart = true }
+                .font(.subheadline)
+                .foregroundStyle(.accenttext)
+                .frame(minHeight: 44)
+                .confirmationDialog("Start the training plan again from week 1?", isPresented: $confirmingRestart,
+                                    titleVisibility: .visible) {
+                    Button("Start again") {
+                        TrainingRecords.setPreferences(saved, restart: true, current: record, context: context)
+                    }
+                } message: {
+                    Text("Sets go back to the easier week 1 amounts. Workouts you've done stay in Apple Health.")
+                }
+        }
+    }
+
+    private var dayChips: some View {
+        let letters = ["M", "T", "W", "T", "F", "S", "S"]
+        let names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        return HStack(spacing: 6) {
+            ForEach(0..<7, id: \.self) { index in
+                let on = editing.days.contains(index)
+                Button {
+                    var next = editing
+                    if on { next.days.remove(index) } else { next.days.insert(index) }
+                    // At least one day, or there's no plan.
+                    if !next.days.isEmpty { draft = next }
+                } label: {
+                    Text(letters[index])
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(on ? Color.onaccent : Color.ink2)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(on ? Color.accent : Color.seg, in: .rect(cornerRadius: 10))
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(names[index])
+                .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityHint(on ? "Can train. Tap to rest that day" : "Rest day. Tap to train that day")
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private var rebuildButton: some View {
+        Button { confirmingRebuild = true } label: {
+            Label(rebuilt && !canRebuild ? "Plan rebuilt" : "Rebuild my plan",
+                  systemImage: rebuilt && !canRebuild ? "checkmark" : "arrow.triangle.2.circlepath")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(canRebuild ? Color.onaccent : Color.muted)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(canRebuild ? Color.accent : Color.seg, in: .rect(cornerRadius: 14))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(!canRebuild)
+        .accessibilityHint("Builds your sessions from these settings, from today on")
+        .confirmationDialog("Rebuild your plan from today?", isPresented: $confirmingRebuild, titleVisibility: .visible) {
+            Button("Rebuild") { rebuild() }
+        } message: {
+            Text(FitnessText.rebuildMessage(changesAhead: changesAhead))
+        }
+    }
+
+    private func binding<Value>(_ path: WritableKeyPath<TrainingPreferences, Value>) -> Binding<Value> {
+        Binding(get: { editing[keyPath: path] }, set: { value in
+            var next = editing
+            next[keyPath: path] = value
+            draft = next
+        })
+    }
+
+    private func rebuild() {
+        withLarderAnimation { TrainingRecords.rebuild(editing, current: record, context: context) }
+        draft = nil
+        rebuilt = true
+        Feedback.play(.success)
+    }
+}
+
+/// Wording for the Fitness tab. Pure, so it's tested.
+enum FitnessText {
+    /// "Mon Strength A · Tue Brisk walk · …", training days only.
+    static func weekLine(_ kinds: [SessionKind]) -> String {
+        let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        let line = zip(names, kinds).filter { !$1.isRest }.map { "\($0) \($1.shortTitle)" }.joined(separator: " · ")
+        return line.isEmpty ? "Rest all week" : line
+    }
+
+    static func rebuildMessage(changesAhead: Int) -> String {
+        var text = "Your sessions from today on follow these settings. Past days and anything you've done stay as they are."
+        if changesAhead > 0 {
+            text += " \(changesAhead) day\(changesAhead == 1 ? "" : "s") you changed will go back to the plan."
+        }
+        return text
+    }
+}
+
+#Preview("Fitness · light") {
+    FitnessView()
+        .environment(HealthModel.preview())
+        .modelContainer(PrivateStore.preview())
+        .preferredColorScheme(.light)
+}
+
+#Preview("Fitness · dark") {
+    FitnessView()
+        .environment(HealthModel.preview())
+        .modelContainer(PrivateStore.preview())
+        .preferredColorScheme(.dark)
+}

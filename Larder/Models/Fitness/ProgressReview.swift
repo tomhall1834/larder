@@ -134,13 +134,13 @@ enum ProgressStats {
     }
 
     /// Planned sessions done, counting only days that have already started.
-    static func workoutsDone(planStart: Date, sessions: Int, workouts: [WorkoutRecord], marked: Set<Date>,
+    static func workoutsDone(planStart: Date, setup: TrainingSetup, workouts: [WorkoutRecord], marked: Set<Date>,
                              now: Date = .now, calendar: Calendar = TrainingPlanner.calendar) -> (done: Int, of: Int) {
         var done = 0, planned = 0
         var week = TrainingPlanner.weekStart(for: planStart, calendar: calendar)
         let start = calendar.startOfDay(for: planStart), today = calendar.startOfDay(for: now)
         while week <= today {
-            for day in TrainingPlanner.week(containing: week, sessions: sessions, calendar: calendar)
+            for day in setup.week(containing: week, calendar: calendar)
             where !day.kind.isRest && day.date >= start && day.date <= today {
                 planned += 1
                 if TrainingPlanner.isDone(day, workouts: workouts, marked: marked, calendar: calendar) { done += 1 }

@@ -96,7 +96,95 @@ struct PlannedDay: Equatable, Identifiable, Sendable {
     var kind: SessionKind
     /// Set when a missed session was moved here.
     var movedFrom: Date?
+    /// The person chose this day's session themselves (LARD-92), so missed sessions don't move onto it.
+    var isChanged = false
     var id: Date { date }
+}
+
+/// What the person wants from their training (LARD-92). Days are Monday = 0 to Sunday = 6.
+struct TrainingPreferences: Hashable, Codable, Sendable {
+    var sessions = TrainingPlanner.defaultSessions
+    var days: Set<Int> = Set(0...6)
+    var includesHIIT = true
+
+    static let standard = TrainingPreferences()
+
+    /// "0123456" style, for the private store.
+    var daysText: String { days.sorted().map(String.init).joined() }
+    static func days(from text: String) -> Set<Int> {
+        let days = Set(text.compactMap { $0.wholeNumberValue }.filter { (0...6).contains($0) })
+        return days.isEmpty ? Set(0...6) : days
+    }
+}
+
+/// Everything that decides a week's sessions: the preferences over time, plus days the person
+/// changed by hand. Each day follows the preferences in place on that day, so rebuilding the plan
+/// changes today onwards and leaves past days (and Progress) as they were.
+struct TrainingSetup: Equatable, Sendable {
+    struct Era: Equatable, Sendable {
+        /// Start of the day these preferences took effect.
+        var from: Date
+        var preferences: TrainingPreferences
+    }
+
+    /// Oldest first.
+    var history: [Era]
+    /// Start of day → the session chosen for it.
+    var changes: [Date: SessionKind] = [:]
+
+    init(history: [Era], changes: [Date: SessionKind] = [:]) {
+        self.history = history.isEmpty ? [Era(from: .distantPast, preferences: .standard)] : history.sorted { $0.from < $1.from }
+        self.changes = changes
+    }
+
+    init(preferences: TrainingPreferences = .standard, changes: [Date: SessionKind] = [:]) {
+        self.init(history: [Era(from: .distantPast, preferences: preferences)], changes: changes)
+    }
+
+    init(sessions: Int) { self.init(preferences: TrainingPreferences(sessions: sessions)) }
+
+    /// The newest preferences.
+    var preferences: TrainingPreferences { history.last?.preferences ?? .standard }
+
+    /// The preferences in place on a day; before the first record, the first record's.
+    func preferences(on date: Date, calendar: Calendar = TrainingPlanner.calendar) -> TrainingPreferences {
+        let day = calendar.startOfDay(for: date)
+        return (history.last { $0.from <= day } ?? history.first)?.preferences ?? .standard
+    }
+
+    func week(containing date: Date, calendar: Calendar = TrainingPlanner.calendar) -> [PlannedDay] {
+        var templates: [TrainingPreferences: [SessionKind]] = [:]
+        var days = TrainingPlanner.week(containing: date, sessions: preferences.sessions, calendar: calendar)
+        var previous: TrainingPreferences?
+        for index in days.indices {
+            let wanted = preferences(on: days[index].date, calendar: calendar)
+            let kinds = templates[wanted] ?? TrainingPlanner.template(wanted)
+            templates[wanted] = kinds
+            days[index].kind = kinds[index]
+            // Where the settings changed mid-week, don't let the new week put a hard day straight
+            // after the old one's.
+            if let previous, previous != wanted, index > 0, days[index - 1].kind.isHard, days[index].kind.isHard {
+                days[index].kind = .walk
+            }
+            previous = wanted
+            if let kind = changes[calendar.startOfDay(for: days[index].date)] {
+                days[index].kind = kind
+                days[index].isChanged = true
+            }
+        }
+        return days
+    }
+
+    /// The week with missed sessions moved on (see `TrainingPlanner.adjusted`).
+    func adjustedWeek(containing date: Date, workouts: [WorkoutRecord], marked: Set<Date>, today: Date,
+                      calendar: Calendar = TrainingPlanner.calendar) -> [PlannedDay] {
+        let next = calendar.date(byAdding: .day, value: 7, to: TrainingPlanner.weekStart(for: date, calendar: calendar)) ?? date
+        return TrainingPlanner.adjusted(week(containing: date, calendar: calendar), workouts: workouts, marked: marked,
+                                        today: today, nextWeek: week(containing: next, calendar: calendar).first?.kind ?? .rest,
+                                        calendar: calendar)
+    }
+
+    var template: [SessionKind] { TrainingPlanner.template(preferences) }
 }
 
 /// Builds the week's training and moves missed sessions. Pure, so it's tested (LarderTests/TrainingPlanTests).
@@ -133,6 +221,67 @@ enum TrainingPlanner {
         }
     }
 
+    /// The week for the person's preferences (LARD-92): only on days they can train, hard days never
+    /// back to back (next Monday included), and as close to the usual week as that allows. If the days
+    /// can't hold every session, the least important go first: a walk, then the long one, then HIIT.
+    static func template(_ preferences: TrainingPreferences) -> [SessionKind] {
+        if preferences.days.count == 7, preferences.includesHIIT { return template(sessions: preferences.sessions) }
+        let usual = template(sessions: preferences.sessions)
+        var wanted = usual.filter { !$0.isRest }.map { $0 == .hiit && !preferences.includesHIIT ? SessionKind.walk : $0 }
+        // At least one rest day, and only the days they can train.
+        let limit = min(preferences.days.count, 6)
+        let dropOrder: [SessionKind] = [.walk, .longCardio, .hiit, .walk]
+        for kind in dropOrder where wanted.count > limit {
+            if let index = wanted.lastIndex(of: kind) { wanted.remove(at: index) }
+        }
+        while wanted.count > limit { wanted.removeLast() }
+        while true {
+            if let best = bestLayout(wanted, days: preferences.days, usual: usual) { return best }
+            // Too few spaced days for the hard sessions: the least important hard one becomes a walk.
+            if let index = wanted.lastIndex(of: .hiit) ?? wanted.lastIndex(of: .strengthB) {
+                wanted[index] = .walk
+            } else if !wanted.isEmpty {
+                wanted.removeLast()
+            } else {
+                return Array(repeating: .rest, count: 7)
+            }
+        }
+    }
+
+    /// Tries every way of putting the sessions on the allowed days and keeps the one most like the
+    /// usual week, with the two strength days furthest apart. Small enough to search in full.
+    private static func bestLayout(_ wanted: [SessionKind], days: Set<Int>, usual: [SessionKind]) -> [SessionKind]? {
+        var best: (score: Int, kinds: [SessionKind])?
+        var layout = Array(repeating: SessionKind.rest, count: 7)
+        func place(_ day: Int, _ left: [SessionKind]) {
+            if day == 7 {
+                guard left.isEmpty, !hasBackToBackHardDays(layout + [layout[0]]) else { return }
+                var score = zip(layout, usual).filter { $0 == $1 }.count * 10
+                if let a = layout.firstIndex(of: .strengthA), let b = layout.firstIndex(of: .strengthB) {
+                    score += min(abs(b - a), 7 - abs(b - a))
+                }
+                if best == nil || score > best!.score { best = (score, layout) }
+                return
+            }
+            if left.count > 7 - day { return }
+            if days.contains(day) {
+                var tried: Set<SessionKind> = []
+                for (index, kind) in left.enumerated() where !tried.contains(kind) {
+                    tried.insert(kind)
+                    if kind.isHard, day > 0, layout[day - 1].isHard { continue }
+                    layout[day] = kind
+                    var rest = left
+                    rest.remove(at: index)
+                    place(day + 1, rest)
+                    layout[day] = .rest
+                }
+            }
+            place(day + 1, left)
+        }
+        place(0, wanted)
+        return best?.kinds
+    }
+
     static func week(containing date: Date, sessions: Int, calendar: Calendar = calendar) -> [PlannedDay] {
         let start = weekStart(for: date, calendar: calendar)
         return template(sessions: sessions).enumerated().map { index, kind in
@@ -157,7 +306,7 @@ enum TrainingPlanner {
     /// together and at least one rest day is left. Anything that can't move is dropped: no catching up
     /// by doubling up, and no penalty (guardrails, rule 4). Strength first, as it matters most.
     static func adjusted(_ week: [PlannedDay], workouts: [WorkoutRecord], marked: Set<Date>, today: Date,
-                         calendar: Calendar = calendar) -> [PlannedDay] {
+                         nextWeek: SessionKind = .strengthA, calendar: Calendar = calendar) -> [PlannedDay] {
         var days = week
         let todayStart = calendar.startOfDay(for: today)
         let missed = days.indices.filter { index in
@@ -167,11 +316,13 @@ enum TrainingPlanner {
         let priority: [SessionKind] = [.strengthA, .strengthB, .hiit, .longCardio, .walk]
         let ordered = missed.sorted { (priority.firstIndex(of: days[$0].kind) ?? 9) < (priority.firstIndex(of: days[$1].kind) ?? 9) }
         let missedSet = Set(missed)
-        // Next Monday is always a hard day, so Sunday is checked against it too.
-        let nextWeek = template(sessions: 5).first ?? .strengthA
+        // Sunday is checked against next Monday too.
         for index in ordered {
             let kind = days[index].kind
-            let candidates = days.indices.filter { calendar.startOfDay(for: days[$0].date) >= todayStart && days[$0].kind.isRest }
+            // A rest day the person chose themselves stays a rest day.
+            let candidates = days.indices.filter {
+                calendar.startOfDay(for: days[$0].date) >= todayStart && days[$0].kind.isRest && !days[$0].isChanged
+            }
             for target in candidates {
                 var trial = days.map(\.kind)
                 trial[target] = kind

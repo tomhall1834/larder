@@ -8,7 +8,6 @@ struct PlanView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(MealSwapModel.self) private var swap
     @Environment(\.modelContext) private var privateContext
-    @Query(sort: \FitnessPlanRecord.createdAt, order: .reverse) private var trainingPlans: [FitnessPlanRecord]
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.openTab) private var openTab
     @Environment(ShoppingReminders.self) private var reminders
@@ -20,7 +19,6 @@ struct PlanView: View {
     @State private var swapping: PlanTarget?
     @State private var exerciseDate: Date?
     @SceneStorage("week.showingProgress") private var showingProgress = false
-    @State private var confirmingRestart = false
     /// The meal being moved with "Move to…" (LARD-80).
     @State private var moving: PlanEntry?
     @State private var pendingMove: PendingMove?
@@ -195,28 +193,14 @@ struct PlanView: View {
         }
     }
 
-    /// Training settings, from the old Train tab (LARD-90).
+    /// The training plan lives on the Fitness tab (LARD-92); this opens it.
     private var trainingMenu: some View {
-        let current = trainingPlans.first
-        let sessions = current?.sessionsPerWeek ?? TrainingPlanner.defaultSessions
-        return Menu {
-            Picker("Sessions a week", selection: Binding(get: { sessions }, set: {
-                TrainingRecords.setSessions($0, restart: false, current: current, context: privateContext)
-            })) {
-                ForEach(TrainingPlanner.sessionChoices, id: \.self) { Text("\($0) sessions a week").tag($0) }
-            }
-            Button("Start training again from week 1", systemImage: "arrow.counterclockwise") { confirmingRestart = true }
-        } label: {
+        Button { openTab("fitness") } label: {
             HeaderIcon(systemName: "figure.strengthtraining.traditional")
         }
-        .accessibilityLabel("Training settings")
-        .confirmationDialog("Start the training plan again from week 1?", isPresented: $confirmingRestart, titleVisibility: .visible) {
-            Button("Start again") {
-                TrainingRecords.setSessions(sessions, restart: true, current: current, context: privateContext)
-            }
-        } message: {
-            Text("Sets go back to the easier week 1 amounts. Workouts you've done stay in Apple Health.")
-        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Training plan")
+        .accessibilityHint("Opens the Fitness tab")
     }
 
     /// "Move to today" for a missed meal: today's same meal, or nil if the week is too full to make room.

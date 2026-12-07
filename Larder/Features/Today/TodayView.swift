@@ -57,6 +57,7 @@ struct TodayView: View {
                 .padding(.vertical, 8)
             }
             .background(Color.bg)
+            .safeAreaInset(edge: .bottom) { logButton }
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await health.refresh() }
             .sheet(isPresented: $showingGoal) { GoalView() }
@@ -87,19 +88,6 @@ struct TodayView: View {
                     .foregroundStyle(.muted)
             }
         } actions: {
-            Button { showingLog = true } label: {
-                Label("Log", systemImage: "plus")
-                    .font(.body.weight(.semibold))
-                    .lineLimit(1)
-                    .fixedSize()
-                    .foregroundStyle(Color.onaccent)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
-                    .background(Color.accent, in: .capsule)
-                    .contentShape(.capsule)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Log food")
             Button { showingGoal = true } label: {
                 HeaderIcon(systemName: "target")
             }
@@ -111,6 +99,25 @@ struct TodayView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Settings")
         }
+    }
+
+    /// The tab's main action, pinned above the tab bar within thumb reach, like Week's shopping
+    /// button (LARD-91).
+    private var logButton: some View {
+        Button { showingLog = true } label: {
+            Label("Log food", systemImage: "plus")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.onaccent)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(Color.accent, in: .rect(cornerRadius: 14))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .background(Color.bg)
+        // Capped so it can't cover the day at the largest text sizes.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private var healthLine: String {
@@ -305,7 +312,7 @@ struct TodayView: View {
                 .foregroundStyle(.muted)
             VStack(spacing: 0) {
                 if logged.isEmpty {
-                    Text("Nothing logged yet today. Tap Log to add something.")
+                    Text("Nothing logged yet today. Tap Log food to add something.")
                         .font(.subheadline)
                         .foregroundStyle(.muted)
                         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)

@@ -7,14 +7,14 @@ struct TrainingSchedule: Equatable {
     var days: [PlannedDay]
     var workouts: [WorkoutRecord]
     var marked: Set<Date>
-    var sessions: Int
+    var setup: TrainingSetup
     var planStart: Date
 
-    init(dates: [Date], sessions: Int, planStart: Date, workouts: [WorkoutRecord], marked: Set<Date>,
+    init(dates: [Date], setup: TrainingSetup, planStart: Date, workouts: [WorkoutRecord], marked: Set<Date>,
          today: Date = .now, calendar: Calendar = TrainingPlanner.calendar) {
         self.workouts = workouts
         self.marked = marked
-        self.sessions = sessions
+        self.setup = setup
         self.planStart = planStart
         var starts: [Date] = []
         for date in dates {
@@ -22,8 +22,7 @@ struct TrainingSchedule: Equatable {
             if !starts.contains(start) { starts.append(start) }
         }
         days = starts.flatMap { start in
-            TrainingPlanner.adjusted(TrainingPlanner.week(containing: start, sessions: sessions, calendar: calendar),
-                                     workouts: workouts, marked: marked, today: today, calendar: calendar)
+            setup.adjustedWeek(containing: start, workouts: workouts, marked: marked, today: today, calendar: calendar)
         }
     }
 
@@ -57,10 +56,11 @@ struct WithTraining<Content: View>: View {
     @Environment(HealthModel.self) private var health
     @Query(sort: \FitnessPlanRecord.createdAt, order: .reverse) private var plans: [FitnessPlanRecord]
     @Query private var marks: [SessionMark]
+    @Query private var changes: [SessionChange]
 
     var body: some View {
         content(TrainingSchedule(dates: dates,
-                                 sessions: plans.first?.sessionsPerWeek ?? TrainingPlanner.defaultSessions,
+                                 setup: TrainingSetup(plans: plans, changes: changes),
                                  planStart: plans.first?.startDate ?? .now,
                                  workouts: health.snapshot.workouts,
                                  marked: Set(marks.map(\.day))))
@@ -71,8 +71,35 @@ struct WithTraining<Content: View>: View {
 @MainActor
 enum TrainingRecords {
     static func setSessions(_ value: Int, restart: Bool, current: FitnessPlanRecord?, context: ModelContext) {
+        var preferences = current?.preferences ?? .standard
+        preferences.sessions = value
+        setPreferences(preferences, restart: restart, current: current, context: context)
+    }
+
+    /// Saves new preferences as the newest plan record. Week numbers carry on unless restarting.
+    static func setPreferences(_ preferences: TrainingPreferences, restart: Bool, current: FitnessPlanRecord?,
+                               context: ModelContext) {
         let start = restart ? Date.now : (current?.startDate ?? .now)
-        context.insert(FitnessPlanRecord(startDate: start, sessionsPerWeek: value))
+        context.insert(FitnessPlanRecord(startDate: start, preferences: preferences))
+        try? context.save()
+    }
+
+    /// Rebuilds the plan from the preferences (LARD-92): saves them, and days changed by hand from
+    /// today on go back to the plan. Past days, and what was done, are left alone.
+    static func rebuild(_ preferences: TrainingPreferences, current: FitnessPlanRecord?, context: ModelContext,
+                        now: Date = .now) {
+        let today = TrainingPlanner.calendar.startOfDay(for: now)
+        let changes = (try? context.fetch(FetchDescriptor<SessionChange>())) ?? []
+        for change in changes where change.day >= today { context.delete(change) }
+        setPreferences(preferences, restart: false, current: current, context: context)
+    }
+
+    /// Sets one day's session, or puts it back to the plan when `kind` is nil.
+    static func setChange(_ kind: SessionKind?, on day: Date, context: ModelContext) {
+        let start = TrainingPlanner.calendar.startOfDay(for: day)
+        let changes = (try? context.fetch(FetchDescriptor<SessionChange>())) ?? []
+        for change in changes where change.day == start { context.delete(change) }
+        if let kind { context.insert(SessionChange(day: start, kind: kind)) }
         try? context.save()
     }
 
@@ -96,11 +123,12 @@ enum TrainingRecords {
     }
 }
 
-/// One day's session, opened from the Week or Today tab.
+/// One day's session, opened from the Today, Week or Fitness tab. Today and later can be changed.
 struct TrainingDayScreen: View {
     let date: Date
 
     @Environment(\.modelContext) private var context
+    @State private var changing = false
 
     var body: some View {
         WithTraining(dates: [date]) { schedule in
@@ -109,8 +137,104 @@ struct TrainingDayScreen: View {
                             isDone: schedule.isDone(day), isMarked: schedule.isMarked(day),
                             setMarked: { TrainingRecords.setMarked($0, day: day, context: context) })
                     .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        if SessionChoice.canChange(day.date) {
+                            ToolbarItem(placement: .primaryAction) {
+                                Button("Change") { changing = true }
+                                    .accessibilityLabel("Change this day's session")
+                            }
+                        }
+                    }
+                    .sheet(isPresented: $changing) { SessionPickerSheet(date: day.date) }
             }
         }
+    }
+}
+
+/// Picking a day's session by hand (LARD-92). Pure parts, so they're tested.
+enum SessionChoice {
+    /// Only today and later: past days are a record of what happened.
+    static func canChange(_ date: Date, now: Date = .now, calendar: Calendar = TrainingPlanner.calendar) -> Bool {
+        calendar.startOfDay(for: date) >= calendar.startOfDay(for: now)
+    }
+
+    /// Whether putting `kind` on the day puts two hard days together.
+    static func isBackToBack(_ kind: SessionKind, before: SessionKind?, after: SessionKind?) -> Bool {
+        kind.isHard && (before?.isHard == true || after?.isHard == true)
+    }
+}
+
+/// Choose any session for a day, or put it back to the plan. The person can put hard days together if
+/// they want; the sheet just says so.
+struct SessionPickerSheet: View {
+    let date: Date
+
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+
+    private var calendar: Calendar { TrainingPlanner.calendar }
+    private var dates: [Date] {
+        [-1, 0, 1].compactMap { calendar.date(byAdding: .day, value: $0, to: calendar.startOfDay(for: date)) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            WithTraining(dates: dates) { schedule in
+                let day = schedule.day(on: date, calendar: calendar)
+                let before = schedule.day(on: dates[0], calendar: calendar)?.kind
+                let after = schedule.day(on: dates[2], calendar: calendar)?.kind
+                List {
+                    Section {
+                        ForEach(SessionKind.allCases) { kind in
+                            Button { choose(kind) } label: {
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(kind.title).font(.body.weight(.medium)).foregroundStyle(.ink)
+                                        Text(kind.subtitle).font(.caption).foregroundStyle(.muted)
+                                        if SessionChoice.isBackToBack(kind, before: before, after: after) {
+                                            Text("Next to another hard day. Fine if you feel up to it.")
+                                                .font(.caption)
+                                                .foregroundStyle(Color.warntext)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    if day?.kind == kind {
+                                        Image(systemName: "checkmark").foregroundStyle(.accenttext).accessibilityHidden(true)
+                                    }
+                                }
+                                .frame(minHeight: 44)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(day?.kind == kind ? .isSelected : [])
+                        }
+                    } footer: {
+                        Text("Only this day changes. Rebuild your plan on the Fitness tab to change every week.")
+                    }
+                    if day?.isChanged == true {
+                        Section {
+                            Button("Back to the plan", systemImage: "arrow.uturn.backward") { choose(nil) }
+                                .foregroundStyle(.accenttext)
+                                .frame(minHeight: 44)
+                        }
+                    }
+                }
+                .scrollContentBackground(.hidden)
+                .background(Color.bg)
+            }
+            .navigationTitle(date.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_GB"))))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func choose(_ kind: SessionKind?) {
+        withLarderAnimation { TrainingRecords.setChange(kind, on: date, context: context) }
+        Feedback.play(.success)
+        dismiss()
     }
 }
 
@@ -118,7 +242,11 @@ struct TrainingDayScreen: View {
 struct ExerciseRow: View {
     let day: PlannedDay
     let state: DayState
+    /// Shown above the session; nil where every row is exercise (the Fitness tab).
+    var label: String? = "EXERCISE"
     var open: () -> Void
+
+    @State private var changing = false
 
     private var symbol: String {
         switch day.kind {
@@ -130,8 +258,43 @@ struct ExerciseRow: View {
         }
     }
 
+    private var canChange: Bool { SessionChoice.canChange(day.date) }
+
     var body: some View {
-        Button(action: open) {
+        HStack(spacing: 4) {
+            Button(action: open) { rowContent }
+                .buttonStyle(.plain)
+            // A visible way to change the day, like the swap button on meals (LARD-92).
+            if canChange {
+                Button { changing = true } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.accenttext)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                // Lines up with the meal rows' swap buttons, which sit 6 points further in.
+                .padding(.trailing, 6)
+            }
+        }
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: 12))
+        .contextMenu {
+            if canChange {
+                Button("Change session…", systemImage: "arrow.triangle.2.circlepath") { changing = true }
+            }
+        }
+        .sheet(isPresented: $changing) { SessionPickerSheet(date: day.date) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(["Exercise", state.title, state.subtitle, day.kind.isRest ? "" : state.tag]
+            .filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityHint(day.kind.isRest ? "Opens the day" : "Opens the workout")
+        .accessibilityAction { open() }
+        .accessibilityAction(named: "Change session") { if canChange { changing = true } }
+    }
+
+    private var rowContent: some View {
             AdaptiveStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(.subheadline)
@@ -140,9 +303,11 @@ struct ExerciseRow: View {
                     .background(day.kind.isRest ? Color.bg : Color.infotint, in: .rect(cornerRadius: 9))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("EXERCISE")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.muted)
+                    if let label {
+                        Text(label)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.muted)
+                    }
                     Text(state.title)
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(state.isMovedAway || day.kind.isRest ? Color.muted : Color.ink)
@@ -164,13 +329,6 @@ struct ExerciseRow: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 6)
             .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .disabled(day.kind.isRest)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(["Exercise", state.title, state.subtitle, day.kind.isRest ? "" : state.tag]
-            .filter { !$0.isEmpty }.joined(separator: ", "))
-        .accessibilityHint(day.kind.isRest ? "" : "Opens the workout")
     }
 }
 
@@ -193,6 +351,7 @@ struct DayState {
             tagForeground = .info
             tagBackground = .infotint
         }
+        if day.isChanged, !day.kind.isRest { subtitle = "\(day.kind.subtitle) · your change" }
         if let from = day.movedFrom {
             subtitle = "Moved from \(from.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_GB")))) · \(day.kind.subtitle)"
         }

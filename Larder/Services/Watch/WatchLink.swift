@@ -121,6 +121,7 @@ private struct GlanceSource: View {
     @Query(sort: \GoalRecord.createdAt, order: .reverse) private var goals: [GoalRecord]
     @Query(sort: \FitnessPlanRecord.createdAt, order: .reverse) private var plans: [FitnessPlanRecord]
     @Query private var marks: [SessionMark]
+    @Query private var changes: [SessionChange]
     @Query private var logged: [FoodLogEntry]
 
     init(day: Date, workouts: [WorkoutRecord], onChange: @escaping (WatchGlance) -> Void) {
@@ -132,7 +133,7 @@ private struct GlanceSource: View {
 
     private var glance: WatchGlance {
         WatchGlance.make(targetKcal: goals.first?.dailyTargetKcal, eatenKcal: logged.reduce(0) { $0 + $1.kcal },
-                         planStart: plans.first?.startDate, sessionsPerWeek: plans.first?.sessionsPerWeek,
+                         planStart: plans.first?.startDate, setup: TrainingSetup(plans: plans, changes: changes),
                          marked: Set(marks.map(\.day)), workouts: workouts)
     }
 
