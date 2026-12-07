@@ -11,7 +11,8 @@ struct FitnessView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Query(sort: \FitnessPlanRecord.createdAt, order: .reverse) private var plans: [FitnessPlanRecord]
     @Query private var changes: [SessionChange]
-    @SceneStorage("fitness.showingProgress") private var showingProgress = false
+    /// Progress, pushed with a value-based link (LARD-102), like the days.
+    @State private var showingProgress: ProgressRoute?
     @State private var openDate: Date?
     /// Settings being edited; nil until changed, so it always starts from what's saved.
     @State private var draft: TrainingPreferences?
@@ -62,7 +63,7 @@ struct FitnessView: View {
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await health.refresh() }
             .navigationDestination(item: $openDate) { TrainingDayScreen(date: $0) }
-            .navigationDestination(isPresented: $showingProgress) { ProgressScreen() }
+            .navigationDestination(item: $showingProgress) { _ in ProgressScreen() }
             .sheet(isPresented: $picking) { TrainingPicksSheet(dates: thisWeek + nextWeek) }
         }
         .task { await health.refresh() }
@@ -85,7 +86,7 @@ struct FitnessView: View {
                     .foregroundStyle(.muted)
             }
         } actions: {
-            Button { showingProgress = true } label: {
+            Button { showingProgress = ProgressRoute() } label: {
                 HeaderIcon(systemName: "chart.line.uptrend.xyaxis")
             }
             .buttonStyle(.plain)
@@ -345,4 +346,9 @@ enum FitnessText {
         .environment(HealthModel.preview())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
+}
+
+/// The Progress screen as a navigation value.
+struct ProgressRoute: Hashable, Identifiable {
+    var id: Int { 0 }
 }

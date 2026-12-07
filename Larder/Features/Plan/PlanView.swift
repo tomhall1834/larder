@@ -14,12 +14,12 @@ struct PlanView: View {
     @SceneStorage("plan.earlier") private var showingEarlier = false
 
     @State private var route: RecipeRoute?
-    @State private var showingIdeas = false
     /// The meal being swapped or planned (LARD-88).
     @State private var swapping: PlanTarget?
     @State private var exerciseDate: Date?
-    @SceneStorage("week.showingProgress") private var showingProgress = false
-    @SceneStorage("week.showingBook") private var showingBook = false
+    /// Ideas, Progress or the recipe book, pushed on the Week tab. One value-based destination:
+    /// the on/off ones (kept in scene storage) could leave SwiftUI updating the link forever (LARD-102).
+    @State private var screen: WeekScreen?
     /// The meal being moved with "Move to…" (LARD-80).
     @State private var moving: PlanEntry?
     @State private var pendingMove: PendingMove?
@@ -51,10 +51,14 @@ struct PlanView: View {
             .background(Color.bg)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(item: $route) { RecipeView(route: $0) }
-            .navigationDestination(isPresented: $showingIdeas) { IdeasView() }
             .navigationDestination(item: $exerciseDate) { TrainingDayScreen(date: $0) }
-            .navigationDestination(isPresented: $showingProgress) { ProgressScreen() }
-            .navigationDestination(isPresented: $showingBook) { RecipeBookView() }
+            .navigationDestination(item: $screen) { screen in
+                switch screen {
+                case .ideas: IdeasView()
+                case .progress: ProgressScreen()
+                case .book: RecipeBookView()
+                }
+            }
         }
         #if DEBUG
         .task {
@@ -138,7 +142,7 @@ struct PlanView: View {
                 earlierSection
 
                 if sizeClass != .regular {
-                    Button { showingIdeas = true } label: {
+                    Button { screen = .ideas } label: {
                         Text(plan.contains { $0.day >= days[0] } ? "More ideas from my pantry" : "Fill the empty meals from my pantry")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.accenttext)
@@ -192,12 +196,12 @@ struct PlanView: View {
                         .foregroundStyle(.muted)
                 }
             } actions: {
-                Button { showingBook = true } label: {
+                Button { screen = .book } label: {
                     HeaderIcon(systemName: "book")
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Recipe book")
-                Button { showingProgress = true } label: {
+                Button { screen = .progress } label: {
                     HeaderIcon(systemName: "chart.line.uptrend.xyaxis")
                 }
                 .buttonStyle(.plain)
@@ -421,4 +425,9 @@ private struct DefrostLabelStyle: LabelStyle {
         .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
+}
+
+/// Screens pushed from the Week tab's header.
+enum WeekScreen: Hashable {
+    case ideas, progress, book
 }
