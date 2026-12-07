@@ -49,6 +49,47 @@ struct OpenFoodFacts: Sendable {
         return try Self.candidate(from: data)
     }
 
+    /// Branded foods by name, for food logging (LARD-104): "weetabix" finds Weetabix with its label
+    /// calories, per serving when the label gives one. UK products, as Larder is used in the UK.
+    func search(_ query: String, limit: Int = 12) async throws(LookupError) -> [FoodCandidate] {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 2 else { return [] }
+        var components = URLComponents(string: "https://uk.openfoodfacts.org/cgi/search.pl")!
+        components.queryItems = [URLQueryItem(name: "search_terms", value: String(text.prefix(60))),
+                                 URLQueryItem(name: "search_simple", value: "1"),
+                                 URLQueryItem(name: "action", value: "process"),
+                                 URLQueryItem(name: "json", value: "1"),
+                                 URLQueryItem(name: "page_size", value: "24"),
+                                 URLQueryItem(name: "fields", value: Self.nutritionFields)]
+        var request = URLRequest(url: components.url!, timeoutInterval: 20)
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw .offline
+        }
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw .badResponse }
+        return try Self.candidates(fromSearch: data, limit: limit)
+    }
+
+    /// Products with calories from a name search, one per name. Pure, so it's tested.
+    static func candidates(fromSearch data: Data, limit: Int = 12) throws(LookupError) -> [FoodCandidate] {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let products = object["products"] as? [[String: Any]] else { throw .badResponse }
+        var seen = Set<String>()
+        var result: [FoodCandidate] = []
+        for product in products {
+            guard let candidate = try? candidate(product: product, source: .search), !name(from: product).isEmpty,
+                  seen.insert(UsualBook.key("\(candidate.name) \(candidate.detail ?? "")")).inserted else { continue }
+            result.append(candidate)
+            if result.count == limit { break }
+        }
+        return result
+    }
+
     private func productData(_ barcode: String, fields: String) async throws(LookupError) -> Data {
         var components = URLComponents(string: "https://world.openfoodfacts.org/api/v2/product/\(barcode)")!
         components.queryItems = [URLQueryItem(name: "fields", value: fields)]
@@ -162,6 +203,10 @@ extension OpenFoodFacts {
         guard (object["status"] as? NSNumber)?.intValue == 1, let product = object["product"] as? [String: Any] else {
             throw .notFound
         }
+        return try candidate(product: product, source: .barcode)
+    }
+
+    static func candidate(product: [String: Any], source: FoodCandidate.Source) throws(LookupError) -> FoodCandidate {
         let nutriments = product["nutriments"] as? [String: Any] ?? [:]
         func value(_ key: String) -> Double? {
             if let number = nutriments[key] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() { return number.doubleValue }
@@ -181,15 +226,15 @@ extension OpenFoodFacts {
         let name = Self.name(from: product)
         let brand = (product["brands"] as? String)?.split(separator: ",").first
             .map { $0.trimmingCharacters(in: .whitespaces) }
-        let displayName = name.isEmpty ? "Scanned item" : name
+        let displayName = name.isEmpty ? (source == .barcode ? "Scanned item" : "Food") : name
 
         if let perServing = nutrition("serving"), perServing.kcal > 0 {
             let size = (product["serving_size"] as? String)?.trimmingCharacters(in: .whitespaces)
             let detail = [brand, size.map { "per serving (\($0))" } ?? "per serving"].compactMap(\.self).joined(separator: " · ")
-            return FoodCandidate(name: displayName, nutrition: perServing, source: .barcode, amount: .portion, detail: detail)
+            return FoodCandidate(name: displayName, nutrition: perServing, source: source, amount: .portion, detail: detail)
         }
         guard let per100 = nutrition("100g") else { throw .noNutrition }
         let detail = [brand, "per 100 g"].compactMap(\.self).joined(separator: " · ")
-        return FoodCandidate(name: displayName, nutrition: per100, source: .barcode, amount: .per100(unit: "g"), detail: detail)
+        return FoodCandidate(name: displayName, nutrition: per100, source: source, amount: .per100(unit: "g"), detail: detail)
     }
 }

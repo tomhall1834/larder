@@ -7,6 +7,8 @@ struct TodayPlanCard: View {
     let pantry: [PantryItem]
     let writing: Set<Recipe.ID>
     var exercise: (day: PlannedDay, state: DayState)?
+    /// What's been logged for each meal today, shown where nothing's planned (LARD-104).
+    var logged: [MealSlot: [FoodLogEntry]] = [:]
     var open: (PlanEntry) -> Void
     var swap: (MealSlot) -> Void
     var openExercise: (PlannedDay) -> Void
@@ -51,10 +53,10 @@ struct TodayPlanCard: View {
                         Text(slot.label.uppercased())
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.muted)
-                        Text(entry?.title ?? "Nothing planned")
+                        Text(entry?.title ?? loggedTitle(slot) ?? "Nothing planned")
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(entry?.recipe != nil ? Color.ink : Color.muted)
-                        if let detail = detail(entry) {
+                            .foregroundStyle(entry?.recipe != nil || loggedTitle(slot) != nil ? Color.ink : Color.muted)
+                        if let detail = detail(entry) ?? (entry == nil ? loggedDetail(slot) : nil) {
                             Text(detail).font(.caption).foregroundStyle(.muted)
                         }
                     }
@@ -84,10 +86,20 @@ struct TodayPlanCard: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("\(slot.label): \(entry?.title ?? "nothing planned")\(detail(entry).map { ". " + $0 } ?? "")")
+        .accessibilityLabel("\(slot.label): \(entry?.title ?? loggedTitle(slot) ?? "nothing planned")\((detail(entry) ?? (entry == nil ? loggedDetail(slot) : nil)).map { ". " + $0 } ?? "")")
         .accessibilityHint(entry?.recipe != nil ? "Opens the recipe" : "Plans a meal")
         .accessibilityAction { if let entry, entry.recipe != nil { open(entry) } else { swap(slot) } }
         .accessibilityAction(named: entry == nil ? "Plan" : "Swap") { swap(slot) }
+    }
+
+    private func loggedTitle(_ slot: MealSlot) -> String? {
+        guard let entries = logged[slot], !entries.isEmpty else { return nil }
+        return UsualBook.comboName(entries.map(\.name))
+    }
+
+    private func loggedDetail(_ slot: MealSlot) -> String? {
+        guard let entries = logged[slot], !entries.isEmpty else { return nil }
+        return "Logged · \(entries.reduce(0) { $0 + $1.kcal }) kcal"
     }
 
     private func detail(_ entry: PlanEntry?) -> String? {

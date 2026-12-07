@@ -20,6 +20,11 @@ struct DayExtras: View {
     private var calendar: Calendar { TrainingPlanner.calendar }
     private var extras: [ExtraSession] { all.filter { calendar.isDate($0.day, inSameDayAs: date) } }
 
+    private var unplanned: [WorkoutRecord] {
+        ExtraPlan.unplanned(on: date, extras: extras.map(\.plan), main: main, workouts: health.snapshot.workouts,
+                            marked: Set(marks.map(\.day)), calendar: calendar)
+    }
+
     var body: some View {
         let done = ExtraPlan.done(extras.map(\.plan), main: main, workouts: health.snapshot.workouts,
                                   marked: Set(marks.map(\.day)), calendar: calendar)
@@ -30,6 +35,9 @@ struct DayExtras: View {
                             state: DayState(plan.planned, week: [], workouts: [],
                                             marked: done.contains(plan.id) ? [calendar.startOfDay(for: date)] : []),
                             label: "ALSO", extra: extra) { opened = extra }
+            }
+            ForEach(Array(unplanned.enumerated()), id: \.offset) { _, workout in
+                UnplannedWorkoutRow(workout: workout)
             }
             if showsAdd, SessionChoice.canChange(date) {
                 Button { adding = true } label: {
@@ -58,5 +66,46 @@ struct DayExtras: View {
                     }
             }
         }
+    }
+}
+
+/// A workout from Apple Health that nothing in the plan used (LARD-106), e.g. a run on a rest day.
+struct UnplannedWorkoutRow: View {
+    let workout: WorkoutRecord
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: workout.activity.symbol)
+                .font(.subheadline)
+                .foregroundStyle(.accenttext)
+                .frame(width: 36, height: 36)
+                .background(Color.accenttint, in: .rect(cornerRadius: 9))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("FROM APPLE HEALTH")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.muted)
+                Text(workout.title)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.ink)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.accenttext)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: 52)
+        .padding(.vertical, 6)
+        .padding(.horizontal, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(workout.title), done. \(detail). From Apple Health")
+    }
+
+    private var detail: String {
+        [workout.start.formatted(date: .omitted, time: .shortened), "\(workout.minutes) min",
+         workout.kcal.map { "\($0) kcal" }].compactMap { $0 }.joined(separator: " · ")
     }
 }

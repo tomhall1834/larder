@@ -152,19 +152,43 @@ struct ExtraPlan: Equatable, Identifiable, Sendable {
                      calendar: Calendar = TrainingPlanner.calendar) -> Set<UUID> {
         var done = Set<UUID>()
         for (day, group) in Dictionary(grouping: extras, by: { calendar.startOfDay(for: $0.day) }) {
-            var left = workouts.filter { calendar.isDate($0.start, inSameDayAs: day) }.sorted { $0.start < $1.start }
-            if let main, calendar.isDate(main.date, inSameDayAs: day), !marked.contains(day),
-               let used = left.firstIndex(where: { main.kind.isMatched(by: $0) }) {
-                left.remove(at: used)
-            }
-            for extra in group.sorted(by: { $0.addedAt < $1.addedAt }) {
-                if extra.doneAt != nil { done.insert(extra.id); continue }
-                if let index = left.firstIndex(where: { extra.kind.isMatched(by: $0) }) {
-                    left.remove(at: index)
-                    done.insert(extra.id)
-                }
-            }
+            done.formUnion(match(day: day, extras: group, main: main, workouts: workouts, marked: marked, calendar: calendar).done)
         }
         return done
+    }
+
+    /// Apple Health workouts on the day that no session in the plan used (LARD-106): a run or a
+    /// game of squash that wasn't planned still shows, and still counts.
+    static func unplanned(on day: Date, extras: [ExtraPlan], main: PlannedDay?, workouts: [WorkoutRecord],
+                          marked: Set<Date>, calendar: Calendar = TrainingPlanner.calendar) -> [WorkoutRecord] {
+        let start = calendar.startOfDay(for: day)
+        let own = extras.filter { calendar.isDate($0.day, inSameDayAs: start) }
+        var left = match(day: start, extras: own, main: main, workouts: workouts, marked: marked, calendar: calendar).left
+        // A session ticked by hand was most likely this workout, so it isn't shown twice.
+        if let main, marked.contains(start), calendar.isDate(main.date, inSameDayAs: start),
+           let used = left.firstIndex(where: { main.kind.isMatched(by: $0) }) {
+            left.remove(at: used)
+        }
+        return left
+    }
+
+    /// Health workouts go to the plan's own session first, then to added sessions in the order
+    /// they were added. A session ticked by hand doesn't use one up.
+    private static func match(day: Date, extras: [ExtraPlan], main: PlannedDay?, workouts: [WorkoutRecord],
+                              marked: Set<Date>, calendar: Calendar) -> (done: Set<UUID>, left: [WorkoutRecord]) {
+        var done = Set<UUID>()
+        var left = workouts.filter { calendar.isDate($0.start, inSameDayAs: day) }.sorted { $0.start < $1.start }
+        if let main, calendar.isDate(main.date, inSameDayAs: day), !marked.contains(day),
+           let used = left.firstIndex(where: { main.kind.isMatched(by: $0) }) {
+            left.remove(at: used)
+        }
+        for extra in extras.sorted(by: { $0.addedAt < $1.addedAt }) {
+            if extra.doneAt != nil { done.insert(extra.id); continue }
+            if let index = left.firstIndex(where: { extra.kind.isMatched(by: $0) }) {
+                left.remove(at: index)
+                done.insert(extra.id)
+            }
+        }
+        return (done, left)
     }
 }

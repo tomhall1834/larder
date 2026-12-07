@@ -17,7 +17,7 @@ struct LogFoodView: View {
 
     @State private var model: LogFoodModel
     @State private var method: LogMethod
-    @State private var meal = Meal.likely()
+    @State private var meal: Meal
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var showingCamera = false
     @State private var saveError: String?
@@ -27,9 +27,15 @@ struct LogFoodView: View {
 
     private enum Field: Hashable { case name, kcal, grams, search, barcode }
 
-    init(model: LogFoodModel = LogFoodModel(), method: LogMethod = .photo) {
+    /// After logging, e.g. to close the plan sheet it was opened from too.
+    private var onLogged: (() -> Void)?
+
+    init(model: LogFoodModel = LogFoodModel(), method: LogMethod = .photo, meal: Meal? = nil,
+         onLogged: (() -> Void)? = nil) {
         _model = State(initialValue: model)
         _method = State(initialValue: method)
+        _meal = State(initialValue: meal ?? Meal.likely())
+        self.onLogged = onLogged
     }
 
     var body: some View {
@@ -42,8 +48,9 @@ struct LogFoodView: View {
                             HStack(alignment: .top, spacing: 24) {
                                 VStack(alignment: .leading, spacing: 16) { methods; panel }
                                 VStack(alignment: .leading, spacing: 16) {
+                                    basketList
                                     result
-                                    if model.draft != nil { saveToggle }
+                                    if model.draft != nil || !model.basket.isEmpty { saveToggle }
                                     if showsAccuracyNote { accuracyNote }
                                 }
                             }
@@ -52,9 +59,10 @@ struct LogFoodView: View {
                         VStack(alignment: .leading, spacing: 16) {
                             if model.draft == nil { usualChips }
                             methods
+                            basketList
                             if model.draft == nil { panel }
                             result
-                            if model.draft != nil { saveToggle }
+                            if model.draft != nil || !model.basket.isEmpty { saveToggle }
                             if showsAccuracyNote { accuracyNote }
                         }
                     }
@@ -89,8 +97,10 @@ struct LogFoodView: View {
         .onChange(of: model.draft?.candidate) { _, candidate in
             // The design suggests saving photo and barcode entries; cooked recipes save themselves.
             switch candidate?.source {
-            case .photo, .barcode: saveAsUsual = true
-            default: saveAsUsual = false
+            // Searched foods are remembered too, so they come up first next time (LARD-104).
+            case .photo, .barcode, .search: saveAsUsual = true
+            case .plan: saveAsUsual = false
+            case nil: break
             }
         }
         .onChange(of: pickedPhoto) { _, item in
@@ -147,7 +157,8 @@ struct LogFoodView: View {
 
     private var saveToggle: some View {
         Toggle(isOn: $saveAsUsual) {
-            Text("Save as a usual, so you can log it in one tap next time")
+            Text(model.items.count > 1 ? "Remember these, and save them together as a usual for one tap next time"
+                                       : "Save as a usual, so you can log it in one tap next time")
                 .font(.subheadline)
                 .foregroundStyle(.ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -308,6 +319,21 @@ struct LogFoodView: View {
             .background(Color.surface, in: .rect(cornerRadius: 14))
             .onChange(of: model.query) { model.search() }
 
+            let yours = UsualBook.search(model.query, in: usuals)
+            if !yours.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(yours.enumerated()), id: \.element.id) { index, usual in
+                        if index > 0 { Divider().overlay(Color.linesoft) }
+                        choiceRow(usual.name, detail: ["Yours", usual.amount].compactMap { $0 }.joined(separator: " · "),
+                                  kcal: usual.kcal) {
+                            focus = nil
+                            model.choose(UsualBook.candidate(usual))
+                        }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .background(Color.surface, in: .rect(cornerRadius: 14))
+            }
             if !model.results.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(Array(model.results.prefix(12).enumerated()), id: \.element.id) { index, food in
@@ -320,14 +346,89 @@ struct LogFoodView: View {
                 }
                 .padding(.horizontal, 14)
                 .background(Color.surface, in: .rect(cornerRadius: 14))
-            } else if model.query.count >= 2 {
-                Text("No matches. Try fewer or shorter words.")
+            } else if model.query.count >= 2, yours.isEmpty {
+                Text("No matches in the food list. Try fewer words, or search brands.")
                     .font(.footnote)
                     .foregroundStyle(.muted)
             }
-            Text("Generic foods from UK CoFID (McCance and Widdowson's), Open Government Licence.")
+            brandResults
+            Text("Generic foods from UK CoFID (McCance and Widdowson's), Open Government Licence. Brands from Open Food Facts (ODbL).")
                 .font(.caption2)
                 .foregroundStyle(.muted)
+        }
+    }
+
+    /// Branded foods by name (LARD-104), on request so Open Food Facts isn't asked on every key.
+    @ViewBuilder
+    private var brandResults: some View {
+        if !model.brands.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(model.brands.enumerated()), id: \.offset) { index, food in
+                    if index > 0 { Divider().overlay(Color.linesoft) }
+                    choiceRow(food.name, detail: food.detail ?? "", kcal: food.nutrition.roundedKcal) {
+                        focus = nil
+                        model.choose(food)
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .background(Color.surface, in: .rect(cornerRadius: 14))
+        } else if model.query.trimmingCharacters(in: .whitespaces).count >= 2 {
+            Button {
+                focus = nil
+                model.searchBrands()
+            } label: {
+                Label {
+                    Text("Search brands for “\(model.query.trimmingCharacters(in: .whitespaces))”")
+                } icon: {
+                    if model.isSearchingBrands { ProgressView() } else { Image(systemName: "tag") }
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.accenttext)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }
+            .disabled(model.isSearchingBrands)
+        }
+    }
+
+    // MARK: Basket
+
+    /// What's been added so far (LARD-104), logged together.
+    @ViewBuilder
+    private var basketList: some View {
+        if !model.basket.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("ADDED SO FAR")
+                    .font(.caption.weight(.semibold))
+                    .tracking(0.5)
+                    .foregroundStyle(.muted)
+                VStack(spacing: 0) {
+                    ForEach(Array(model.basket.enumerated()), id: \.offset) { index, item in
+                        if index > 0 { Divider().overlay(Color.linesoft) }
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.name).font(.subheadline.weight(.medium)).foregroundStyle(.ink)
+                                Text(item.amountText).font(.caption).foregroundStyle(.muted)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            Text("\(item.nutrition.roundedKcal) kcal")
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(.muted)
+                            Button { model.remove(at: index) } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.muted)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Remove \(item.name)")
+                        }
+                        .frame(minHeight: 52)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .background(Color.surface, in: .rect(cornerRadius: 14))
+            }
         }
     }
 
@@ -399,9 +500,14 @@ struct LogFoodView: View {
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.muted)
 
-                Button("Choose something else") {
-                    model.draft = nil
-                    model.message = nil
+                AdaptiveStack(spacing: 12) {
+                    Button("Add another thing", systemImage: "plus") { model.addAnother() }
+                        .disabled(!draft.isLoggable)
+                    Spacer(minLength: 0)
+                    Button("Choose something else") {
+                        model.draft = nil
+                        model.message = nil
+                    }
                 }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.accenttext)
@@ -471,15 +577,16 @@ struct LogFoodView: View {
             let large = typeSize.isAccessibilitySize
             AdaptiveStack(spacing: 8) {
                 HStack(spacing: 8) {
-                    ForEach([50.0, 100, 200], id: \.self) { value in
-                        Button("\(Int(value))") { model.draft?.setQuantity(value) }
+                    // A tablespoon is about 15 g or ml: sugar on cereal, oil in a pan.
+                    ForEach([15.0, 50, 100, 200], id: \.self) { value in
+                        Button(value == 15 ? "1 tbsp" : "\(Int(value))") { model.draft?.setQuantity(value) }
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
                             .padding(.horizontal, 6)
                             .frame(minWidth: 44, minHeight: 44)
                             .background(Color.seg, in: .rect(cornerRadius: 10))
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(Int(value)) \(unit)")
+                            .accessibilityLabel(value == 15 ? "1 tablespoon, 15 \(unit)" : "\(Int(value)) \(unit)")
                     }
                 }
                 Spacer(minLength: 8)
@@ -511,10 +618,12 @@ struct LogFoodView: View {
     }
 
     private var logBar: some View {
-        let kcal = model.draft?.nutrition.roundedKcal ?? 0
-        let enabled = model.draft?.isLoggable == true
+        let items = model.items
+        let enabled = !items.isEmpty && model.draft.map(\.isLoggable) != false
         return Button(action: log) {
-            Text(enabled ? "Log \(kcal.formatted()) kcal" : "Log food")
+            Text(!enabled ? "Log food"
+                 : items.count > 1 ? "Log \(items.count) things · \(model.totalKcal.formatted()) kcal"
+                 : "Log \(model.totalKcal.formatted()) kcal")
                 .font(.body.weight(.semibold))
                 .foregroundStyle(Color.onaccent)
                 .frame(maxWidth: .infinity, minHeight: 50)
@@ -546,11 +655,23 @@ struct LogFoodView: View {
     }
 
     private func log() {
-        guard let draft = model.draft, draft.isLoggable else { return }
-        let entry = draft.entry(meal: meal, photo: model.photo)
-        context.insert(entry)
-        if saveAsUsual, let usual = UsualBook.save(draft, meal: meal, into: usuals) {
-            context.insert(usual)
+        let items = model.items
+        guard !items.isEmpty, model.draft.map(\.isLoggable) != false else { return }
+        let now = Date.now
+        let entries = items.map { item in
+            // Only the draft can carry the photo; basket items had theirs cleared.
+            item.entry(meal: meal, at: now, photo: item == model.draft ? model.photo : nil)
+        }
+        entries.forEach(context.insert)
+        if saveAsUsual {
+            var known = usuals
+            for item in items {
+                if let usual = UsualBook.save(item, meal: meal, into: known, now: now) {
+                    context.insert(usual)
+                    known.append(usual)
+                }
+            }
+            if let combo = UsualBook.saveCombo(items, into: known, now: now) { context.insert(combo) }
         }
         do {
             try context.save()
@@ -559,8 +680,9 @@ struct LogFoodView: View {
             saveError = "It wasn't saved. Please try again."
             return
         }
-        Task { _ = await health.save(entry) }
+        Task { for entry in entries { _ = await health.save(entry) } }
         dismiss()
+        onLogged?()
     }
 
     private func log(_ usual: Usual) {

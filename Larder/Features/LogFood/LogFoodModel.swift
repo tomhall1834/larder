@@ -88,6 +88,13 @@ enum LogMethod: String, CaseIterable, Identifiable {
 @Observable
 final class LogFoodModel {
     var draft: LogDraft?
+    /// Things added so far, logged together with the draft (LARD-104): Weetabix, milk and sugar.
+    var basket: [LogDraft] = []
+    /// Branded foods from Open Food Facts for the query, once asked for.
+    private(set) var brands: [FoodCandidate] = []
+    private(set) var isSearchingBrands = false
+    /// The query the brand results answer.
+    private(set) var brandsQuery: String?
     var message: String?
     private(set) var isWorking = false
     var query = ""
@@ -111,6 +118,48 @@ final class LogFoodModel {
             self.photos = ClaudeFoodPhotoService()
         }
         self.barcodes = barcodes
+    }
+
+    /// Everything that will be logged: the basket, then the draft if it's ready.
+    var items: [LogDraft] { basket + (draft.map { $0.isLoggable ? [$0] : [] } ?? []) }
+    var totalKcal: Int { items.reduce(0) { $0 + $1.nutrition.roundedKcal } }
+
+    /// "Add another": the draft goes in the basket and the search starts again.
+    func addAnother() {
+        guard let draft, draft.isLoggable else { return }
+        basket.append(draft)
+        self.draft = nil
+        message = nil
+        query = ""
+        results = []
+        brands = []
+        brandsQuery = nil
+        setPhoto(nil)
+    }
+
+    func remove(at index: Int) {
+        guard basket.indices.contains(index) else { return }
+        basket.remove(at: index)
+    }
+
+    /// Branded foods by name on Open Food Facts, when the bundled list hasn't got it.
+    func searchBrands() {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 2, !isSearchingBrands else { return }
+        Task {
+            isSearchingBrands = true
+            defer { isSearchingBrands = false }
+            message = nil
+            do throws(OpenFoodFacts.LookupError) {
+                let found = try await barcodes.search(text)
+                guard query.trimmingCharacters(in: .whitespacesAndNewlines) == text else { return }
+                brands = found
+                brandsQuery = text
+                if found.isEmpty { message = "Nothing with calories on Open Food Facts for “\(text)”." }
+            } catch {
+                message = error.message
+            }
+        }
     }
 
     func choose(_ candidate: FoodCandidate) {
@@ -158,6 +207,7 @@ final class LogFoodModel {
     func search() {
         searchTask?.cancel()
         let text = query
+        if brandsQuery != text.trimmingCharacters(in: .whitespacesAndNewlines) { brands = []; brandsQuery = nil }
         searchTask = Task {
             try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled else { return }

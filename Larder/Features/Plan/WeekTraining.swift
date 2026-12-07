@@ -170,34 +170,6 @@ enum TrainingRecords {
     }
 }
 
-/// One day's session, opened from the Today, Week or Fitness tab. Today and later can be changed.
-struct TrainingDayScreen: View {
-    let date: Date
-
-    @Environment(\.modelContext) private var context
-    @State private var changing = false
-
-    var body: some View {
-        WithTraining(dates: [date]) { schedule in
-            if let day = schedule.day(on: date) {
-                WorkoutView(day: day, week: schedule.weekNumber(on: day.date),
-                            isDone: schedule.isDone(day), isMarked: schedule.isMarked(day),
-                            setMarked: { TrainingRecords.setMarked($0, day: day, context: context) })
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        if SessionChoice.canChange(day.date) {
-                            ToolbarItem(placement: .primaryAction) {
-                                Button("Change") { changing = true }
-                                    .accessibilityLabel("Change this day's session")
-                            }
-                        }
-                    }
-                    .sheet(isPresented: $changing) { SessionPickerSheet(date: day.date) }
-            }
-        }
-    }
-}
-
 /// Picking a day's session by hand (LARD-92). Pure parts, so they're tested.
 enum SessionChoice {
     /// Only today and later: past days are a record of what happened.

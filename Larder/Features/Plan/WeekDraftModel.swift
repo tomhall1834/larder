@@ -32,6 +32,8 @@ final class WeekDraftModel {
     /// if nothing else comes back, so a regenerated meal changes when it can but isn't left empty.
     private var avoid: Set<String> = []
     private var fallback: [(recipe: Recipe, slot: MealSlot)] = []
+    /// Cooking from what's in: titles known meals mustn't use when they fill what Claude left.
+    private var knownExclude: Set<String> = []
 
     /// What the draft was made from.
     private struct Context {
@@ -108,7 +110,10 @@ final class WeekDraftModel {
                           guide: options.guide)
         days = chosen.map { DraftDay(day: $0.day, slot: $0.slot) }
         message = nil
-        fillKnown(exclude: context.exclude, now: now, calendar: calendar)
+        knownExclude = context.exclude
+        // Cooking from what's in, Claude plans from the latest larder first; known meals only fill
+        // what it leaves (LARD-103). Otherwise known meals go first, to save on Claude (LARD-94).
+        if !options.fromStock { fillKnown(exclude: context.exclude, now: now, calendar: calendar) }
         askClaudeForGaps(avoiding: [])
     }
 
@@ -124,7 +129,8 @@ final class WeekDraftModel {
         if options.fromStock {
             for index in days.indices where days[index].removed && days[index].recipe == nil { days[index].removed = false }
         }
-        fillKnown(exclude: exclude, now: now, calendar: calendar)
+        knownExclude = exclude
+        if !options.fromStock { fillKnown(exclude: exclude, now: now, calendar: calendar) }
         avoid = cleared
         fallback = []
         askClaudeForGaps(avoiding: cleared)
@@ -264,11 +270,18 @@ final class WeekDraftModel {
         let unfilled = days.indices.filter { days[$0].pending }
         for index in unfilled { days[index].pending = false }
         let meals = "\(unfilled.count) meal\(unfilled.count == 1 ? "" : "s")"
-        if options.fromStock, error == nil, !unfilled.isEmpty {
-            // The food ran out: those meals stay free rather than needing a big shop.
-            for index in unfilled { days[index].removed = true }
+        if options.fromStock, !unfilled.isEmpty {
+            // Known meals the stock still covers fill what Claude didn't, offline too.
+            fillKnown(exclude: knownExclude, now: .now, calendar: .current)
+            let left = unfilled.filter { days[$0].recipe == nil }
             sync()
-            message = StockPlanner.leftFreeText(covered: mealCount, free: unfilled.count)
+            if let error, !left.isEmpty {
+                message = "Couldn't get ideas for \(left.count) meal\(left.count == 1 ? "" : "s"). \(error)"
+            } else if !left.isEmpty {
+                // The food ran out: those meals stay free rather than needing a big shop.
+                for index in left { days[index].removed = true }
+                message = StockPlanner.leftFreeText(covered: mealCount, free: left.count)
+            }
             phase = .ready
             return
         }

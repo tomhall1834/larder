@@ -12,6 +12,36 @@ struct WorkoutRecord: Equatable, Sendable {
     var activity: WorkoutActivity
     /// Recorded during an Apple Fitness+ session (HKMetadataKeyAppleFitnessPlusSession).
     var isFitnessPlus = false
+    /// What Health calls it, e.g. "Run" or "Squash", for workouts that weren't planned (LARD-106).
+    var name: String? = nil
+    /// Active energy burned, if Health has it.
+    var kcal: Int? = nil
+
+    var title: String { name ?? activity.title }
+}
+
+extension WorkoutActivity {
+    var title: String {
+        switch self {
+        case .strength: "Strength"
+        case .hiit: "HIIT"
+        case .walk: "Walk"
+        case .run: "Run"
+        case .cycle: "Cycle"
+        case .other: "Workout"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .strength: "dumbbell"
+        case .hiit: "bolt.heart"
+        case .walk: "figure.walk"
+        case .run: "figure.run"
+        case .cycle: "figure.outdoor.cycle"
+        case .other: "figure.mixed.cardio"
+        }
+    }
 }
 
 /// How a session is done: in Larder, on the Watch, with Fitness+, or not at all.

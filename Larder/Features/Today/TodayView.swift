@@ -19,6 +19,8 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \GoalRecord.createdAt, order: .reverse) private var goals: [GoalRecord]
     @Query private var logged: [FoodLogEntry]
+    /// Just deleted, for a few seconds' Undo (LARD-105).
+    @State private var deleted: FoodLogEntry?
     @SceneStorage("today.showingGoal") private var showingGoal = false
     @SceneStorage("today.showingLog") private var showingLog = false
     @Environment(\.modelContext) private var context
@@ -57,7 +59,13 @@ struct TodayView: View {
                 .padding(.vertical, 8)
             }
             .background(Color.bg)
-            .safeAreaInset(edge: .bottom) { logButton }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 0) {
+                    if let deleted { deletedBar(deleted).padding(.top, 8) }
+                    logButton
+                }
+                .background(Color.bg)
+            }
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await health.refresh() }
             .sheet(isPresented: $showingGoal) { GoalView() }
@@ -136,6 +144,8 @@ struct TodayView: View {
             TodayPlanCard(entries: MealSlot.allCases.map { PlanMoves.entry(store.plan, day: today, slot: $0) },
                           pantry: store.pantry, writing: swap.writing,
                           exercise: training.day(on: today).map { ($0, training.state(for: $0)) },
+                          logged: Dictionary(grouping: logged.compactMap { entry in
+                              MealSlot(rawValue: entry.meal).map { ($0, entry) } }, by: \.0).mapValues { $0.map(\.1) },
                           open: { entry in if let recipe = entry.recipe { route = RecipeRoute(recipe: recipe, planEntry: entry.id) } },
                           swap: { swapping = PlanTarget(day: today, slot: $0) },
                           openExercise: { exerciseDate = $0.date })
@@ -332,20 +342,28 @@ struct TodayView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         // Stacked under the name at large sizes, so it needs its unit.
-                        Text(typeSize.isAccessibilitySize ? "\(entry.kcal.formatted()) kcal" : entry.kcal.formatted())
-                            .font(.subheadline.monospacedDigit().weight(.semibold))
-                            .foregroundStyle(.ink)
+                        HStack(spacing: 0) {
+                            Text(typeSize.isAccessibilitySize ? "\(entry.kcal.formatted()) kcal" : entry.kcal.formatted())
+                                .font(.subheadline.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(.ink)
+                            // In sight, not only on a long press (LARD-105).
+                            Menu {
+                                entryActions(entry)
+                            } label: {
+                                Image(systemName: "ellipsis")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.muted)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(.rect)
+                            }
+                            .accessibilityHidden(true)
+                        }
                     }
                     .frame(minHeight: 52)
                     .padding(.vertical, typeSize.isAccessibilitySize ? 10 : 0)
                     .contentShape(.rect)
                     .accessibilityElement(children: .combine)
-                    .contextMenu {
-                        if entry.source != UsualBook.logSource {
-                            Button("Save as a usual", systemImage: "star") { saveAsUsual(entry) }
-                        }
-                        Button("Delete", systemImage: "trash", role: .destructive) { delete(entry) }
-                    }
+                    .contextMenu { entryActions(entry) }
                     .accessibilityAction(named: "Delete") { delete(entry) }
                     if entry.id != logged.last?.id { Divider().overlay(Color.linesoft) }
                 }
@@ -353,6 +371,43 @@ struct TodayView: View {
             .padding(.horizontal, 14)
             .background(Color.surface, in: .rect(cornerRadius: 16))
         }
+    }
+
+    @ViewBuilder
+    private func entryActions(_ entry: FoodLogEntry) -> some View {
+        if entry.source != UsualBook.logSource {
+            Button("Save as a usual", systemImage: "star") { saveAsUsual(entry) }
+        }
+        Button("Delete", systemImage: "trash", role: .destructive) { delete(entry) }
+    }
+
+    /// "Deleted Weetabix · Undo", for a few seconds after a delete.
+    private func deletedBar(_ entry: FoodLogEntry) -> some View {
+        HStack {
+            Text("Deleted \(entry.name).")
+                .font(.subheadline)
+                .foregroundStyle(.ink)
+                .lineLimit(2)
+            Spacer()
+            Button("Undo") { undoDelete() }
+                .font(.subheadline.weight(.semibold))
+                .frame(minHeight: 44)
+        }
+        .padding(.horizontal, 14)
+        .background(Color.accenttint, in: .rect(cornerRadius: 12))
+        .padding(.horizontal, 20)
+        .task(id: ObjectIdentifier(entry)) {
+            try? await Task.sleep(for: .seconds(8))
+            if deleted === entry { deleted = nil }
+        }
+    }
+
+    private func undoDelete() {
+        guard let entry = deleted else { return }
+        deleted = nil
+        context.insert(entry)
+        do { try context.save() } catch { context.rollback(); return }
+        Task { _ = await health.save(entry) }
     }
 
     private func saveAsUsual(_ entry: FoodLogEntry) {
@@ -363,8 +418,10 @@ struct TodayView: View {
 
     private func delete(_ entry: FoodLogEntry) {
         let healthID = entry.healthID
-        context.delete(entry)
-        try? context.save()
+        let copy = entry.copy()
+        withLarderAnimation { context.delete(entry) }
+        do { try context.save() } catch { context.rollback(); return }
+        deleted = copy
         Task { await health.remove(healthID: healthID) }
     }
 

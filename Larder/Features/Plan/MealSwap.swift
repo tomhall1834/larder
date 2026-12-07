@@ -113,6 +113,7 @@ struct MealSwapSheet: View {
     /// Larder items picked to build the meal around (LARD-100).
     @State private var picked: [String] = []
     @FocusState private var typing: Bool
+    @State private var logging = false
 
     private var week: [Date] { WeekPlan.days() }
     private var title: String {
@@ -122,6 +123,19 @@ struct MealSwapSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                if Calendar.current.isDateInToday(target.day), let meal = Meal(rawValue: target.slot.rawValue) {
+                    // Having it now (LARD-104): log what's eaten, like Weetabix, milk and sugar, with calories.
+                    Section {
+                        Button { logging = true } label: {
+                            Label("Log what you're having", systemImage: "magnifyingglass")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.accenttext)
+                                .frame(minHeight: 44)
+                        }
+                    } footer: {
+                        Text("Search foods and brands, add several things, and log their calories to \(meal.rawValue).")
+                    }
+                }
                 if !store.pantry.isEmpty {
                     Section {
                         LarderChips(pantry: store.pantry, isOn: { picked.contains($0) },
@@ -192,6 +206,9 @@ struct MealSwapSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+            .sheet(isPresented: $logging) {
+                LogFoodView(method: .search, meal: Meal(rawValue: target.slot.rawValue)) { dismiss() }
             }
             .task {
                 known = MealSwap.known(for: DraftKey(day: Calendar.current.startOfDay(for: target.day), slot: target.slot),

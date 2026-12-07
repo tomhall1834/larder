@@ -215,8 +215,47 @@ struct AppleHealth: HealthSource {
         let workouts = (try? await query.result(for: store)) ?? []
         return workouts.map { workout in
             let fitnessPlus = (workout.metadata?[HKMetadataKeyAppleFitnessPlusSession] as? NSNumber)?.boolValue ?? false
+            let kcal = workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?
+                .doubleValue(for: .kilocalorie())
             return WorkoutRecord(start: workout.startDate, minutes: Int((workout.duration / 60).rounded()),
-                                 activity: Self.activity(workout.workoutActivityType), isFitnessPlus: fitnessPlus)
+                                 activity: Self.activity(workout.workoutActivityType), isFitnessPlus: fitnessPlus,
+                                 name: Self.name(workout.workoutActivityType), kcal: kcal.map { Int($0.rounded()) })
+        }
+    }
+
+    /// The name shown for a workout that wasn't planned (LARD-106). Nil uses the activity's own name.
+    private static func name(_ type: HKWorkoutActivityType) -> String? {
+        switch type {
+        case .running: "Run"
+        case .walking: "Walk"
+        case .hiking: "Hike"
+        case .cycling: "Cycle"
+        case .swimming: "Swim"
+        case .squash: "Squash"
+        case .tennis: "Tennis"
+        case .badminton: "Badminton"
+        case .tableTennis: "Table tennis"
+        case .soccer: "Football"
+        case .rugby: "Rugby"
+        case .golf: "Golf"
+        case .rowing: "Rowing"
+        case .elliptical: "Cross trainer"
+        case .stairClimbing, .stairs: "Stairs"
+        case .yoga: "Yoga"
+        case .pilates: "Pilates"
+        case .flexibility, .cooldown: "Stretching"
+        case .traditionalStrengthTraining, .functionalStrengthTraining: "Strength"
+        case .coreTraining: "Core"
+        case .crossTraining: "Cross training"
+        case .highIntensityIntervalTraining: "HIIT"
+        case .mixedCardio: "Cardio"
+        case .boxing, .kickboxing: "Boxing"
+        case .climbing: "Climbing"
+        case .cardioDance, .socialDance: "Dance"
+        case .paddleSports: "Paddling"
+        case .skatingSports: "Skating"
+        case .snowSports, .downhillSkiing, .crossCountrySkiing, .snowboarding: "Skiing"
+        default: nil
         }
     }
 

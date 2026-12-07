@@ -97,6 +97,33 @@ import UIKit
         #expect(WeekDraftOptions.load(defaults).fromStock)
     }
 
+    /// LARD-103: from what's in, Claude plans from the latest larder first; the recipe book only
+    /// fills what it leaves.
+    @Test func whatsInAsksClaudeBeforeTheRecipeBook() async {
+        let defaults = UserDefaults(suiteName: "CookFromStock-\(UUID().uuidString)")!
+        let bake = recipe("Chicken tray bake", [Ingredient(name: "Chicken thighs", quantity: 4, unit: "count"),
+                                                Ingredient(name: "Onion", quantity: 1, unit: "count")])
+        let model = WeekDraftModel(service: FreshIdeas(ideas: [bake]), defaults: defaults)
+        model.options.fromStock = true
+        model.options.skipped = []
+        model.start(week: Array(week.prefix(2)), plan: [], pantry: [chicken, rice, onions, eggs], savedIdeas: [],
+                    book: [curry, friedRice], now: now, calendar: calendar)
+        for _ in 0..<400 where model.isDrafting { try? await Task.sleep(for: .milliseconds(5)) }
+        let titles = model.days.compactMap { $0.recipe?.title }
+        #expect(titles.first == "Chicken tray bake")
+        // The book fills the meal Claude didn't.
+        #expect(titles.contains("Egg fried rice"))
+        #expect(!titles.contains("Chicken curry"))
+    }
+
+    struct FreshIdeas: MealIdeasService {
+        var ideas: [Recipe]
+        func ideas(for request: IdeasRequest,
+                   onIdea: @escaping @Sendable (Recipe) async -> Void) async throws(MealIdeasError) -> IdeasParseResult {
+            IdeasParseResult(ideas: Array(ideas.prefix(request.count)), skipped: 0)
+        }
+    }
+
     @Test func claudeIsToldToCookFromWhatsIn() {
         var request = WeekPlanRequest(pantry: [rice], meals: [.init(key: DraftKey(day: week[0], slot: .dinner))])
         #expect(!WeekPlanPrompt.userMessage(request, pantryText: "[p1] Rice").contains("Cook from what's in"))

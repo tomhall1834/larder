@@ -121,6 +121,24 @@ enum UsualBook {
         }
     }
 
+    /// Usuals whose name has every typed word, most used first, for food search (LARD-104), so a
+    /// food logged once comes back first next time. Combos are left out: they log several things.
+    static func search(_ query: String, in usuals: [Usual], limit: Int = 5) -> [Usual] {
+        let terms = CoFIDSearch.words(query)
+        guard !terms.isEmpty else { return [] }
+        return Array(byUse(usuals.filter { usual in
+            guard usual.kind != .combo else { return false }
+            let words = CoFIDSearch.words(usual.name)
+            return terms.allSatisfy { term in words.contains { $0.hasPrefix(term) } }
+        }).prefix(limit))
+    }
+
+    /// A usual picked in search, as a draft whose portions scale what was saved.
+    static func candidate(_ usual: Usual) -> FoodCandidate {
+        FoodCandidate(name: usual.name, nutrition: usual.nutrition, source: .search, amount: .portion,
+                      detail: ["Yours", usual.amount].compactMap { $0 }.joined(separator: " · "))
+    }
+
     /// The one-tap chips on Log food.
     static func chips(_ usuals: [Usual], limit: Int = chipLimit) -> [Usual] {
         Array(byUse(usuals).prefix(limit))
@@ -184,6 +202,45 @@ enum UsualBook {
         usual.confidence = draft.confidence?.rawValue
         markLogged(usual, at: now)
         return usual
+    }
+
+    /// Several things logged together (LARD-104), saved as a combo so the whole breakfast is one tap
+    /// next time. Updates the combo with the same name instead. Each thing is saved on its own too.
+    @discardableResult
+    static func saveCombo(_ drafts: [LogDraft], into usuals: [Usual], now: Date = .now) -> Usual? {
+        guard drafts.count > 1 else { return nil }
+        let parts = drafts.map { draft in
+            let values = draft.nutrition
+            return UsualPart(name: String(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80)),
+                             kcal: values.roundedKcal, proteinG: (values.protein * 10).rounded() / 10,
+                             carbsG: (values.carbs * 10).rounded() / 10, fatG: (values.fat * 10).rounded() / 10,
+                             amount: draft.amountText, confidence: draft.confidence?.rawValue)
+        }
+        let name = comboName(parts.map(\.name))
+        if let existing = matching(name, in: usuals), existing.kind == .combo {
+            var draft = UsualDraft(existing)
+            draft.parts = parts
+            draft.apply(to: existing)
+            markLogged(existing, at: now)
+            return nil
+        }
+        var draft = UsualDraft()
+        draft.name = name
+        draft.kind = .combo
+        draft.parts = parts
+        let usual = draft.makeUsual(now: now)
+        markLogged(usual, at: now)
+        return usual
+    }
+
+    /// "Weetabix, milk & sugar", from the short names.
+    static func comboName(_ names: [String]) -> String {
+        let short = names.map { name in
+            // CoFID names put the food first: "Milk, semi-skimmed, pasteurised" → "Milk".
+            String(name.split(separator: ",").first ?? Substring(name)).trimmingCharacters(in: .whitespaces)
+        }
+        let joined = short.count > 1 ? short.dropLast().joined(separator: ", ") + " & " + short.last! : short.joined()
+        return String(joined.prefix(80))
     }
 
     /// "Save as a usual" on something already logged. Updates the usual with the same name instead.

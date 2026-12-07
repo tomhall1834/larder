@@ -85,6 +85,17 @@ final class FoodLogEntry {
     }
 
     var nutrition: Nutrition { Nutrition(kcal: Double(kcal), protein: proteinG, carbs: carbsG, fat: fatG) }
+
+    /// An unsaved copy, kept after a delete so Undo can put it back (LARD-105). A new Health ID,
+    /// as the deleted one's samples are removed.
+    func copy() -> FoodLogEntry {
+        let entry = FoodLogEntry(name: name, kcal: kcal, proteinG: proteinG, carbsG: carbsG, fatG: fatG,
+                                 meal: meal, source: source, loggedAt: loggedAt)
+        entry.confidence = confidence
+        entry.amount = amount
+        entry.photoJPEG = photoJPEG
+        return entry
+    }
 }
 
 /// The private SwiftData store: goals and food logs, never shared with the household.
