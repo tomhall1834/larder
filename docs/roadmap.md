@@ -59,3 +59,26 @@ Small gaps (confidence colour, Pantry's "What can I cook?", tap targets, portion
 - [x] LA-9: placeholder app icons, a storage jar in Larder colours, drawn by `tools/draw-placeholder-icon.swift`: iPhone light and dark, and the Watch. Design may replace them.
 - Later, after household sync: "Running low" items added to the shopping list.
 - Not for now: several photos in one scan.
+
+## Milestone 4: finish and sell (plan agreed with Tommy, 7 Dec 2026)
+Larder was built for personal use; Tommy now wants to finish it with a view to selling it. The market scan and pricing are at https://claude.ai/artifact/WTtbRyv27siQXvxLu1PWCp (private until Tommy shares it).
+
+### Phase A: now (no paid developer account needed)
+- [ ] UX audit (Design lane): every screen, folded and open, light and dark, plus the first-run journey. Design returns findings and decisions; this lane builds them.
+- [ ] Build the UX tweaks Design decides.
+- [ ] First run: a short onboarding (Apple Health, goal, quick-add quiz, the larder's first scan), probably shaped by the audit.
+- [ ] Tommy tries the Testing tickets (LARD-79 to 116) with real Claude; fix what comes back.
+- [ ] Cheaper AI: try Haiku for food lookups and simple ideas; keep Sonnet where quality drops. Measure with the spend log.
+
+### Phase B: paid developer account
+- [ ] Switch CloudKit on, the two-phone sharing spike, and invite/leave wiring (Opus).
+- [ ] Internal TestFlight on both phones (`docs/testflight.md`).
+
+### Phase C: to sell
+- [ ] Claude proxy: a small server holds the key, checks the subscription (App Attest plus the App Store transaction) and the household's monthly allowance. The in-app key stays for development only.
+- [ ] StoreKit 2: free tier and Larder Plus (about £4.99 a month or £39.99 a year per household, 2-week trial), Family Sharing on, and a way for a partner outside the Apple family to be covered through the household share (Opus).
+- [ ] Privacy policy, terms, a health disclaimer, support page; App Privacy answers updated for the proxy.
+- [ ] External TestFlight with a few couples: measure AI cost per household and whether they keep using it, then set the price.
+- [ ] App Store listing and screenshots (Duo folded and open), then launch, UK first (CoFID is UK-only).
+
+Parked: LARD-108 (Body Hub, until Tommy gets the EGYM code), LA-4 (boxes on scan photos).
