@@ -30,6 +30,7 @@ struct PlanView: View {
     @State private var weekDraft = WeekDraftModel()
     @State private var planningWeek = false
     @State private var acceptedCount: Int?
+    @AppStorage(PlanFromStock.key) private var planFromStock = false
 
     var body: some View {
         NavigationStack {
@@ -62,6 +63,13 @@ struct PlanView: View {
             try? store.addToPlan(Recipe.samples[0], on: yesterday)
         }
         #endif
+        .task(id: planFromStock) {
+            // "Plan meals" on the Larder tab (LARD-95).
+            guard planFromStock else { return }
+            planFromStock = false
+            if weekDraft.phase == .setup { weekDraft.options.fromStock = true }
+            planningWeek = true
+        }
         .sheet(isPresented: $planningWeek) {
             PlanWeekView(model: weekDraft) { count in acceptedCount = count }
         }

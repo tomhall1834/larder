@@ -9,7 +9,7 @@ struct ScanView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var model: ScanModel
-    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var pickedPhotos: [PhotosPickerItem] = []
     @State private var showingCamera = false
     @State private var showingBarcode = false
     @State private var editing: ScannedItem?
@@ -35,16 +35,20 @@ struct ScanView: View {
         }
         .background(Color.bg)
         .tint(.accent)
-        .onChange(of: pickedPhoto) { _, item in
-            guard let item else { return }
+        .onChange(of: pickedPhotos) { _, picked in
+            guard !picked.isEmpty else { return }
             Task {
-                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                    model.scan(image)
-                } else {
-                    model.retake()
-                    saveError = "That photo couldn't be opened. Try another one."
+                var images: [UIImage] = []
+                for item in picked {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        images.append(image)
+                    }
                 }
-                pickedPhoto = nil
+                if images.count < picked.count {
+                    saveError = picked.count - images.count == 1 ? "One photo couldn't be opened." : "\(picked.count - images.count) photos couldn't be opened."
+                }
+                model.add(images)
+                pickedPhotos = []
             }
         }
         .fullScreenCover(isPresented: $showingCamera) {
@@ -102,17 +106,27 @@ struct ScanView: View {
                         .scaledToFit()
                         .clipShape(.rect(cornerRadius: 14))
                         .accessibilityLabel("Photo being scanned")
-                    if model.phase == .scanning {
+                    if model.reading > 0 {
                         RoundedRectangle(cornerRadius: 14).fill(.black.opacity(0.4))
-                        ProgressView("Looking for food…")
+                        ProgressView(model.reading == 1 ? "Looking for food…" : "Reading \(model.reading) photos…")
                             .tint(.white)
                             .foregroundStyle(.white)
+                    }
+                    if model.photos.count > 1 {
+                        Text("\(model.photos.count) photos")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(.black.opacity(0.55), in: .capsule)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .padding(8)
                     }
                 } else {
                     VStack(spacing: 8) {
                         Image(systemName: "refrigerator")
                             .font(.largeTitle)
-                        Text("Take a photo of one shelf or the whole \(model.location.title.lowercased()).")
+                        Text("Take a photo of each shelf of the \(model.location.title.lowercased()), or of your shopping. They're added up into one list.")
                             .font(.subheadline)
                             .multilineTextAlignment(.center)
                     }
@@ -146,7 +160,7 @@ struct ScanView: View {
             Text("Add from a photo")
                 .font(.larderSection)
                 .foregroundStyle(.ink)
-            Text("Claude lists what it can see. You check the list before anything is added.")
+            Text("Take as many photos as you need. Claude lists what it can see and adds it all up; you check the list before anything is added.")
                 .font(.subheadline)
                 .foregroundStyle(.muted)
             HStack(spacing: 10) {
@@ -157,8 +171,8 @@ struct ScanView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(!cameraAvailable)
 
-                PhotosPicker(selection: $pickedPhoto, matching: .images) {
-                    Label("Choose photo", systemImage: "photo.on.rectangle")
+                PhotosPicker(selection: $pickedPhotos, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images) {
+                    Label("Choose photos", systemImage: "photo.on.rectangle")
                         .frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.bordered)
@@ -203,24 +217,41 @@ struct ScanView: View {
                             .font(.footnote)
                             .foregroundStyle(.muted)
                     }
-                    FlowLayout(spacing: 8) {
-                        ForEach(model.items) { item in
-                            Button { editing = item } label: {
-                                Text(item.chipLabel)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.ink)
-                                    .padding(.horizontal, 12)
-                                    .frame(minHeight: 44)
-                                    .background(item.isConfident ? Color.accenttint : Color.warntint, in: .capsule)
-                                    .overlay {
-                                        Capsule().strokeBorder(item.isConfident ? Color.accentline : Color.warntext,
-                                                               style: StrokeStyle(lineWidth: 1, dash: item.isConfident ? [] : [4, 3]))
-                                    }
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint(item.isConfident ? "Edit" : "Not sure what this is. Edit to name it.")
+                    ForEach(StorageLocation.allCases.filter(model.locations.contains)) { place in
+                        if model.locations.count > 1 {
+                            Text(place.title.uppercased())
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.muted)
+                                .padding(.top, 4)
+                        }
+                        chips(model.items.filter { ($0.location ?? model.location) == place })
+                    }
+                    if model.reading > 0 {
+                        Label { Text(model.reading == 1 ? "Reading 1 more photo…" : "Reading \(model.reading) more photos…") }
+                            icon: { ProgressView().controlSize(.small) }
+                            .font(.subheadline)
+                            .foregroundStyle(.muted)
+                            .frame(minHeight: 44)
+                    }
+                    if !model.failed.isEmpty, model.reading == 0 {
+                        HStack {
+                            Text(model.failed.count == 1 ? "1 photo couldn't be read." : "\(model.failed.count) photos couldn't be read.")
+                                .font(.footnote)
+                                .foregroundStyle(.dangertext)
+                            Spacer()
+                            Button("Try again") { model.retryFailed() }
+                                .font(.subheadline.weight(.semibold))
+                                .frame(minHeight: 44)
                         }
                     }
+                    if model.locations.count == 1, let only = model.locations.first, only != model.location, model.reading == 0 {
+                        Button("Move all to the \(model.location.title.lowercased())", systemImage: "arrow.right.circle") {
+                            model.moveAll(to: model.location)
+                        }
+                        .font(.subheadline)
+                        .frame(minHeight: 44)
+                    }
+
                     if model.unsureCount > 0 {
                         notice(model.unsureCount == 1
                                ? "One item couldn't be identified for sure. Tap it to name it, or scan its barcode."
@@ -231,7 +262,23 @@ struct ScanView: View {
                         notice("\(model.skipped) more \(model.skipped == 1 ? "entry" : "entries") in Claude's reply couldn't be read and \(model.skipped == 1 ? "was" : "were") left out.",
                                foreground: .muted, background: .seg)
                     }
-                    Button("Retake photo", systemImage: "arrow.counterclockwise") { model.retake() }
+                    AdaptiveStack(spacing: 10) {
+                        Button { showingCamera = true } label: {
+                            Label("Add another photo", systemImage: "camera")
+                                .frame(minHeight: 44)
+                        }
+                        .disabled(!cameraAvailable)
+                        PhotosPicker(selection: $pickedPhotos, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images) {
+                            Label("From photos", systemImage: "photo.on.rectangle")
+                                .frame(minHeight: 44)
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    Text("Each photo adds to this list, and the same thing in two photos is added up. Take each shelf once.")
+                        .font(.footnote)
+                        .foregroundStyle(.muted)
+                    Button("Start again", systemImage: "arrow.counterclockwise") { model.retake() }
+                        .font(.subheadline)
                         .frame(minHeight: 44)
                 }
                 .padding(.horizontal, 20)
@@ -252,7 +299,7 @@ struct ScanView: View {
                         .frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(model.items.isEmpty)
+                .disabled(model.items.isEmpty || model.reading > 0)
                 .layoutPriority(1)
             }
             .padding(.horizontal, 20)
@@ -264,12 +311,12 @@ struct ScanView: View {
         VStack(alignment: .leading, spacing: 12) {
             notice(message, foreground: .dangertext, background: .dangertint)
             HStack(spacing: 10) {
-                if let photo = model.photo {
-                    Button("Try again") { model.scan(photo) }
+                if !model.failed.isEmpty {
+                    Button("Try again") { model.retryFailed() }
                         .buttonStyle(.borderedProminent)
                         .frame(minHeight: 44)
                 }
-                Button("Use another photo") { model.retake() }
+                Button("Start again") { model.retake() }
                     .buttonStyle(.bordered)
                     .frame(minHeight: 44)
             }
@@ -278,6 +325,27 @@ struct ScanView: View {
         }
         .padding(20)
         .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func chips(_ items: [ScannedItem]) -> some View {
+        FlowLayout(spacing: 8) {
+            ForEach(items) { item in
+                Button { editing = item } label: {
+                    Text(item.chipLabel)
+                        .font(.subheadline)
+                        .foregroundStyle(.ink)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background(item.isConfident ? Color.accenttint : Color.warntint, in: .capsule)
+                        .overlay {
+                            Capsule().strokeBorder(item.isConfident ? Color.accentline : Color.warntext,
+                                                   style: StrokeStyle(lineWidth: 1, dash: item.isConfident ? [] : [4, 3]))
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(item.isConfident ? "Edit" : "Not sure what this is. Edit to name it.")
+            }
+        }
     }
 
     private func notice(_ text: String, foreground: Color, background: Color) -> some View {
@@ -308,7 +376,7 @@ extension ScannedItem {
     init(_ item: PantryItem, scanLocation: StorageLocation) {
         self.init(id: item.id, name: item.name, quantity: item.quantity, unit: item.unit,
                   isConfident: !item.name.isEmpty, useByDays: nil, note: nil,
-                  location: item.location == scanLocation ? nil : item.location)
+                  location: item.location)
     }
 }
 

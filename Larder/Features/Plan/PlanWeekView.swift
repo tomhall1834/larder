@@ -75,9 +75,25 @@ struct PlanWeekView: View {
                     Text("A draft week of meals")
                         .font(.larderSection)
                         .foregroundStyle(.ink)
-                    Text("Uses what's in first, then plans new meals that share ingredients, with a few you've cooked before. Lunches are quick or last night's leftovers.")
+                    Text(model.options.fromStock
+                         ? "Only meals made from what's in, counting how much you've got. Each needs \(StockPlanner.maxBuy) things at most from the shop. When the food runs out, the rest of the week stays free."
+                         : "Uses what's in first, then plans new meals that share ingredients, with a few you've cooked before. Lunches are quick or last night's leftovers.")
                         .font(.subheadline)
                         .foregroundStyle(.muted)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    sectionLabel("PLAN FROM")
+                    Picker("Plan from", selection: $model.options.fromStock) {
+                        Text("A full week").tag(false)
+                        Text("What's in").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    if model.options.fromStock, !StockPlanner.enoughLeft(store.pantry) {
+                        Text("There's almost nothing in the larder yet. Add your shop first, or plan a full week.")
+                            .font(.footnote)
+                            .foregroundStyle(.warntext)
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -172,7 +188,7 @@ struct PlanWeekView: View {
                     WeekButtonLabel(title: "Next: a few questions", filled: true)
                 }
                 Button(action: draft) {
-                    WeekButtonLabel(title: "Draft \(chosen) meal\(chosen == 1 ? "" : "s") now", filled: false)
+                    WeekButtonLabel(title: "Draft \(model.options.fromStock ? "up to " : "")\(chosen) meal\(chosen == 1 ? "" : "s") now", filled: false)
                 }
             }
         }

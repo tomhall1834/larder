@@ -14,12 +14,22 @@ final class ScanModel {
 
     var location: StorageLocation
     private(set) var phase: Phase = .choosing
-    private(set) var photo: UIImage?
+    /// Every photo in this scan, in the order taken (LARD-96).
+    private(set) var photos: [UIImage] = []
+    /// The latest photo, shown at the top.
+    var photo: UIImage? { photos.last }
     var items: [ScannedItem] = []
     private(set) var skipped = 0
+    /// Photos still being read.
+    private(set) var reading = 0
+    /// Photos that couldn't be read, for "Try again".
+    private(set) var failed: [UIImage] = []
+    private var lastError: String?
 
     private let service: any FridgeScanService
-    private var task: Task<Void, Never>?
+    private var tasks: [Task<Void, Never>] = []
+    /// Changes on "Start again", so replies for an old scan are ignored.
+    private var run = UUID()
 
     init(location: StorageLocation, service: (any FridgeScanService)? = nil) {
         self.location = location
@@ -32,38 +42,91 @@ final class ScanModel {
 
     var unsureCount: Int { items.filter { !$0.isConfident }.count }
 
-    func scan(_ image: UIImage) {
-        photo = image
-        guard let jpeg = ScanImage.jpeg(from: image) else {
-            phase = .failed("That photo couldn't be read. Try another one.")
-            return
-        }
-        phase = .scanning
-        task?.cancel()
-        let location = location
-        let service = service
-        task = Task {
-            do throws(FridgeScanError) {
-                let result = try await service.scan(jpeg: jpeg, location: location)
-                guard !Task.isCancelled else { return }
-                items = result.items
-                skipped = result.skipped
-                phase = result.items.isEmpty && result.skipped == 0
-                    ? .failed("No food found in that photo. Try again with the door open and the light on.")
-                    : .review
-            } catch {
-                guard !Task.isCancelled else { return }
-                phase = .failed(error.message)
+    func scan(_ image: UIImage) { add([image]) }
+
+    /// Reads each photo, at the same time, and adds what's found to the list. The same thing in
+    /// two photos is added up.
+    func add(_ images: [UIImage]) {
+        for image in images {
+            photos.append(image)
+            guard let jpeg = ScanImage.jpeg(from: image) else {
+                failed.append(image)
+                lastError = "That photo couldn't be read. Try another one."
+                continue
             }
+            reading += 1
+            let location = location
+            let service = service
+            let run = run
+            tasks.append(Task {
+                do throws(FridgeScanError) {
+                    let result = try await service.scan(jpeg: jpeg, location: location)
+                    guard run == self.run else { return }
+                    // Each photo's items stay where that photo was taken, so the fridge and then the
+                    // freezer can go in one scan. The picker sets where the next photo is.
+                    let found = result.items.map { item -> ScannedItem in
+                        var copy = item
+                        copy.location = copy.location ?? location
+                        return copy
+                    }
+                    items = ScanMerge.merge(items, found)
+                    skipped += result.skipped
+                } catch {
+                    guard run == self.run else { return }
+                    failed.append(image)
+                    lastError = error.message
+                }
+                reading -= 1
+                updatePhase()
+            })
+        }
+        updatePhase()
+    }
+
+    /// Reads the photos that failed again.
+    func retryFailed() {
+        let again = failed
+        failed = []
+        photos.removeAll { photo in again.contains { $0 === photo } }
+        add(again)
+    }
+
+    private func updatePhase() {
+        if !items.isEmpty || skipped > 0 {
+            phase = .review
+        } else if reading > 0 {
+            phase = .scanning
+        } else if photos.isEmpty {
+            phase = .choosing
+        } else if !failed.isEmpty {
+            phase = .failed(lastError ?? FridgeScanError.unreadable.message)
+        } else {
+            phase = .failed(photos.count == 1
+                ? "No food found in that photo. Try again with the door open and the light on."
+                : "No food found in those photos. Try again with the door open and the light on.")
         }
     }
 
+    /// Starts the scan again with no photos.
     func retake() {
-        task?.cancel()
-        photo = nil
+        for task in tasks { task.cancel() }
+        tasks = []
+        run = UUID()
+        photos = []
         items = []
+        failed = []
         skipped = 0
+        reading = 0
+        lastError = nil
         phase = .choosing
+    }
+
+    /// Where the items are, when they're not all in one place.
+    var locations: Set<StorageLocation> { Set(items.map { $0.location ?? location }) }
+
+    /// "Move all to the freezer": for a scan started on the wrong place.
+    func moveAll(to place: StorageLocation) {
+        for index in items.indices { items[index].location = place }
     }
 
     func update(_ item: ScannedItem) {
@@ -86,7 +149,7 @@ extension ScannedItem {
     mutating func apply(_ item: PantryItem, scanLocation: StorageLocation,
                         now: Date = .now, calendar: Calendar = .current) {
         name = item.name
-        location = item.location == scanLocation ? nil : item.location
+        location = item.location
         quantity = item.quantity
         unit = item.unit
         isConfident = true // the person has checked it

@@ -21,6 +21,8 @@ struct PantryView: View {
     @State private var usingUp: PantryItem?
     @State private var undo: PantryUndo?
     @AppStorage("pantry.useHintSeen") private var hintSeen = false
+    @AppStorage(PlanFromStock.key) private var planFromStock = false
+    @Environment(\.openTab) private var openTab
 
     private var filter: StorageLocation? { StorageLocation(rawValue: filterRaw) }
     /// "Use soon" (LARD-90): only things to use in the next 3 days, wherever they are.
@@ -99,17 +101,33 @@ struct PantryView: View {
             }
     }
 
-    /// The design's main action: ideas from what's here, oldest things first.
+    /// The design's main action: ideas from what's here, oldest things first. Beside it (LARD-95),
+    /// "Plan meals" opens Plan my week set to cook from what's in.
     private var cookButton: some View {
-        NavigationLink {
-            IdeasView()
-        } label: {
-            Text("What can I cook?")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Color.onaccent)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(Color.accent, in: .rect(cornerRadius: 14))
-                .contentShape(.rect)
+        HStack(spacing: 10) {
+            NavigationLink {
+                IdeasView()
+            } label: {
+                Text("What can I cook?")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.onaccent)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(Color.accent, in: .rect(cornerRadius: 14))
+                    .contentShape(.rect)
+            }
+            Button {
+                planFromStock = true
+                openTab("week")
+            } label: {
+                Label("Plan meals", systemImage: "calendar")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.accenttext)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 50)
+                    .background(Color.accenttint, in: .rect(cornerRadius: 14))
+                    .contentShape(.rect)
+            }
+            .accessibilityHint("Plans this week's meals from what's in, counting how much you've got")
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 20)

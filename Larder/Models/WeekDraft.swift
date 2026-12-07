@@ -347,12 +347,15 @@ struct WeekDraftOptions: Codable, Equatable, Sendable {
     var mode: Mode = .fillGaps
     /// The last guide used (LARD-79).
     var guide = WeekGuide()
+    /// "Cook from what's in" (LARD-95): only as many meals as the food in covers, each needing
+    /// at most a few things bought.
+    var fromStock = false
 
     static let key = "weekDraftOptions"
 
     init() {}
 
-    private enum CodingKeys: String, CodingKey { case slots, skipped, skippedWeekdays, servings, mode, guide, standing }
+    private enum CodingKeys: String, CodingKey { case slots, skipped, skippedWeekdays, servings, mode, guide, standing, fromStock }
 
 
     /// Options saved before LARD-79 had weekdays only, which were dinners.
@@ -367,6 +370,7 @@ struct WeekDraftOptions: Codable, Equatable, Sendable {
         let standing = try values.decodeIfPresent(WeekGuide.self, forKey: .standing) ?? WeekGuide()
         guide = (try values.decodeIfPresent(WeekGuide.self, forKey: .guide) ?? WeekGuide())
             .merging(standing).movingStylesToAnswers()
+        fromStock = try values.decodeIfPresent(Bool.self, forKey: .fromStock) ?? false
     }
 
     func encode(to encoder: Encoder) throws {
@@ -376,6 +380,7 @@ struct WeekDraftOptions: Codable, Equatable, Sendable {
         try values.encode(servings, forKey: .servings)
         try values.encode(mode, forKey: .mode)
         try values.encode(guide, forKey: .guide)
+        try values.encode(fromStock, forKey: .fromStock)
     }
 
     static func load(_ defaults: UserDefaults = .standard) -> WeekDraftOptions {

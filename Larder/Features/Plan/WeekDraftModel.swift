@@ -59,7 +59,10 @@ final class WeekDraftModel {
     }
 
     var isDrafting: Bool { phase == .drafting }
-    var stock: [DraftKey: DraftStock] { WeekDrafter.stock(for: days, pantry: context.pantry) }
+    var stock: [DraftKey: DraftStock] {
+        options.fromStock ? StockPlanner.stock(for: days, pantry: context.pantry, servings: options.servings)
+            : WeekDrafter.stock(for: days, pantry: context.pantry)
+    }
     var mealCount: Int { days.filter { !$0.removed && $0.recipe != nil }.count }
 
     /// Meals in the week that already have something planned and would be replaced.
@@ -105,10 +108,7 @@ final class WeekDraftModel {
                           guide: options.guide)
         days = chosen.map { DraftDay(day: $0.day, slot: $0.slot) }
         message = nil
-        days = WeekDrafter.fill(days, favourites: context.favourites, pantry: context.pantry,
-                                exclude: context.exclude, guide: context.guide, now: now, calendar: calendar)
-        days = RecipeBook.fill(days, book: context.book, pantry: context.pantry, exclude: context.exclude,
-                               guide: context.guide, now: now, calendar: calendar)
+        fillKnown(exclude: context.exclude, now: now, calendar: calendar)
         askClaudeForGaps(avoiding: [])
     }
 
@@ -120,13 +120,31 @@ final class WeekDraftModel {
         // Try for different meals: the cleared ones are left out, and Claude is asked to avoid them too.
         var exclude = context.exclude
         exclude.formUnion(cleared)
+        // Meals left free because the food ran out get another go.
+        if options.fromStock {
+            for index in days.indices where days[index].removed && days[index].recipe == nil { days[index].removed = false }
+        }
+        fillKnown(exclude: exclude, now: now, calendar: calendar)
+        avoid = cleared
+        fallback = []
+        askClaudeForGaps(avoiding: cleared)
+    }
+
+    /// Meals known already, before Claude: a few cooked before then the recipe book; or, cooking
+    /// from what's in (LARD-95), whichever known meals the stock covers, counting amounts.
+    private func fillKnown(exclude: Set<String>, now: Date, calendar: Calendar) {
+        if options.fromStock {
+            let candidates = context.favourites.map { (recipe: $0, reason: $0.rating == .up ? DraftReason.liked : .favourite) }
+                + context.ideas.map { (recipe: $0, reason: DraftReason.usesStock) }
+                + context.book.map { (recipe: $0, reason: DraftReason.book) }
+            days = StockPlanner.fill(days, candidates: candidates, pantry: context.pantry, servings: options.servings,
+                                     exclude: exclude, guide: context.guide, now: now, calendar: calendar)
+            return
+        }
         days = WeekDrafter.fill(days, favourites: context.favourites, pantry: context.pantry,
                                 exclude: exclude, guide: context.guide, now: now, calendar: calendar)
         days = RecipeBook.fill(days, book: context.book, pantry: context.pantry, exclude: exclude,
                                guide: context.guide, now: now, calendar: calendar)
-        avoid = cleared
-        fallback = []
-        askClaudeForGaps(avoiding: cleared)
     }
 
     /// One Claude call plans every open meal together (LARD-83). Meals fill in as they stream in.
@@ -135,11 +153,18 @@ final class WeekDraftModel {
         links = []
         let gaps = days.indices.filter { days[$0].isOpen }
         guard !gaps.isEmpty else { sync(); phase = .ready; return }
+        // Only the stock the drafted meals haven't claimed (LARD-76), by amount when cooking from what's in.
+        let leftover = options.fromStock
+            ? StockPlanner.ledger(after: days, pantry: context.pantry, servings: options.servings)
+            : WeekDrafter.leftover(days, pantry: context.pantry)
+        if options.fromStock, !StockPlanner.enoughLeft(leftover) {
+            for index in gaps { days[index].pending = true }
+            finishDrafting()
+            return
+        }
         for index in gaps { days[index].pending = true }
         phase = .drafting
 
-        // Only the stock the drafted meals haven't claimed (LARD-76).
-        let leftover = WeekDrafter.leftover(days, pantry: context.pantry)
         let meals = days.filter { !$0.removed && ($0.pending || $0.recipe != nil) }.map { day in
             guard !day.pending, let recipe = day.recipe else { return WeekPlanRequest.Meal(key: day.id) }
             return WeekPlanRequest.Meal(key: day.id, chosen: recipe.title,
@@ -147,7 +172,7 @@ final class WeekDraftModel {
         }
         let request = WeekPlanRequest(pantry: leftover.isEmpty ? context.pantry : leftover, servings: options.servings,
                                       meals: meals, alreadySuggested: context.excludeTitles + Array(extra),
-                                      guide: context.guide)
+                                      guide: context.guide, fromStock: options.fromStock)
         let service = service
         let id = UUID()
         runID = id
@@ -210,6 +235,11 @@ final class WeekDraftModel {
         guard !used.contains(key), !context.exclude.contains(key), WeekDrafter.suits(idea, slot),
               !context.guide.avoids(idea, pantry: context.pantry),
               !context.spare.contains(where: { WeekDrafter.key($0.title) == key }) else { return }
+        // Cooking from what's in: only meals that use the stock and need a few things at most.
+        if options.fromStock,
+           !StockPlanner.suitable(idea, cover: StockPlanner.cover(idea, servings: options.servings,
+                                                                  ledger: StockPlanner.ledger(after: days, pantry: context.pantry,
+                                                                                              servings: options.servings))) { return }
         guard !avoid.contains(key) else {
             if !fallback.contains(where: { WeekDrafter.key($0.recipe.title) == key }) { fallback.append((idea, slot)) }
             return
@@ -233,8 +263,16 @@ final class WeekDraftModel {
         links = []
         let unfilled = days.indices.filter { days[$0].pending }
         for index in unfilled { days[index].pending = false }
-        sync()
         let meals = "\(unfilled.count) meal\(unfilled.count == 1 ? "" : "s")"
+        if options.fromStock, error == nil, !unfilled.isEmpty {
+            // The food ran out: those meals stay free rather than needing a big shop.
+            for index in unfilled { days[index].removed = true }
+            sync()
+            message = StockPlanner.leftFreeText(covered: mealCount, free: unfilled.count)
+            phase = .ready
+            return
+        }
+        sync()
         if let error, !unfilled.isEmpty {
             message = "Couldn't get ideas for \(meals). \(error)"
         } else if !unfilled.isEmpty {

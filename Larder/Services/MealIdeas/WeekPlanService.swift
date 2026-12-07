@@ -16,6 +16,8 @@ struct WeekPlanRequest: Sendable {
     var meals: [Meal]
     var alreadySuggested: [String] = []
     var guide = WeekGuide()
+    /// "Cook from what's in" (LARD-95).
+    var fromStock = false
 
     var gaps: [DraftKey] { meals.filter { $0.chosen == nil }.map(\.key) }
 }
@@ -65,6 +67,14 @@ extension MealIdeasService {
 }
 
 enum WeekPlanPrompt {
+    /// LARD-95: replaces "then plan the other meals as a proper week" when cooking from what's in.
+    static let fromStockRules = """
+    Cook from what's in: this week, build every meal to fill from the food in the kitchen.
+    - Each meal may need at most \(StockPlanner.maxBuy) things bought, and should use at least two kitchen items.
+    - Go by the amounts listed. Across all the meals, never use more of an item than there is.
+    - When the food runs out, stop. Leave the remaining meals out of your reply rather than planning meals that need a big shop. Fewer meals is the right answer.
+    """
+
     /// "m1", "m2"… in eating order.
     static func ids(_ meals: [WeekPlanRequest.Meal]) -> [String: DraftKey] {
         Dictionary(uniqueKeysWithValues: meals.sorted { $0.key < $1.key }.enumerated().map { ("m\($0.offset + 1)", $0.element.key) })
@@ -85,6 +95,7 @@ enum WeekPlanPrompt {
             return line
         }
         parts.append("The week's meals:\n" + lines.joined(separator: "\n"))
+        if request.fromStock { parts.append(fromStockRules) }
         if !request.guide.isEmpty { parts.append(request.guide.promptLines.joined(separator: "\n")) }
         parts.append("Servings: \(request.servings)")
         if !request.alreadySuggested.isEmpty {
