@@ -87,6 +87,42 @@ struct PantryChange: Identifiable, Hashable, Sendable {
     var needsCheck: Bool
 
     var id: UUID { item.id }
+
+    /// The choices on "Cooked it" for this item (LARD-112): all used, what the recipe worked out,
+    /// about three quarters, half or a quarter left, or no change. Amounts are tidied to the item's
+    /// unit, and the same amount isn't offered twice.
+    var options: [(label: String, action: Action)] {
+        var result: [(String, Action)] = [("Used it all", .useUp)]
+        var amounts: [Double] = []
+        func add(_ label: String, _ left: Double) {
+            let tidy = PantryUnits.tidy(left, unit: item.unit.rawValue)
+            guard tidy < item.quantity, !PantryDeduction.isEmpty(tidy, unit: item.unit),
+                  !amounts.contains(tidy) else { return }
+            amounts.append(tidy)
+            result.append((label.replacingOccurrences(of: "%", with: text(tidy)), .reduce(to: tidy)))
+        }
+        if case .reduce(let left) = suggested { add("% left (what the recipe used)", left) }
+        add("About ¾ left (%)", item.quantity * 0.75)
+        add("About half left (%)", item.quantity * 0.5)
+        add("About ¼ left (%)", item.quantity * 0.25)
+        result.append(("Leave it as it is", .keep))
+        return result
+    }
+
+    /// A typed amount left, in the item's unit. Nothing or less is "used it all"; the same or more
+    /// is "no change".
+    func action(left typed: Double) -> Action {
+        guard typed.isFinite else { return action }
+        if PantryDeduction.isEmpty(typed, unit: item.unit) { return .useUp }
+        if typed >= item.quantity { return .keep }
+        return .reduce(to: typed)
+    }
+
+    func text(_ quantity: Double) -> String {
+        var copy = item
+        copy.quantity = quantity
+        return copy.quantityText
+    }
 }
 
 /// Works out which pantry items a cooked recipe used, and how much is left. Pure, so it's tested.

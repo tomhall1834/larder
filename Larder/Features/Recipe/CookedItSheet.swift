@@ -93,7 +93,7 @@ struct CookedItSheet: View {
                             ChangeRow(change: $change)
                         }
                     } footer: {
-                        Text("Tap an item to change it. Anything you didn't use stays as it is.")
+                        Text("Tap an item to say how much is left: all used, about half, or type the amount.")
                             .foregroundStyle(.muted)
                     }
                     .listRowBackground(Color.surface)
@@ -123,15 +123,23 @@ struct CookedItSheet: View {
 
 private struct ChangeRow: View {
     @Binding var change: PantryChange
+    @State private var typing = false
+    @State private var typed = ""
 
     var body: some View {
         Menu {
             Picker("After cooking", selection: $change.action) {
-                Text("Used it all").tag(PantryChange.Action.useUp)
-                if case .reduce(let left) = change.suggested {
-                    Text("\(amount(left)) left").tag(change.suggested)
+                ForEach(change.options, id: \.action) { option in
+                    Text(option.label).tag(option.action)
                 }
-                Text("Leave it as it is").tag(PantryChange.Action.keep)
+                // A typed amount that isn't one of the choices still shows as picked.
+                if case .reduce(let left) = change.action, !change.options.contains(where: { $0.action == change.action }) {
+                    Text("\(change.text(left)) left").tag(change.action)
+                }
+            }
+            Button("Enter what's left…", systemImage: "pencil") {
+                typed = ""
+                typing = true
             }
         } label: {
             HStack(spacing: 10) {
@@ -157,6 +165,24 @@ private struct ChangeRow: View {
             .contentShape(.rect)
         }
         .accessibilityHint("Choose what's left after cooking")
+        .alert("How much \(change.item.name.lowercased()) is left?", isPresented: $typing) {
+            TextField(change.item.unit.rawValue, text: $typed).keyboardType(.decimalPad)
+            Button("Save") {
+                if let value = Double(typed.replacingOccurrences(of: ",", with: ".")) { change.action = change.action(left: value) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You had \(change.item.quantityText). Enter what's left, in \(unitName).")
+        }
+    }
+
+    private var unitName: String {
+        switch change.item.unit {
+        case .count: "items"
+        case .pack: "packs"
+        case .portion: "portions"
+        default: change.item.unit.rawValue
+        }
     }
 
     private var detail: String {
@@ -188,11 +214,7 @@ private struct ChangeRow: View {
         }
     }
 
-    private func amount(_ quantity: Double) -> String {
-        var item = change.item
-        item.quantity = quantity
-        return item.quantityText
-    }
+    private func amount(_ quantity: Double) -> String { change.text(quantity) }
 }
 
 #Preview("Cooked it · light") {
