@@ -1,9 +1,20 @@
 import Foundation
 import os
 
-/// The one place that knows which Claude model Larder uses.
+/// The one place that knows which Claude models Larder uses.
 enum ClaudeConfig {
+    /// Sonnet 5.5: full recipes, week plans, photos and exercise sessions.
     static let model = "claude-sonnet-5-5"
+    /// Haiku 5.5 (LARD-121): short, light answers (food lookups and meal idea outlines),
+    /// about a twentieth of Sonnet's price. Model ID from platform.claude.com/docs/en/models/haiku-5-5/overview.
+    static let lightModel = "claude-haiku-5-5"
+
+    static func model(for kind: ClaudeSpend.Kind) -> String {
+        switch kind {
+        case .foodLookup, .mealIdeas, .recipeAsk: lightModel
+        case .fridgeScan, .recipeDetail, .foodPhoto, .weekPlan, .training: model
+        }
+    }
     static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
     static let apiVersion = "2026-10-21"
     /// Server-side refusal fallback: if a classifier declines, the API retries
@@ -54,7 +65,7 @@ struct ClaudeClient: Sendable {
     /// constrained to `schema` with structured outputs.
     func jsonReply(_ kind: ClaudeSpend.Kind, system: String, imageJPEG: Data, text: String, schemaJSON: Data,
                    effort: String = "medium", maxTokens: Int = 16_000) async throws(ClaudeError) -> String {
-        let request = try buildRequest(Options(system: system, image: imageJPEG, text: text, schemaJSON: schemaJSON,
+        let request = try buildRequest(Options(model: ClaudeConfig.model(for: kind), system: system, image: imageJPEG, text: text, schemaJSON: schemaJSON,
                                                effort: effort, maxTokens: maxTokens))
         return try await send(kind, request)
     }
@@ -62,7 +73,7 @@ struct ClaudeClient: Sendable {
     /// Text-only version.
     func jsonReply(_ kind: ClaudeSpend.Kind, system: String, text: String, schemaJSON: Data,
                    effort: String = "medium", maxTokens: Int = 16_000) async throws(ClaudeError) -> String {
-        let request = try buildRequest(Options(system: system, image: nil, text: text, schemaJSON: schemaJSON,
+        let request = try buildRequest(Options(model: ClaudeConfig.model(for: kind), system: system, image: nil, text: text, schemaJSON: schemaJSON,
                                                effort: effort, maxTokens: maxTokens))
         return try await send(kind, request)
     }
@@ -74,7 +85,7 @@ struct ClaudeClient: Sendable {
     func streamJSONReply(_ kind: ClaudeSpend.Kind, system: String, text: String, schemaJSON: Data,
                          effort: String, maxTokens: Int = 16_000,
                          onText: @Sendable (String) async -> Void) async throws(ClaudeError) -> StreamResult {
-        let request = try buildRequest(Options(system: system, image: nil, text: text, schemaJSON: schemaJSON,
+        let request = try buildRequest(Options(model: ClaudeConfig.model(for: kind), system: system, image: nil, text: text, schemaJSON: schemaJSON,
                                                effort: effort, maxTokens: maxTokens,
                                                stream: true, thinkingOff: true, cacheSystem: true))
         let started = ContinuousClock.now
@@ -128,6 +139,7 @@ struct ClaudeClient: Sendable {
     }
 
     private struct Options {
+        var model: String
         var system: String
         var image: Data?
         var text: String
@@ -157,12 +169,11 @@ struct ClaudeClient: Sendable {
         }
         content.append(["type": "text", "text": options.text])
         var body: [String: Any] = [
-            "model": ClaudeConfig.model,
+            "model": options.model,
             "max_tokens": options.maxTokens,
             "system": options.cacheSystem
                 ? [["type": "text", "text": options.system, "cache_control": ["type": "ephemeral"]]] as Any
                 : options.system,
-            "fallbacks": "default",
             "output_config": [
                 "effort": options.effort,
                 "format": ["type": "json_schema", "schema": schema],
@@ -172,16 +183,18 @@ struct ClaudeClient: Sendable {
                 "content": content,
             ]],
         ]
+        // Haiku 5.5 has no server-side fallback (a refusal stays a refusal), so only Sonnet asks for one.
+        let fallback = Self.usesServerFallback(options.model)
+        if fallback { body["fallbacks"] = "default" }
         if options.stream { body["stream"] = true }
-        // Sonnet 5.5 thinks by default; "between_tools" turns that off (thinking "disabled" is a 400 on this model).
-        if options.thinkingOff { body["thinking"] = ["type": "between_tools"] }
+        if options.thinkingOff { body["thinking"] = Self.thinkingOff(for: options.model) }
 
         var request = URLRequest(url: ClaudeConfig.endpoint, timeoutInterval: 120)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.setValue(key, forHTTPHeaderField: "x-api-key")
         request.setValue(ClaudeConfig.apiVersion, forHTTPHeaderField: "anthropic-version")
-        request.setValue(ClaudeConfig.fallbackBeta, forHTTPHeaderField: "anthropic-beta")
+        if fallback { request.setValue(ClaudeConfig.fallbackBeta, forHTTPHeaderField: "anthropic-beta") }
         do {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         } catch {
@@ -189,6 +202,16 @@ struct ClaudeClient: Sendable {
         }
         return request
     }
+
+    /// Both models think by default. Sonnet 5.5 turns it off with "between_tools" ("disabled" is a 400);
+    /// Haiku 5.5 is the other way round ("disabled" works at high effort or below, "between_tools" is a 400).
+    /// From platform.claude.com/docs/en/build-with-claude/thinking.
+    static func thinkingOff(for model: String) -> [String: String] {
+        model == ClaudeConfig.lightModel ? ["type": "disabled"] : ["type": "between_tools"]
+    }
+
+    /// platform.claude.com/docs/en/build-with-claude/refusals-and-fallback: "Claude Haiku 5.5 has no server-side fallback".
+    static func usesServerFallback(_ model: String) -> Bool { model != ClaudeConfig.lightModel }
 
     private func send(_ kind: ClaudeSpend.Kind, _ request: URLRequest) async throws(ClaudeError) -> String {
         let data: Data

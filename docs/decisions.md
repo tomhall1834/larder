@@ -328,3 +328,9 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
   - Its missing ingredients go on the shopping list like a planned meal's.
   - Made it: portions, where, use-by (fridge 2 days, FSA leftovers advice; freezer "best by" 3 months; cupboard 4 days for bread), and what it used from the larder. It becomes a larder item (unit portions, source `batch`, which older app versions read as manual). Undo for 10 seconds.
   - Made batches show under "Made and ready"; Plan it puts "From the freezer: …" into a meal slot with nothing to buy, and Cooked it takes the portions out of the larder.
+
+## 34. Haiku for light Claude calls (LARD-121, 07/12/2026)
+- Food lookups, meal idea outlines and asked-for recipe outlines use Claude Haiku 5.5 (`claude-haiku-5-5`). Full recipes, week plans, fridge scans, meal photos and exercise sessions stay on Sonnet 5.5. The split lives in `ClaudeConfig.model(for:)`.
+- Price: Haiku 5.5 is $0.10 in / $0.50 out per million tokens for prompts up to 100,000 tokens, against Sonnet's $2 / $10 (platform.claude.com pricing page, checked 07/12). Those three kinds were about 40% of calls on Tommy's phone, so the monthly bill should drop by roughly a quarter to a third. Measure on the phone after a week.
+- Differences handled: Haiku turns thinking off with `{"type": "disabled"}` (Sonnet's `between_tools` is a 400 on Haiku), and Haiku has no server-side refusal fallback, so the `fallbacks` field and beta header go only with Sonnet requests.
+- If idea quality drops noticeably, move `.mealIdeas` and `.recipeAsk` back to Sonnet in one line.

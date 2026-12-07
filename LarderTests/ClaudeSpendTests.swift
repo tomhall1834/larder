@@ -25,6 +25,29 @@ import Testing
         #expect(ClaudeSpend.costMicros(usage, servedBy: ClaudeConfig.model) == 3_000_000)
     }
 
+    @Test func costUsesHaikuRates() {
+        let usage = ClaudeSpend.Usage(inputTokens: 1_000_000, outputTokens: 1_000_000,
+                                      cacheCreationInputTokens: nil, cacheReadInputTokens: nil)
+        // $0.10 in + $0.50 out.
+        #expect(ClaudeSpend.costMicros(usage, servedBy: "claude-haiku-5-5") == 600_000)
+    }
+
+    @Test func lightCallsGoToHaiku() {
+        for kind in [ClaudeSpend.Kind.foodLookup, .mealIdeas, .recipeAsk] {
+            #expect(ClaudeConfig.model(for: kind) == "claude-haiku-5-5")
+        }
+        for kind in [ClaudeSpend.Kind.recipeDetail, .weekPlan, .fridgeScan, .foodPhoto, .training] {
+            #expect(ClaudeConfig.model(for: kind) == "claude-sonnet-5-5")
+        }
+    }
+
+    @Test func thinkingOffMatchesEachModel() {
+        #expect(ClaudeClient.thinkingOff(for: "claude-haiku-5-5") == ["type": "disabled"])
+        #expect(ClaudeClient.thinkingOff(for: "claude-sonnet-5-5") == ["type": "between_tools"])
+        #expect(ClaudeClient.usesServerFallback("claude-sonnet-5-5"))
+        #expect(!ClaudeClient.usesServerFallback("claude-haiku-5-5"))
+    }
+
     @Test func fallbackModelIsPricedHigh() {
         let usage = ClaudeSpend.Usage(inputTokens: 1_000_000, outputTokens: 0,
                                       cacheCreationInputTokens: nil, cacheReadInputTokens: nil)

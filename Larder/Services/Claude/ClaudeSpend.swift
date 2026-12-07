@@ -54,12 +54,19 @@ enum ClaudeSpend {
 
         /// Sonnet 5.5, Larder's model (same table as Day Skipper's ClaudeClient).
         static let sonnet = Rates(inputPerMillion: 2, outputPerMillion: 10)
+        /// Haiku 5.5, for prompts up to 100,000 tokens (Larder's are a few thousand).
+        /// platform.claude.com/docs/en/about-claude/pricing, checked 07/12/2026.
+        static let haiku = Rates(inputPerMillion: 0.10, outputPerMillion: 0.50)
         /// A reply served by another model (a safety fallback). Priced at the older Opus rate
         /// so the estimate errs on the high side.
         static let unknownModel = Rates(inputPerMillion: 5, outputPerMillion: 25)
 
         static func forModel(_ model: String?) -> Rates {
-            model == ClaudeConfig.model ? .sonnet : .unknownModel
+            switch model {
+            case ClaudeConfig.model: .sonnet
+            case ClaudeConfig.lightModel: .haiku
+            default: .unknownModel
+            }
         }
     }
 
