@@ -94,7 +94,7 @@ struct BarcodeView: View {
                     if let onFound {
                         onFound(confirmed)
                     } else {
-                        do { try store.add(confirmed) } catch { message = "Couldn't add it to the pantry. Please try again." ; return }
+                        do { try store.add(confirmed) } catch { message = "Couldn't add it to the larder. Please try again." ; return }
                     }
                     dismiss()
                 }

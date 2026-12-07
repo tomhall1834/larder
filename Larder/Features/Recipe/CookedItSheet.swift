@@ -83,7 +83,7 @@ struct CookedItSheet: View {
 
                 if changes.isEmpty {
                     Section {
-                        Text("Nothing in this recipe is in your pantry, so nothing will change.")
+                        Text("Nothing in this recipe is in your larder, so nothing will change.")
                             .foregroundStyle(.muted)
                     }
                     .listRowBackground(Color.surface)
@@ -108,7 +108,7 @@ struct CookedItSheet: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(changes.isEmpty ? "Mark cooked" : "Update pantry") {
+                    Button(changes.isEmpty ? "Mark cooked" : "Update larder") {
                         onConfirm(Confirmation(changes: changes, date: date, logIt: canLog && logIt, portions: portions))
                         dismiss()
                     }

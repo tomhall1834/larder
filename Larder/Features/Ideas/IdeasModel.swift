@@ -146,7 +146,7 @@ final class IdeasModel {
                 pantryChanged = false
                 if result.ideas.isEmpty {
                     phase = .failed(append ? "No more ideas this time. Try changing the filters."
-                                           : "Claude couldn't find a meal in what you have. Try fewer filters, or add more to the pantry.")
+                                           : "Claude couldn't find a meal in what you have. Try fewer filters, or add more to the larder.")
                 } else {
                     phase = .idle
                     cache.save(ideas, pantry: key.pantry, filters: key.filters, servings: key.servings)

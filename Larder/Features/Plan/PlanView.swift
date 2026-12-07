@@ -152,7 +152,7 @@ struct PlanView: View {
 
                 if sizeClass != .regular {
                     Button { screen = .ideas } label: {
-                        Text(plan.contains { $0.day >= days[0] } ? "More ideas from my pantry" : "Fill the empty meals from my pantry")
+                        Text(plan.contains { $0.day >= days[0] } ? "More ideas from my larder" : "Fill the empty meals from my larder")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.accenttext)
                             .frame(maxWidth: .infinity, minHeight: 44)
@@ -197,7 +197,7 @@ struct PlanView: View {
         VStack(alignment: .leading, spacing: 12) {
             ScreenHeader {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("This week")
+                    Text("Week")
                         .font(.larderTitle)
                         .foregroundStyle(.ink)
                     Text("For 2 · \(WeekPlan.rangeText(days))")

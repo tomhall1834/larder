@@ -207,7 +207,7 @@ struct SettingsView: View {
             Text("Household")
         } footer: {
             Text(household.sharingAvailable
-                 ? "Everyone in the household shares the pantry, week plan, recipes and shopping list. Food logs, goals and Health data stay private."
+                 ? "Everyone in the household shares the larder, week plan, recipes and shopping list. Food logs, goals and Health data stay private."
                  : "Sharing with your household turns on once iCloud sync is set up. Food logs, goals and Health data always stay private.")
                 .foregroundStyle(.muted)
         }

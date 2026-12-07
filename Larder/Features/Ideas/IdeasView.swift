@@ -181,7 +181,7 @@ struct IdeasView: View {
                     .buttonStyle(.plain)
                     .disabled(model.isAsking)
                 }
-                Text("From your pantry")
+                Text("From your larder")
                     .font(.headline)
                     .foregroundStyle(.ink)
                     .padding(.top, 8)
@@ -192,7 +192,7 @@ struct IdeasView: View {
     /// Shown while the ideas on screen were made for an older pantry.
     private var pantryChangedBanner: some View {
         AdaptiveStack(spacing: 8) {
-            Label(model.isLoading ? "Pantry changed · updating ideas…" : "Pantry changed since these ideas",
+            Label(model.isLoading ? "Larder changed · updating ideas…" : "Larder changed since these ideas",
                   systemImage: "arrow.triangle.2.circlepath")
                 .font(.subheadline)
                 .foregroundStyle(.ink)
@@ -244,7 +244,7 @@ struct IdeasView: View {
     @ViewBuilder
     private var content: some View {
         if store.pantry.isEmpty {
-            ContentUnavailableView("Nothing in the pantry yet", systemImage: "refrigerator",
+            ContentUnavailableView("Nothing in the larder yet", systemImage: "refrigerator",
                                    description: Text("Scan your fridge or add food by hand, then come back for ideas."))
         } else {
             if model.pantryChanged, !model.ideas.isEmpty { pantryChangedBanner }

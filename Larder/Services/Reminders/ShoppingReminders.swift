@@ -137,7 +137,7 @@ final class ShoppingReminders {
 
             var parts: [String] = []
             if !made.isEmpty { parts.append("Added \(made.count) to \(calendar.title)") }
-            if !actions.bought.isEmpty { parts.append("\(actions.bought.count) ticked in Reminders went into the pantry") }
+            if !actions.bought.isEmpty { parts.append("\(actions.bought.count) ticked in Reminders went into the larder") }
             lastMessage = parts.isEmpty ? "\(calendar.title) is up to date" : parts.joined(separator: ". ")
         } catch {
             eventStore.reset()

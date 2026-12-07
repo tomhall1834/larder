@@ -68,12 +68,12 @@ struct PantryView: View {
             .confirmationDialog(usingUp.map { "That's the last of the \($0.name.lowercased())" } ?? "",
                                 isPresented: Binding(get: { usingUp != nil }, set: { if !$0 { usingUp = nil } }),
                                 titleVisibility: .visible, presenting: usingUp) { item in
-                Button("Remove from pantry", role: .destructive) { remove([item]) }
+                Button("Remove from larder", role: .destructive) { remove([item]) }
                 Button("Keep it", role: .cancel) {}
             } message: { _ in
-                Text("Nothing would be left, so it comes off the pantry. You can undo this.")
+                Text("Nothing would be left, so it comes out of the larder. You can undo this.")
             }
-            .confirmationDialog("Remove \(selection.count) item\(selection.count == 1 ? "" : "s") from the pantry?",
+            .confirmationDialog("Remove \(selection.count) item\(selection.count == 1 ? "" : "s") from the larder?",
                                 isPresented: $confirmingRemoveSelected, titleVisibility: .visible) {
                 Button("Remove \(selection.count)", role: .destructive) {
                     remove(store.pantry.filter { selection.contains($0.id) })
@@ -138,7 +138,7 @@ struct PantryView: View {
     @ViewBuilder
     private var content: some View {
         if let error = store.loadError {
-            ContentUnavailableView("Pantry unavailable", systemImage: "exclamationmark.triangle", description: Text(error))
+            ContentUnavailableView("Larder unavailable", systemImage: "exclamationmark.triangle", description: Text(error))
         } else if store.pantry.isEmpty {
             emptyState
         } else if groups.isEmpty {
@@ -343,7 +343,7 @@ struct PantryView: View {
                 Button("Scan a barcode", systemImage: "barcode.viewfinder") { sheetRaw = "barcode" }
                 Button("Add by hand", systemImage: "square.and.pencil") { sheetRaw = "add" }
             } label: {
-                Label("Add to pantry", systemImage: "plus")
+                Label("Add to larder", systemImage: "plus")
             }
         }
     }

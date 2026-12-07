@@ -141,7 +141,7 @@ struct ShoppingView: View {
     private var headerView: some View {
         ScreenHeader {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Shopping list")
+                Text("Shop")
                     .font(.larderTitle)
                     .foregroundStyle(.ink)
                 Text("For this week's plan · \(active.count) item\(active.count == 1 ? "" : "s")")
@@ -236,7 +236,7 @@ struct ShoppingView: View {
                 .buttonStyle(.plain)
                 .disabled(reminders.isSyncing)
             }
-            Text(reminders.lastMessage ?? "Share that list in Reminders so you both see it. Ticked items get added to the pantry.")
+            Text(reminders.lastMessage ?? "Share that list in Reminders so you both see it. Ticked items get added to the larder.")
                 .font(.caption)
                 .foregroundStyle(.muted)
                 .multilineTextAlignment(.center)
@@ -316,7 +316,7 @@ private struct ShoppingRow: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(item.isBought ? [.isButton, .isSelected] : .isButton)
-        .accessibilityHint(item.isBought ? "Takes it back out of the pantry" : "Ticks it off and adds it to the pantry")
+        .accessibilityHint(item.isBought ? "Takes it back out of the larder" : "Ticks it off and adds it to the larder")
     }
 }
 

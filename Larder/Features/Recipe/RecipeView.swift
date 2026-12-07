@@ -118,7 +118,7 @@ struct RecipeView: View {
             }
         } catch {
             Feedback.play(.error)
-            message = "Your pantry wasn't changed. Please try again."
+            message = "Your larder wasn't changed. Please try again."
             return
         }
         Feedback.play(.cooked)
@@ -139,7 +139,7 @@ struct RecipeView: View {
         lastCook = record
         let taken = record.before.count
         let day = Calendar.current.isDateInToday(cookedAt) ? "" : " for \(cookedAt.formatted(.dateTime.weekday(.wide)))"
-        let text = (taken == 0 ? "Marked as cooked\(day)." : "Updated \(taken) item\(taken == 1 ? "" : "s") in the pantry\(day).")
+        let text = (taken == 0 ? "Marked as cooked\(day)." : "Updated \(taken) item\(taken == 1 ? "" : "s") in the larder\(day).")
             + (record.logHealthIDs.isEmpty ? "" : " Added ~\(logged.formatted()) kcal to your food\(day.isEmpty ? " today" : day).")
             + (entry == nil ? "" : " How was it? You can rate it below.")
         // Let the celebration play before the alert covers it.
@@ -358,7 +358,7 @@ struct RecipeView: View {
                             .foregroundStyle(.ink)
                             .frame(minWidth: 88, minHeight: 50)
                             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.ink, lineWidth: 1))
-                            .accessibilityHint("Puts the ingredients back in the pantry and un-marks the meal")
+                            .accessibilityHint("Puts the ingredients back in the larder and un-marks the meal")
                     }
                 }
                 ratingRow
@@ -388,7 +388,7 @@ struct RecipeView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                Text("\"Cooked it\" takes the ingredients off your pantry")
+                Text("\"Cooked it\" takes the ingredients out of your larder")
                     .font(.caption)
                     .foregroundStyle(.muted)
             }

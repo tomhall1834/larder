@@ -291,10 +291,10 @@ struct ScanView: View {
                         try store.add(model.pantryItems())
                         dismiss()
                     } catch {
-                        saveError = "Couldn't add these to the pantry. Please try again."
+                        saveError = "Couldn't add these to the larder. Please try again."
                     }
                 } label: {
-                    Text(model.items.isEmpty ? "Nothing to add" : "Add \(model.items.count) to pantry")
+                    Text(model.items.isEmpty ? "Nothing to add" : "Add \(model.items.count) to larder")
                         .font(.body.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 50)
                 }

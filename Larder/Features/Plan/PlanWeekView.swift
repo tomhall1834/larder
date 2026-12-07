@@ -877,7 +877,7 @@ private struct PickSheet: View {
         NavigationStack {
             List {
                 if choices.isEmpty {
-                    Text("No meals yet. Cook something, or get ideas from your pantry first.")
+                    Text("No meals yet. Cook something, or get ideas from your larder first.")
                         .foregroundStyle(.muted)
                 }
                 ForEach(filtered, id: \.recipe.id) { choice in
