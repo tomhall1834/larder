@@ -300,7 +300,14 @@ struct PlanWeekView: View {
                                          swap: { swapping = meal },
                                          pick: { picking = meal },
                                          remove: { model.remove(meal.id) },
-                                         restore: { model.restore(meal.id) })
+                                         restore: { model.restore(meal.id) },
+                                         gotIt: { name in
+                                             if model.gotIt(name, for: meal.id, store: store) != nil {
+                                                 Feedback.play(.success)
+                                             } else {
+                                                 Feedback.play(.error)
+                                             }
+                                         })
                             .transition(.opacity.combined(with: .scale(scale: 0.96)))
                         }
                     }
@@ -467,6 +474,8 @@ private struct DraftDayCard: View {
     var pick: () -> Void
     var remove: () -> Void
     var restore: () -> Void
+    /// "I've got this" on a thing to buy (LARD-97).
+    var gotIt: (String) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -499,6 +508,37 @@ private struct DraftDayCard: View {
         .background(Color.surface, in: .rect(cornerRadius: 16))
         .overlay {
             if day.locked { RoundedRectangle(cornerRadius: 16).stroke(Color.accentline, lineWidth: 1.5) }
+        }
+    }
+
+    /// What to buy, each one a menu with "I've got this", for things bought and never scanned.
+    private func buyChips(_ names: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            FlowLayout(spacing: 6) {
+                Text("Buy:")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.dangertext)
+                    .frame(minHeight: 36)
+                ForEach(names, id: \.self) { name in
+                    Menu {
+                        Button("I've got this", systemImage: "checkmark.circle") { gotIt(name) }
+                    } label: {
+                        Text(name)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.dangertext)
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 36)
+                            .background(Color.dangertint, in: .capsule)
+                            .contentShape(.capsule)
+                    }
+                    .disabled(busy)
+                    .accessibilityLabel("\(name), to buy")
+                    .accessibilityHint("Mark it as already in if you've got it")
+                }
+            }
+            Text("Got one already? Tap it.")
+                .font(.caption)
+                .foregroundStyle(.muted)
         }
     }
 
@@ -556,9 +596,13 @@ private struct DraftDayCard: View {
                     .foregroundStyle(.ink2)
             }
             if let stock, day.reason != .leftovers, day.reason != .again {
-                Text(stock.buy.isEmpty ? "Nothing to buy" : "Buy: " + stock.buy.joined(separator: ", "))
-                    .font(.subheadline)
-                    .foregroundStyle(stock.buy.isEmpty ? Color.accenttext : Color.dangertext)
+                if stock.buy.isEmpty {
+                    Text("Nothing to buy")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.accenttext)
+                } else {
+                    buyChips(stock.buy)
+                }
             }
             HStack(spacing: 8) {
                 Button(action: swap) { cardButton("Swap", prominent: true) }

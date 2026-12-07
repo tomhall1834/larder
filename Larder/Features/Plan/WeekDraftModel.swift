@@ -283,6 +283,21 @@ final class WeekDraftModel {
 
     private func sync() { days = Leftovers.sync(days, servings: options.servings) }
 
+    /// "Got it" on something a draft meal says to buy (LARD-97): it goes in the larder, and the
+    /// draft counts it as in from now on.
+    @discardableResult
+    func gotIt(_ name: String, for key: DraftKey, store: HouseholdStore, now: Date = .now) -> PantryItem? {
+        let recipe = days.first { $0.id == key }?.recipe
+        let item = GotIt.pantryItem(name, recipe: recipe, servings: options.servings, now: now)
+        do { try store.add(item) } catch { return nil }
+        context.pantry.append(item)
+        // Short ideas list what to buy by name; that one now uses the larder item instead.
+        for index in days.indices where days[index].recipe?.id == recipe?.id {
+            if let outline = days[index].recipe { days[index].recipe = GotIt.outline(outline, using: item, for: name) }
+        }
+        return item
+    }
+
     /// The dinner is cooked double for a leftover lunch.
     func isCookedDouble(_ key: DraftKey) -> Bool { days.contains { $0.leftoverOf == key && !$0.removed } }
 

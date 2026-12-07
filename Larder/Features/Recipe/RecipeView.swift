@@ -296,7 +296,9 @@ struct RecipeView: View {
     private var ingredientList: some View {
         VStack(spacing: 0) {
             ForEach(ingredients) { ingredient in
-                IngredientRow(ingredient: ingredient, status: RecipeMatching.status(of: ingredient, in: store.pantry))
+                IngredientRow(ingredient: ingredient, status: RecipeMatching.status(of: ingredient, in: store.pantry)) {
+                    gotIt(ingredient)
+                }
                 if ingredient.id != ingredients.last?.id {
                     Divider().overlay(Color.linesoft)
                 }
@@ -445,6 +447,21 @@ extension RecipeView {
         return CookedRecords.shared.latest(forPlanEntry: entry.id)
     }
 
+    /// "Got it" (LARD-97): it was bought and never scanned, so it goes in the larder now.
+    fileprivate func gotIt(_ ingredient: Ingredient) {
+        let item = GotIt.pantryItem(ingredient.name, recipe: Recipe(title: recipe.title, servings: servings,
+                                                                     ingredients: [ingredient], method: []))
+        do {
+            try withLarderAnimation { try store.add(item) }
+            _ = try? store.updateShoppingFromPlan()
+            Feedback.play(.success)
+            message = "Added \(item.name.lowercased()) to the larder."
+        } catch {
+            Feedback.play(.error)
+            message = "That wasn't saved. Please try again."
+        }
+    }
+
     /// "Add missing": what this recipe needs that the pantry doesn't have, onto the shopping list.
     fileprivate func addMissing() {
         let reason = entry.map { "\($0.day.formatted(.dateTime.weekday(.wide))) · \(recipe.title)" } ?? recipe.title
@@ -470,6 +487,8 @@ private struct CookingSheetItem: Identifiable {
 private struct IngredientRow: View {
     let ingredient: Ingredient
     let status: IngredientStatus
+    /// "Got it" on a thing to buy (LARD-97).
+    var gotIt: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 10) {
@@ -485,12 +504,30 @@ private struct IngredientRow: View {
                 .font(.subheadline)
                 .foregroundStyle(.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(label)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(labelColour)
+            if status == .buy {
+                Menu {
+                    Button("I've got this", systemImage: "checkmark.circle", action: gotIt)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(label)
+                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(labelColour)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .accessibilityLabel("Buy")
+                .accessibilityHint("Mark it as already in if you've got it")
+            } else {
+                Text(label)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(labelColour)
+            }
         }
         .frame(minHeight: 40)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: status == .buy ? .contain : .combine)
     }
 
     private var dot: Color {

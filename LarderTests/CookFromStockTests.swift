@@ -176,3 +176,36 @@ extension CookFromStockTests {
         #expect(meals == 3)
     }
 }
+
+/// LARD-97: "I've got this" on something a recipe says to buy.
+extension CookFromStockTests {
+    @Test func gotItAddsWhatTheRecipeNeeds() {
+        let item = GotIt.pantryItem("cheddar", recipe: omelette, servings: 4)
+        #expect(item.name == "Cheddar")
+        #expect(item.quantity == 100 && item.unit == .g)
+        #expect(item.source == .manual)
+        // Now the omelette has nothing to buy.
+        let pantry = [eggs, item]
+        #expect(StockPlanner.cover(omelette, servings: 2, ledger: pantry).buy.isEmpty)
+        // A short idea's name with no amount: one of it.
+        let plain = GotIt.pantryItem("puff pastry")
+        #expect(plain.name == "Puff pastry" && plain.quantity == 1)
+    }
+
+    @Test func gotItOnADraftMealCountsItAsIn() async {
+        let store = HouseholdStore(kind: .inMemory)
+        let defaults = UserDefaults(suiteName: "GotIt-\(UUID().uuidString)")!
+        let model = WeekDraftModel(service: OutlineIdeas(), defaults: defaults)
+        model.options.skipped = []
+        model.options.slots = [.dinner]
+        model.start(week: Array(week.prefix(1)), plan: [], pantry: [], savedIdeas: [], now: now, calendar: calendar)
+        for _ in 0..<400 where model.isDrafting { try? await Task.sleep(for: .milliseconds(5)) }
+        let key = model.days[0].id
+        #expect(model.stock[key]?.buy == ["fish", "potatoes"])
+        let added = model.gotIt("potatoes", for: key, store: store)
+        #expect(added?.name == "Potatoes")
+        #expect(store.pantry.map(\.name) == ["Potatoes"])
+        #expect(model.stock[key]?.buy == ["fish"])
+        #expect(model.stock[key]?.uses == ["potatoes"])
+    }
+}
