@@ -334,3 +334,8 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - Price: Haiku 5.5 is $0.10 in / $0.50 out per million tokens for prompts up to 100,000 tokens, against Sonnet's $2 / $10 (platform.claude.com pricing page, checked 07/12). Those three kinds were about 40% of calls on Tommy's phone, so the monthly bill should drop by roughly a quarter to a third. Measure on the phone after a week.
 - Differences handled: Haiku turns thinking off with `{"type": "disabled"}` (Sonnet's `between_tools` is a 400 on Haiku), and Haiku has no server-side refusal fallback, so the `fallbacks` field and beta header go only with Sonnet requests.
 - If idea quality drops noticeably, move `.mealIdeas` and `.recipeAsk` back to Sonnet in one line.
+
+## 35. First run (LARD-127, from the UX audit, 07/12/2026)
+- Four skippable screens before Today: what Larder does (with the Claude key note and an optional key field until the proxy, LARD-122, exists), Apple Health, goal (opens the existing goal sheet), and fill the larder (fridge scan, or the quick-add quiz). "Skip all" at any point; the last step lands on Today.
+- Shown only on a phone with no larder items and no goal, so Tommy's and existing phones skip it; `welcome.done` in UserDefaults marks it seen. `-LarderWelcome` (DEBUG) forces it.
+- The step is SceneStorage, so it survives fold and unfold. Unfolded, the picture sits beside the words.

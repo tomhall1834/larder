@@ -51,6 +51,8 @@ struct RootView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(MealSwapModel.self) private var mealSwap
     @Environment(\.modelContext) private var privateContext
+    @AppStorage(Welcome.doneKey) private var welcomeDone = false
+    @State private var showingWelcome = false
 
     var body: some View {
         // In regular width (the Duo unfolded) iOS moves the tab bar to the top. The tabs stay at the
@@ -74,11 +76,29 @@ struct RootView: View {
         // Keeps the shopping list in step with the plan and pantry, as the Kitchen tab used to.
         .task(id: store.plan.map(\.id) + store.pantry.map(\.id)) { _ = try? store.updateShoppingFromPlan() }
         .task { TrainingRecords.ensurePlan(context: privateContext) }
+        .task { checkWelcome() }
+        .fullScreenCover(isPresented: $showingWelcome) {
+            WelcomeView {
+                welcomeDone = true
+                showingWelcome = false
+                tab = "today"
+            }
+        }
         .alert("Couldn't write the recipe", isPresented: Binding(get: { mealSwap.failure != nil },
                                                                   set: { if !$0 { mealSwap.failure = nil } })) {
             Button("OK") { mealSwap.failure = nil }
         } message: {
             Text(mealSwap.failure ?? "")
+        }
+    }
+
+    /// First run (LARD-127). A phone with a larder or a goal already is set up, so it's marked done quietly.
+    private func checkWelcome() {
+        let hasGoal = ((try? privateContext.fetchCount(FetchDescriptor<GoalRecord>())) ?? 0) > 0
+        if Welcome.shouldShow(done: welcomeDone, hasPantry: !store.pantry.isEmpty, hasGoal: hasGoal, forced: Welcome.forced) {
+            showingWelcome = true
+        } else if !welcomeDone {
+            welcomeDone = true
         }
     }
 
