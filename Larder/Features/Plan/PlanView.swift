@@ -19,6 +19,7 @@ struct PlanView: View {
     @State private var swapping: PlanTarget?
     @State private var exerciseDate: Date?
     @SceneStorage("week.showingProgress") private var showingProgress = false
+    @SceneStorage("week.showingBook") private var showingBook = false
     /// The meal being moved with "Move to…" (LARD-80).
     @State private var moving: PlanEntry?
     @State private var pendingMove: PendingMove?
@@ -49,6 +50,7 @@ struct PlanView: View {
             .navigationDestination(isPresented: $showingIdeas) { IdeasView() }
             .navigationDestination(item: $exerciseDate) { TrainingDayScreen(date: $0) }
             .navigationDestination(isPresented: $showingProgress) { ProgressScreen() }
+            .navigationDestination(isPresented: $showingBook) { RecipeBookView() }
         }
         #if DEBUG
         .task {
@@ -173,6 +175,11 @@ struct PlanView: View {
                         .foregroundStyle(.muted)
                 }
             } actions: {
+                Button { showingBook = true } label: {
+                    HeaderIcon(systemName: "book")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Recipe book")
                 Button { showingProgress = true } label: {
                     HeaderIcon(systemName: "chart.line.uptrend.xyaxis")
                 }

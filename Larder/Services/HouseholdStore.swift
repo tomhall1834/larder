@@ -30,6 +30,9 @@ final class HouseholdStore {
     private(set) var pantry: [PantryItem] = []
     private(set) var plan: [PlanEntry] = []
     private(set) var shopping: [ShoppingItem] = []
+    /// The recipe book's additions from Claude and the titles taken out (LARD-94). Shared.
+    private(set) var bookAdded: [Recipe] = []
+    private(set) var bookRemoved: Set<String> = []
     /// From the last "Update from plan": things left off because the pantry has them.
     private(set) var shoppingCovered: [String] = []
     private(set) var loadError: String?
@@ -169,6 +172,11 @@ final class HouseholdStore {
             let shoppingRequest = NSFetchRequest<ShoppingItemEntity>(entityName: "ShoppingItem")
             shoppingRequest.sortDescriptors = [NSSortDescriptor(key: "createdAt", ascending: true)]
             shopping = try context.fetch(shoppingRequest).map(\.value)
+            let households = try context.fetch(NSFetchRequest<HouseholdEntity>(entityName: "Household"))
+            // Joined household first, like `currentHousehold()`, without creating one.
+            let household = households.first { $0.objectID.persistentStore == sharedStore && sharedStore != nil } ?? households.first
+            bookAdded = RecipeBook.decode(household?.bookAddedJSON)
+            bookRemoved = RecipeBook.keys(household?.bookRemoved)
         } catch {
             Self.log.error("Household fetch failed: \(error.localizedDescription, privacy: .public)")
         }
@@ -259,8 +267,54 @@ final class HouseholdStore {
     /// Fills in a planned recipe in place (LARD-88): the full recipe for a short idea that was swapped
     /// in straight away. The plan entry keeps its id. Does nothing if the recipe is no longer saved.
     func updateRecipe(_ recipe: Recipe) throws {
+        // A recipe book idea gets its full recipe once, for next time too (LARD-94).
+        if let index = bookAdded.firstIndex(where: { $0.id == recipe.id }), bookAdded[index].isOutline, !recipe.isOutline {
+            var added = bookAdded
+            added[index] = recipe
+            added[index].rating = nil
+            try setBook(added: added, removed: bookRemoved)
+        }
         guard let entity: RecipeEntity = fetchOne("Recipe", id: recipe.id) else { return }
         entity.apply(recipe)
+        try save()
+    }
+
+    // MARK: Recipe book (LARD-94)
+
+    /// The book as it stands: bundled and added, without removed or thumbs-down meals.
+    var recipeBook: [Recipe] { RecipeBook.recipes(added: bookAdded, removed: bookRemoved, plan: plan) }
+
+    /// Adds recipes to the shared book (new titles only), keeping at most `RecipeBook.maxAdded`.
+    @discardableResult
+    func addToBook(_ recipes: [Recipe]) throws -> Int {
+        var added = bookAdded
+        var known = Set((RecipeBook.bundled + added).map { RecipeMatching.normalised($0.title) })
+        var count = 0
+        for recipe in recipes where known.insert(RecipeMatching.normalised(recipe.title)).inserted {
+            var copy = recipe
+            copy.rating = nil
+            added.append(copy)
+            count += 1
+        }
+        try setBook(added: Array(added.suffix(RecipeBook.maxAdded)), removed: bookRemoved.subtracting(recipes.map { RecipeMatching.normalised($0.title) }))
+        return count
+    }
+
+    /// "Not for us": out of the book for both of you. `restore` puts it back.
+    func removeFromBook(_ title: String) throws {
+        try setBook(added: bookAdded, removed: bookRemoved.union([RecipeMatching.normalised(title)]))
+    }
+
+    func restoreToBook(_ title: String) throws {
+        try setBook(added: bookAdded, removed: bookRemoved.subtracting([RecipeMatching.normalised(title)]))
+    }
+
+    private func setBook(added: [Recipe], removed: Set<String>) throws {
+        let household = currentHousehold()
+        household.bookAddedJSON = RecipeBook.encode(added)
+        household.bookRemoved = removed.sorted().joined(separator: "\n")
+        bookAdded = added
+        bookRemoved = removed
         try save()
     }
 

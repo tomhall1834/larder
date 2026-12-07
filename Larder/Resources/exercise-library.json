@@ -1,0 +1,2209 @@
+[
+ {
+  "name": "Bodyweight squat",
+  "types": [
+   "strength",
+   "hiit"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "legs",
+   "glutes"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "squat",
+  "howTo": "Feet shoulder-width apart, sit back and down as if onto a chair, chest up, then stand. Easier: squat to a chair."
+ },
+ {
+  "name": "Goblet squat",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells",
+   "kettlebell"
+  ],
+  "muscles": [
+   "legs",
+   "glutes",
+   "core"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "squat",
+  "howTo": "Hold one weight at your chest and sit back and down, elbows inside the knees. Easier: lighter weight, squat to a chair."
+ },
+ {
+  "name": "Dumbbell front squat",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells"
+  ],
+  "muscles": [
+   "legs",
+   "glutes",
+   "core"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "squat",
+  "howTo": "Rest a dumbbell on each shoulder, elbows forward, and squat keeping your chest tall."
+ },
+ {
+  "name": "Split squat",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none",
+   "dumbbells"
+  ],
+  "muscles": [
+   "legs",
+   "glutes"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": true,
+  "move": "lunge",
+  "howTo": "Stand in a long stride and lower the back knee towards the floor, then push up through the front foot. Easier: hold a wall."
+ },
+ {
+  "name": "Reverse lunge",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none",
+   "dumbbells"
+  ],
+  "muscles": [
+   "legs",
+   "glutes"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": true,
+  "move": "lunge",
+  "howTo": "Step one foot back and lower until both knees bend, then push through the front heel to stand. Easier: shorter step."
+ },
+ {
+  "name": "Walking lunge",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none",
+   "dumbbells"
+  ],
+  "muscles": [
+   "legs",
+   "glutes"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": true,
+  "move": "lunge",
+  "howTo": "Step forward into a lunge, then bring the back foot through into the next one. Easier: static lunges."
+ },
+ {
+  "name": "Lateral lunge",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none",
+   "dumbbells"
+  ],
+  "muscles": [
+   "legs",
+   "glutes"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": true,
+  "move": "lunge",
+  "howTo": "Step wide to one side and sit back into that hip, other leg straight, then push back. Easier: smaller step."
+ },
+ {
+  "name": "Step-up",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "bench",
+   "none"
+  ],
+  "muscles": [
+   "legs",
+   "glutes"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": true,
+  "move": "lunge",
+  "howTo": "Step onto a sturdy step or bench with the whole foot, stand tall, then step down slowly. Easier: lower step."
+ },
+ {
+  "name": "Bulgarian split squat",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "bench",
+   "dumbbells"
+  ],
+  "muscles": [
+   "legs",
+   "glutes"
+  ],
+  "level": 3,
+  "sets": 3,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": true,
+  "move": "lunge",
+  "howTo": "Back foot on a bench, lower the back knee straight down, then drive up through the front heel. Easier: no weights."
+ },
+ {
+  "name": "Wall sit",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "legs"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": null,
+  "seconds": 30,
+  "eachSide": false,
+  "move": "squat",
+  "howTo": "Back against a wall, slide down until knees are bent, and hold. Easier: higher up the wall."
+ },
+ {
+  "name": "Glute bridge",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "glutes",
+   "core"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "glute",
+  "howTo": "Lie on your back, knees bent, squeeze your glutes to lift your hips, pause, then lower."
+ },
+ {
+  "name": "Single-leg glute bridge",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "glutes",
+   "core"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": true,
+  "move": "glute",
+  "howTo": "As a glute bridge, with one foot lifted. Keep the hips level. Easier: two feet."
+ },
+ {
+  "name": "Hip thrust",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "bench",
+   "dumbbells"
+  ],
+  "muscles": [
+   "glutes",
+   "legs"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "glute",
+  "howTo": "Shoulders on a bench, weight across your hips, drive your hips up until level, then lower."
+ },
+ {
+  "name": "Romanian deadlift",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells",
+   "kettlebell"
+  ],
+  "muscles": [
+   "glutes",
+   "legs",
+   "back"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "deadlift",
+  "howTo": "Weights in front of your thighs, push your hips back with a soft knee bend, then stand tall. Keep your back flat."
+ },
+ {
+  "name": "Single-leg Romanian deadlift",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells",
+   "none"
+  ],
+  "muscles": [
+   "glutes",
+   "legs",
+   "core"
+  ],
+  "level": 3,
+  "sets": 3,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": true,
+  "move": "deadlift",
+  "howTo": "Hinge forward on one leg, other leg reaching back, then stand. Easier: back toes on the floor."
+ },
+ {
+  "name": "Kettlebell deadlift",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "kettlebell"
+  ],
+  "muscles": [
+   "glutes",
+   "legs",
+   "back"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "deadlift",
+  "howTo": "Bell between your feet, hinge down to grip it, then stand tall by driving your hips forward."
+ },
+ {
+  "name": "Kettlebell swing",
+  "types": [
+   "strength",
+   "hiit"
+  ],
+  "kit": [
+   "kettlebell"
+  ],
+  "muscles": [
+   "glutes",
+   "legs",
+   "core",
+   "heart"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "deadlift",
+  "howTo": "Hinge and let the bell swing back, then snap your hips forward so it floats to chest height. Use a lighter bell to start."
+ },
+ {
+  "name": "Calf raise",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none",
+   "dumbbells"
+  ],
+  "muscles": [
+   "legs"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 15,
+  "seconds": null,
+  "eachSide": false,
+  "move": "squat",
+  "howTo": "Rise onto your toes slowly, pause, then lower. Hold a wall for balance."
+ },
+ {
+  "name": "Push-up",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "chest",
+   "arms",
+   "core"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": false,
+  "move": "pushUp",
+  "howTo": "Hands under shoulders, body straight, lower your chest towards the floor, then push away. Easier: knees down."
+ },
+ {
+  "name": "Incline push-up",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "bench",
+   "none"
+  ],
+  "muscles": [
+   "chest",
+   "arms"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "pushUp",
+  "howTo": "Hands on a bench, worktop or wall, body straight, lower your chest to it and push away."
+ },
+ {
+  "name": "Dumbbell floor press",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells"
+  ],
+  "muscles": [
+   "chest",
+   "arms"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "press",
+  "howTo": "Lie on the floor, press the dumbbells up over your chest, lower until your elbows touch the floor."
+ },
+ {
+  "name": "Dumbbell bench press",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells",
+   "bench"
+  ],
+  "muscles": [
+   "chest",
+   "arms"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "press",
+  "howTo": "Lie on a bench and press the dumbbells up over your chest, then lower slowly to chest level."
+ },
+ {
+  "name": "Chest press machine",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "gym"
+  ],
+  "muscles": [
+   "chest",
+   "arms"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "press",
+  "howTo": "Set the seat so the handles are at chest height, press forward, then return slowly."
+ },
+ {
+  "name": "Dumbbell row",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells",
+   "bench"
+  ],
+  "muscles": [
+   "back",
+   "arms"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": true,
+  "move": "row",
+  "howTo": "One hand on a bench, back flat, pull the dumbbell to your hip, then lower slowly."
+ },
+ {
+  "name": "Bent-over row",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells",
+   "kettlebell"
+  ],
+  "muscles": [
+   "back",
+   "arms"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "row",
+  "howTo": "Hinge forward with a flat back and pull both weights to your ribs, squeezing your shoulder blades."
+ },
+ {
+  "name": "Band row",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "band"
+  ],
+  "muscles": [
+   "back",
+   "arms"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "row",
+  "howTo": "Anchor a band at chest height and pull the handles to your ribs, elbows close to your sides."
+ },
+ {
+  "name": "Seated cable row",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "gym"
+  ],
+  "muscles": [
+   "back",
+   "arms"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "row",
+  "howTo": "Sit tall, pull the handle to your stomach, squeeze your shoulder blades, then let it out slowly."
+ },
+ {
+  "name": "Lat pulldown",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "gym"
+  ],
+  "muscles": [
+   "back",
+   "arms"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "row",
+  "howTo": "Pull the bar down to your upper chest, elbows down and back, then let it rise slowly."
+ },
+ {
+  "name": "Assisted pull-up",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "gym"
+  ],
+  "muscles": [
+   "back",
+   "arms"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 6,
+  "seconds": null,
+  "eachSide": false,
+  "move": "row",
+  "howTo": "Use the assisted machine or a band, pull your chin over the bar, then lower slowly."
+ },
+ {
+  "name": "Superman",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "back",
+   "glutes"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "glute",
+  "howTo": "Lie face down and lift your arms, chest and legs a little, pause, then lower."
+ },
+ {
+  "name": "Overhead press",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells",
+   "kettlebell"
+  ],
+  "muscles": [
+   "shoulders",
+   "arms"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "press",
+  "howTo": "Weights at shoulder height, press them overhead without arching your back, then lower. Easier: seated."
+ },
+ {
+  "name": "Arnold press",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells"
+  ],
+  "muscles": [
+   "shoulders",
+   "arms"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "press",
+  "howTo": "Start with palms facing you at shoulder height, turn them out as you press overhead."
+ },
+ {
+  "name": "Lateral raise",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells",
+   "band"
+  ],
+  "muscles": [
+   "shoulders"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "press",
+  "howTo": "Lift light weights out to the sides to shoulder height, elbows soft, then lower slowly."
+ },
+ {
+  "name": "Shoulder press machine",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "gym"
+  ],
+  "muscles": [
+   "shoulders",
+   "arms"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "press",
+  "howTo": "Press the handles overhead, then lower until your hands are level with your shoulders."
+ },
+ {
+  "name": "Bicep curl",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells",
+   "band"
+  ],
+  "muscles": [
+   "arms"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "row",
+  "howTo": "Elbows by your sides, curl the weights up, then lower slowly."
+ },
+ {
+  "name": "Hammer curl",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells"
+  ],
+  "muscles": [
+   "arms"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "row",
+  "howTo": "Palms facing each other, curl the weights up, then lower slowly."
+ },
+ {
+  "name": "Tricep dip",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "bench",
+   "none"
+  ],
+  "muscles": [
+   "arms",
+   "chest"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "pushUp",
+  "howTo": "Hands on a bench or chair behind you, bend your elbows to lower, then press up. Easier: feet closer."
+ },
+ {
+  "name": "Overhead tricep extension",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells"
+  ],
+  "muscles": [
+   "arms"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "press",
+  "howTo": "Hold one dumbbell overhead with both hands, lower it behind your head, then straighten your arms."
+ },
+ {
+  "name": "Tricep pushdown",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "gym",
+   "band"
+  ],
+  "muscles": [
+   "arms"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "press",
+  "howTo": "Elbows at your sides, push the bar or band down until your arms are straight."
+ },
+ {
+  "name": "Leg press",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "gym"
+  ],
+  "muscles": [
+   "legs",
+   "glutes"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "squat",
+  "howTo": "Feet hip-width on the plate, lower until your knees are at about a right angle, then press away."
+ },
+ {
+  "name": "Leg curl machine",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "gym"
+  ],
+  "muscles": [
+   "legs"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "glute",
+  "howTo": "Curl your heels towards you under control, then let the pad return slowly."
+ },
+ {
+  "name": "Leg extension machine",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "gym"
+  ],
+  "muscles": [
+   "legs"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "squat",
+  "howTo": "Straighten your legs to lift the pad, pause, then lower slowly."
+ },
+ {
+  "name": "Cable woodchop",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "gym",
+   "band"
+  ],
+  "muscles": [
+   "core",
+   "shoulders"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": true,
+  "move": "other",
+  "howTo": "Pull the handle diagonally across your body from high to low, turning through your chest, hips steady."
+ },
+ {
+  "name": "Farmer's carry",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells",
+   "kettlebell"
+  ],
+  "muscles": [
+   "core",
+   "arms",
+   "full"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": null,
+  "seconds": 40,
+  "eachSide": false,
+  "move": "walk",
+  "howTo": "Hold a heavy weight in each hand and walk tall with your shoulders back."
+ },
+ {
+  "name": "Suitcase carry",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells",
+   "kettlebell"
+  ],
+  "muscles": [
+   "core"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": null,
+  "seconds": 30,
+  "eachSide": true,
+  "move": "walk",
+  "howTo": "Carry one weight on one side and walk tall without leaning."
+ },
+ {
+  "name": "Thruster",
+  "types": [
+   "strength",
+   "hiit"
+  ],
+  "kit": [
+   "dumbbells"
+  ],
+  "muscles": [
+   "full",
+   "legs",
+   "shoulders",
+   "heart"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "squat",
+  "howTo": "Squat with weights at your shoulders, then stand and press them overhead in one move."
+ },
+ {
+  "name": "Dumbbell clean and press",
+  "types": [
+   "strength",
+   "hiit"
+  ],
+  "kit": [
+   "dumbbells"
+  ],
+  "muscles": [
+   "full",
+   "heart"
+  ],
+  "level": 3,
+  "sets": 3,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": false,
+  "move": "press",
+  "howTo": "Pull the weights from your knees to your shoulders, then press them overhead. Keep it smooth."
+ },
+ {
+  "name": "Kettlebell goblet clean",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "kettlebell"
+  ],
+  "muscles": [
+   "full",
+   "arms"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": false,
+  "move": "deadlift",
+  "howTo": "Swing the bell between your legs and pull it to your chest, then squat or lower it again."
+ },
+ {
+  "name": "Turkish get-up",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "kettlebell",
+   "dumbbells"
+  ],
+  "muscles": [
+   "full",
+   "core",
+   "shoulders"
+  ],
+  "level": 3,
+  "sets": 2,
+  "reps": 3,
+  "seconds": null,
+  "eachSide": true,
+  "move": "other",
+  "howTo": "Lie down holding a weight up, and stand up step by step with it overhead. Learn it with no weight first."
+ },
+ {
+  "name": "Plank",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "core"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": null,
+  "seconds": 30,
+  "eachSide": false,
+  "move": "plank",
+  "howTo": "Forearms under shoulders, body straight from head to heels, breathe steadily. Easier: knees down."
+ },
+ {
+  "name": "Side plank",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "core"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": null,
+  "seconds": 20,
+  "eachSide": true,
+  "move": "plank",
+  "howTo": "On one forearm, stack your feet and lift your hips into a straight line. Easier: knees bent."
+ },
+ {
+  "name": "Dead bug",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "core"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": true,
+  "move": "other",
+  "howTo": "On your back, arms up and knees bent, slowly lower the opposite arm and leg, keeping your lower back down."
+ },
+ {
+  "name": "Bird dog",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "core",
+   "back"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": true,
+  "move": "other",
+  "howTo": "On hands and knees, reach one arm and the opposite leg out long, pause, then return."
+ },
+ {
+  "name": "Bear hold",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "core",
+   "shoulders"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": null,
+  "seconds": 20,
+  "eachSide": false,
+  "move": "plank",
+  "howTo": "On hands and knees, lift your knees an inch off the floor and hold, back flat."
+ },
+ {
+  "name": "Hollow hold",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "core"
+  ],
+  "level": 3,
+  "sets": 3,
+  "reps": null,
+  "seconds": 20,
+  "eachSide": false,
+  "move": "plank",
+  "howTo": "On your back, lift your shoulders and legs a little, lower back pressed down. Easier: knees bent."
+ },
+ {
+  "name": "Russian twist",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none",
+   "dumbbells"
+  ],
+  "muscles": [
+   "core"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 16,
+  "seconds": null,
+  "eachSide": false,
+  "move": "other",
+  "howTo": "Sit leaning back a little, feet down, and turn your chest side to side. Easier: no weight."
+ },
+ {
+  "name": "Pallof press",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "band",
+   "gym"
+  ],
+  "muscles": [
+   "core"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": true,
+  "move": "press",
+  "howTo": "Stand side-on to a band or cable, press it straight out from your chest and resist the pull."
+ },
+ {
+  "name": "Mountain climbers",
+  "types": [
+   "hiit"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "core",
+   "heart"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": null,
+  "seconds": 30,
+  "eachSide": false,
+  "move": "intervals",
+  "howTo": "In a high plank, drive your knees to your chest one at a time. Easier: step them in slowly."
+ },
+ {
+  "name": "Jumping jacks",
+  "types": [
+   "hiit"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "heart",
+   "full"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": null,
+  "seconds": 30,
+  "eachSide": false,
+  "move": "intervals",
+  "howTo": "Jump your feet out and arms up, then back. Easier: step out one foot at a time."
+ },
+ {
+  "name": "High knees",
+  "types": [
+   "hiit"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "heart",
+   "legs"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": null,
+  "seconds": 30,
+  "eachSide": false,
+  "move": "intervals",
+  "howTo": "Run on the spot lifting your knees. Easier: march with high knees."
+ },
+ {
+  "name": "Burpee",
+  "types": [
+   "hiit"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "full",
+   "heart"
+  ],
+  "level": 3,
+  "sets": 3,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": false,
+  "move": "intervals",
+  "howTo": "Squat, put your hands down, step or jump back to a plank, then return and stand. Easier: step, no jump."
+ },
+ {
+  "name": "Squat jump",
+  "types": [
+   "hiit"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "legs",
+   "heart"
+  ],
+  "level": 3,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "squat",
+  "howTo": "Squat, then jump up softly and land with bent knees. Easier: bodyweight squat on your toes."
+ },
+ {
+  "name": "Skater hops",
+  "types": [
+   "hiit"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "legs",
+   "heart"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": null,
+  "seconds": 30,
+  "eachSide": false,
+  "move": "lunge",
+  "howTo": "Hop side to side, landing on one foot. Easier: step side to side."
+ },
+ {
+  "name": "Fast feet",
+  "types": [
+   "hiit"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "heart",
+   "legs"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": null,
+  "seconds": 20,
+  "eachSide": false,
+  "move": "intervals",
+  "howTo": "Quick small steps on the spot on the balls of your feet."
+ },
+ {
+  "name": "Plank shoulder taps",
+  "types": [
+   "hiit",
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "core",
+   "shoulders"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 16,
+  "seconds": null,
+  "eachSide": false,
+  "move": "plank",
+  "howTo": "In a high plank, tap each shoulder in turn, keeping your hips still. Easier: knees down."
+ },
+ {
+  "name": "Kettlebell swing intervals",
+  "types": [
+   "hiit"
+  ],
+  "kit": [
+   "kettlebell"
+  ],
+  "muscles": [
+   "glutes",
+   "heart"
+  ],
+  "level": 2,
+  "sets": 6,
+  "reps": null,
+  "seconds": 20,
+  "eachSide": false,
+  "move": "deadlift",
+  "howTo": "Swing for 20 seconds, rest 40. Hinge at the hips, don't squat."
+ },
+ {
+  "name": "Rowing machine intervals",
+  "types": [
+   "hiit"
+  ],
+  "kit": [
+   "cardio-machine"
+  ],
+  "muscles": [
+   "full",
+   "heart"
+  ],
+  "level": 2,
+  "sets": 6,
+  "reps": null,
+  "seconds": 60,
+  "eachSide": false,
+  "move": "row",
+  "howTo": "Row hard for a minute, then easy for a minute. Push with your legs first, then pull."
+ },
+ {
+  "name": "Bike sprints",
+  "types": [
+   "hiit"
+  ],
+  "kit": [
+   "cardio-machine"
+  ],
+  "muscles": [
+   "legs",
+   "heart"
+  ],
+  "level": 2,
+  "sets": 6,
+  "reps": null,
+  "seconds": 30,
+  "eachSide": false,
+  "move": "cycle",
+  "howTo": "Pedal fast with resistance for 30 seconds, then easy for 90."
+ },
+ {
+  "name": "Battle ropes",
+  "types": [
+   "hiit"
+  ],
+  "kit": [
+   "gym"
+  ],
+  "muscles": [
+   "arms",
+   "shoulders",
+   "heart"
+  ],
+  "level": 2,
+  "sets": 5,
+  "reps": null,
+  "seconds": 20,
+  "eachSide": false,
+  "move": "intervals",
+  "howTo": "Make waves with the ropes, knees soft, for 20 seconds, then rest."
+ },
+ {
+  "name": "Box step-overs",
+  "types": [
+   "hiit"
+  ],
+  "kit": [
+   "bench"
+  ],
+  "muscles": [
+   "legs",
+   "heart"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": null,
+  "seconds": 40,
+  "eachSide": false,
+  "move": "lunge",
+  "howTo": "Step up and over a low box or step and back again at a steady pace."
+ },
+ {
+  "name": "Brisk walk",
+  "types": [
+   "walk",
+   "cardio"
+  ],
+  "kit": [
+   "outdoors"
+  ],
+  "muscles": [
+   "heart",
+   "legs"
+  ],
+  "level": 1,
+  "sets": 1,
+  "reps": null,
+  "seconds": 2700,
+  "eachSide": false,
+  "move": "walk",
+  "howTo": "A pace where you can talk but not sing. Start it on your Watch so it's recorded."
+ },
+ {
+  "name": "Hill walk",
+  "types": [
+   "walk",
+   "cardio"
+  ],
+  "kit": [
+   "outdoors"
+  ],
+  "muscles": [
+   "heart",
+   "legs",
+   "glutes"
+  ],
+  "level": 2,
+  "sets": 1,
+  "reps": null,
+  "seconds": 2700,
+  "eachSide": false,
+  "move": "walk",
+  "howTo": "Walk a route with hills, pushing on the climbs and easing off downhill."
+ },
+ {
+  "name": "Incline treadmill walk",
+  "types": [
+   "walk",
+   "cardio"
+  ],
+  "kit": [
+   "cardio-machine"
+  ],
+  "muscles": [
+   "heart",
+   "legs",
+   "glutes"
+  ],
+  "level": 1,
+  "sets": 1,
+  "reps": null,
+  "seconds": 1800,
+  "eachSide": false,
+  "move": "walk",
+  "howTo": "Set an incline of 5 to 10 and walk briskly without holding the rails."
+ },
+ {
+  "name": "Easy run",
+  "types": [
+   "cardio"
+  ],
+  "kit": [
+   "outdoors",
+   "cardio-machine"
+  ],
+  "muscles": [
+   "heart",
+   "legs"
+  ],
+  "level": 2,
+  "sets": 1,
+  "reps": null,
+  "seconds": 1800,
+  "eachSide": false,
+  "move": "walk",
+  "howTo": "Run at a chatty pace. Walk breaks are fine: try 3 minutes running, 1 walking."
+ },
+ {
+  "name": "Run-walk intervals",
+  "types": [
+   "cardio"
+  ],
+  "kit": [
+   "outdoors",
+   "cardio-machine"
+  ],
+  "muscles": [
+   "heart",
+   "legs"
+  ],
+  "level": 1,
+  "sets": 1,
+  "reps": null,
+  "seconds": 1800,
+  "eachSide": false,
+  "move": "walk",
+  "howTo": "Alternate 1 minute jogging with 2 minutes walking."
+ },
+ {
+  "name": "Cycle ride",
+  "types": [
+   "cardio"
+  ],
+  "kit": [
+   "outdoors"
+  ],
+  "muscles": [
+   "heart",
+   "legs"
+  ],
+  "level": 1,
+  "sets": 1,
+  "reps": null,
+  "seconds": 3600,
+  "eachSide": false,
+  "move": "cycle",
+  "howTo": "Steady and easy: you should be able to hold a conversation the whole way."
+ },
+ {
+  "name": "Exercise bike",
+  "types": [
+   "cardio"
+  ],
+  "kit": [
+   "cardio-machine"
+  ],
+  "muscles": [
+   "heart",
+   "legs"
+  ],
+  "level": 1,
+  "sets": 1,
+  "reps": null,
+  "seconds": 1800,
+  "eachSide": false,
+  "move": "cycle",
+  "howTo": "Steady pace with light resistance, enough to feel warm and breathe harder."
+ },
+ {
+  "name": "Spin class",
+  "types": [
+   "cardio",
+   "hiit"
+  ],
+  "kit": [
+   "gym"
+  ],
+  "muscles": [
+   "heart",
+   "legs"
+  ],
+  "level": 2,
+  "sets": 1,
+  "reps": null,
+  "seconds": 2700,
+  "eachSide": false,
+  "move": "cycle",
+  "howTo": "Follow the instructor, but set the resistance to suit you. Go at your own pace."
+ },
+ {
+  "name": "Rowing machine",
+  "types": [
+   "cardio"
+  ],
+  "kit": [
+   "cardio-machine"
+  ],
+  "muscles": [
+   "full",
+   "heart"
+  ],
+  "level": 1,
+  "sets": 1,
+  "reps": null,
+  "seconds": 1200,
+  "eachSide": false,
+  "move": "row",
+  "howTo": "Steady strokes: legs, then lean back, then arms, and back the other way."
+ },
+ {
+  "name": "Cross trainer",
+  "types": [
+   "cardio"
+  ],
+  "kit": [
+   "cardio-machine"
+  ],
+  "muscles": [
+   "full",
+   "heart"
+  ],
+  "level": 1,
+  "sets": 1,
+  "reps": null,
+  "seconds": 1800,
+  "eachSide": false,
+  "move": "walk",
+  "howTo": "Steady pace, stand tall and use the handles to bring in your arms."
+ },
+ {
+  "name": "Stair climber",
+  "types": [
+   "cardio"
+  ],
+  "kit": [
+   "cardio-machine"
+  ],
+  "muscles": [
+   "legs",
+   "glutes",
+   "heart"
+  ],
+  "level": 2,
+  "sets": 1,
+  "reps": null,
+  "seconds": 900,
+  "eachSide": false,
+  "move": "lunge",
+  "howTo": "Steady pace, stand tall, use the rails for balance only."
+ },
+ {
+  "name": "Swim",
+  "types": [
+   "cardio"
+  ],
+  "kit": [
+   "pool"
+  ],
+  "muscles": [
+   "full",
+   "heart"
+  ],
+  "level": 1,
+  "sets": 1,
+  "reps": null,
+  "seconds": 1800,
+  "eachSide": false,
+  "move": "other",
+  "howTo": "Easy, steady lengths in any stroke. Rest at the wall when you need to."
+ },
+ {
+  "name": "Aqua aerobics",
+  "types": [
+   "cardio"
+  ],
+  "kit": [
+   "pool"
+  ],
+  "muscles": [
+   "full",
+   "heart"
+  ],
+  "level": 1,
+  "sets": 1,
+  "reps": null,
+  "seconds": 2700,
+  "eachSide": false,
+  "move": "other",
+  "howTo": "Follow the class at your own pace; the water takes the strain off your joints."
+ },
+ {
+  "name": "Body pump class",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "gym"
+  ],
+  "muscles": [
+   "full"
+  ],
+  "level": 2,
+  "sets": 1,
+  "reps": null,
+  "seconds": 2700,
+  "eachSide": false,
+  "move": "squat",
+  "howTo": "Follow the instructor with light weights to start; form matters more than load."
+ },
+ {
+  "name": "Yoga class",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "gym",
+   "none"
+  ],
+  "muscles": [
+   "core",
+   "full"
+  ],
+  "level": 1,
+  "sets": 1,
+  "reps": null,
+  "seconds": 2700,
+  "eachSide": false,
+  "move": "stretch",
+  "howTo": "Follow the class and take the easier versions offered. Breathe steadily."
+ },
+ {
+  "name": "Pilates class",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "gym",
+   "none"
+  ],
+  "muscles": [
+   "core"
+  ],
+  "level": 1,
+  "sets": 1,
+  "reps": null,
+  "seconds": 2700,
+  "eachSide": false,
+  "move": "plank",
+  "howTo": "Follow the class, keeping movements slow and controlled."
+ },
+ {
+  "name": "Circuit class",
+  "types": [
+   "hiit",
+   "strength"
+  ],
+  "kit": [
+   "gym"
+  ],
+  "muscles": [
+   "full",
+   "heart"
+  ],
+  "level": 2,
+  "sets": 1,
+  "reps": null,
+  "seconds": 2700,
+  "eachSide": false,
+  "move": "intervals",
+  "howTo": "Work at your own pace at each station; it's fine to rest."
+ },
+ {
+  "name": "Dance workout",
+  "types": [
+   "cardio",
+   "hiit"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "heart",
+   "full"
+  ],
+  "level": 1,
+  "sets": 1,
+  "reps": null,
+  "seconds": 1800,
+  "eachSide": false,
+  "move": "intervals",
+  "howTo": "Any dance class or video: keep moving and enjoy it."
+ },
+ {
+  "name": "Inchworm",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "core",
+   "shoulders"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 6,
+  "seconds": null,
+  "eachSide": false,
+  "move": "plank",
+  "howTo": "From standing, walk your hands out to a plank, then walk them back and stand."
+ },
+ {
+  "name": "Hip hinge drill",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none",
+   "band"
+  ],
+  "muscles": [
+   "glutes",
+   "back"
+  ],
+  "level": 1,
+  "sets": 2,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "deadlift",
+  "howTo": "Hands on hips, push your hips back with a flat back, then stand. Learn the hinge before swings."
+ },
+ {
+  "name": "Cat-cow",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "back",
+   "core"
+  ],
+  "level": 1,
+  "sets": 2,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": false,
+  "move": "stretch",
+  "howTo": "On hands and knees, round your back, then let it dip gently. Move slowly."
+ },
+ {
+  "name": "World's greatest stretch",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "legs",
+   "back",
+   "full"
+  ],
+  "level": 1,
+  "sets": 2,
+  "reps": 5,
+  "seconds": null,
+  "eachSide": true,
+  "move": "lunge",
+  "howTo": "From a lunge, put the same-side hand down and reach the other arm up, turning your chest."
+ },
+ {
+  "name": "Hamstring stretch",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "legs"
+  ],
+  "level": 1,
+  "sets": 2,
+  "reps": null,
+  "seconds": 30,
+  "eachSide": true,
+  "move": "stretch",
+  "howTo": "Heel on a low step, leg straight, hinge forward gently until you feel a stretch."
+ },
+ {
+  "name": "Hip flexor stretch",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "legs",
+   "glutes"
+  ],
+  "level": 1,
+  "sets": 2,
+  "reps": null,
+  "seconds": 30,
+  "eachSide": true,
+  "move": "lunge",
+  "howTo": "Kneel on one knee, squeeze that glute and shift forward gently."
+ },
+ {
+  "name": "Band pull-apart",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "band"
+  ],
+  "muscles": [
+   "back",
+   "shoulders"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 15,
+  "seconds": null,
+  "eachSide": false,
+  "move": "row",
+  "howTo": "Hold a band at shoulder height and pull it apart by squeezing your shoulder blades."
+ },
+ {
+  "name": "Face pull",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "gym",
+   "band"
+  ],
+  "muscles": [
+   "back",
+   "shoulders"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "row",
+  "howTo": "Pull a rope or band towards your face, elbows high, then return slowly."
+ },
+ {
+  "name": "Glute kickback",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none",
+   "band",
+   "gym"
+  ],
+  "muscles": [
+   "glutes"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": true,
+  "move": "glute",
+  "howTo": "On hands and knees or at a cable, push one heel back and up, squeezing your glute."
+ },
+ {
+  "name": "Clamshell",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none",
+   "band"
+  ],
+  "muscles": [
+   "glutes"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 15,
+  "seconds": null,
+  "eachSide": true,
+  "move": "glute",
+  "howTo": "Lie on your side with knees bent and open your top knee, feet together."
+ },
+ {
+  "name": "Donkey kick",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "glutes"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": true,
+  "move": "glute",
+  "howTo": "On hands and knees, push one bent leg up behind you, then lower."
+ },
+ {
+  "name": "Sumo squat",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none",
+   "dumbbells",
+   "kettlebell"
+  ],
+  "muscles": [
+   "legs",
+   "glutes"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 12,
+  "seconds": null,
+  "eachSide": false,
+  "move": "squat",
+  "howTo": "Wide stance, toes out, sit straight down and stand. Hold a weight between your legs if you like."
+ },
+ {
+  "name": "Kettlebell halo",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "kettlebell"
+  ],
+  "muscles": [
+   "shoulders",
+   "core"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": false,
+  "move": "press",
+  "howTo": "Circle the bell slowly around your head, keeping your stomach braced."
+ },
+ {
+  "name": "Renegade row",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "dumbbells"
+  ],
+  "muscles": [
+   "back",
+   "core",
+   "arms"
+  ],
+  "level": 3,
+  "sets": 3,
+  "reps": 8,
+  "seconds": null,
+  "eachSide": true,
+  "move": "row",
+  "howTo": "In a high plank on dumbbells, row one up, keeping hips still. Easier: knees down."
+ },
+ {
+  "name": "Bench step-up with knee drive",
+  "types": [
+   "strength",
+   "hiit"
+  ],
+  "kit": [
+   "bench"
+  ],
+  "muscles": [
+   "legs",
+   "glutes",
+   "heart"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": true,
+  "move": "lunge",
+  "howTo": "Step up and drive the other knee up, then step down slowly."
+ },
+ {
+  "name": "Reverse crunch",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "core"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": 10,
+  "seconds": null,
+  "eachSide": false,
+  "move": "other",
+  "howTo": "On your back, knees bent, curl your hips off the floor towards your chest, then lower slowly."
+ },
+ {
+  "name": "Heel taps",
+  "types": [
+   "strength"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "core"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": 20,
+  "seconds": null,
+  "eachSide": false,
+  "move": "other",
+  "howTo": "On your back, knees bent, reach side to side to touch your heels."
+ },
+ {
+  "name": "Flutter kicks",
+  "types": [
+   "strength",
+   "hiit"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "core"
+  ],
+  "level": 2,
+  "sets": 3,
+  "reps": null,
+  "seconds": 20,
+  "eachSide": false,
+  "move": "other",
+  "howTo": "On your back, legs low, make small kicks with your lower back pressed down. Easier: legs higher."
+ },
+ {
+  "name": "Shadow boxing",
+  "types": [
+   "hiit",
+   "cardio"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "heart",
+   "arms",
+   "core"
+  ],
+  "level": 1,
+  "sets": 3,
+  "reps": null,
+  "seconds": 60,
+  "eachSide": false,
+  "move": "intervals",
+  "howTo": "Light on your feet, throw straight punches and hooks, keep your guard up."
+ },
+ {
+  "name": "Skipping",
+  "types": [
+   "hiit",
+   "cardio"
+  ],
+  "kit": [
+   "none"
+  ],
+  "muscles": [
+   "heart",
+   "legs"
+  ],
+  "level": 2,
+  "sets": 5,
+  "reps": null,
+  "seconds": 30,
+  "eachSide": false,
+  "move": "intervals",
+  "howTo": "Skip with a rope, or without one, staying light on the balls of your feet."
+ }
+]

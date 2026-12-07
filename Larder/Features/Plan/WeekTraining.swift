@@ -99,6 +99,18 @@ enum TrainingRecords {
         setChanges([(day, kind, nil)], context: context)
     }
 
+    /// Keeps the exercises from a Claude session that the library doesn't have (LARD-94), so they can
+    /// be found by name next time without asking Claude.
+    static func keepExercises(from sessions: [CustomSession], library: [LibraryExercise], context: ModelContext) {
+        var known = library
+        for session in sessions {
+            let new = ExerciseLibrary.newExercises(in: session, library: known)
+            for exercise in new { context.insert(SavedExercise(exercise)) }
+            known += new
+        }
+        try? context.save()
+    }
+
     /// Puts a session Claude wrote on a day (LARD-93).
     static func setCustom(_ custom: CustomSession, on day: Date, context: ModelContext) {
         setChanges([(day, custom.type.session, custom)], context: context)
@@ -184,6 +196,7 @@ struct SessionPickerSheet: View {
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Query private var saved: [SavedExercise]
     @State private var ask = ""
     @State private var asked: String?
     @State private var ideas: TrainingIdeas?
@@ -205,11 +218,10 @@ struct SessionPickerSheet: View {
                 List {
                     Section {
                         askBox(schedule: schedule, before: before, after: after)
-                    } header: {
-                        Text("Ask Claude")
                     } footer: {
                         Text(askFooter(schedule.setup.preferences))
                     }
+                    librarySection(day: day, schedule: schedule, before: before, after: after)
                     claudeSection(before: before, after: after)
                     Section("Or pick one") {
                         ForEach(SessionKind.allCases) { kind in
@@ -239,7 +251,7 @@ struct SessionPickerSheet: View {
     }
 
     private func askFooter(_ preferences: TrainingPreferences) -> String {
-        var text = "Name an exercise, a class or a workout from another app, like “kettlebell swings” or “spin class at David Lloyd”, or say what you want to work on."
+        var text = "Search Larder's exercise library, like “kettlebell” or “core”, or tap Ask Claude for anything else, like a class at David Lloyd or a workout from another app."
         let goal = preferences.goal.trimmingCharacters(in: .whitespacesAndNewlines)
         if !goal.isEmpty { text += " Claude also knows your goal: \(goal)." }
         return text
@@ -248,20 +260,51 @@ struct SessionPickerSheet: View {
     private func askBox(schedule: TrainingSchedule, before: SessionKind?, after: SessionKind?) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "text.bubble").foregroundStyle(.muted).accessibilityHidden(true)
-            TextField("What do you fancy?", text: $ask, axis: .vertical)
+            TextField("What do you fancy?", text: $ask, prompt: Text("Search or ask, e.g. kettlebell, core"), axis: .vertical)
                 .lineLimit(1...3)
                 .focused($typing)
                 .submitLabel(.go)
                 .onSubmit { send(schedule: schedule, before: before, after: after) }
                 .foregroundStyle(.ink)
             if !ask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Button("Ask") { send(schedule: schedule, before: before, after: after) }
+                Button("Ask Claude") { send(schedule: schedule, before: before, after: after) }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.accenttext)
                     .buttonStyle(.borderless)
                     .frame(minWidth: 44, minHeight: 44)
                     .disabled(loading)
             }
+        }
+    }
+
+    private var library: [LibraryExercise] { ExerciseLibrary.bundled + saved.compactMap(\.exercise) }
+
+    /// Sessions built on the phone from the library (LARD-94): instant, and no Claude call.
+    @ViewBuilder
+    private func librarySection(day: PlannedDay?, schedule: TrainingSchedule, before: SessionKind?, after: SessionKind?) -> some View {
+        let options = ExerciseLibrary.options(for: ask, dayType: day.flatMap { CustomSession.Kind($0.kind) },
+                                              preferences: schedule.setup.preferences,
+                                              week: schedule.weekNumber(on: date), library: library)
+        Section {
+            if let note = ExerciseLibrary.spotNote(goal: ask.isEmpty ? schedule.setup.preferences.goal : ask) {
+                Label(note, systemImage: "info.circle").font(.footnote).foregroundStyle(.ink2)
+            }
+            ForEach(Array(options.enumerated()), id: \.offset) { _, session in
+                Button { pick(session, fromClaude: false) } label: {
+                    CustomSessionSummary(session: session,
+                                         warning: SessionChoice.isBackToBack(session.type.session, before: before, after: after)
+                                             ? "Next to another hard day. Fine if you feel up to it." : nil)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Puts this session on the day")
+            }
+            if options.isEmpty {
+                Text("Nothing in the library for that. Tap Ask Claude.")
+                    .font(.subheadline)
+                    .foregroundStyle(.muted)
+            }
+        } header: {
+            Text(ask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "From your library" : "From your library: “\(ask.trimmingCharacters(in: .whitespacesAndNewlines))”")
         }
     }
 
@@ -278,7 +321,7 @@ struct SessionPickerSheet: View {
                     Label(note, systemImage: "sparkles").font(.footnote).foregroundStyle(.ink2)
                 }
                 ForEach(Array((ideas?.sessions(on: date) ?? []).enumerated()), id: \.offset) { _, session in
-                    Button { pick(session) } label: {
+                    Button { pick(session, fromClaude: true) } label: {
                         CustomSessionSummary(session: session,
                                              warning: SessionChoice.isBackToBack(session.type.session, before: before, after: after)
                                                  ? "Next to another hard day. Fine if you feel up to it." : nil)
@@ -290,7 +333,7 @@ struct SessionPickerSheet: View {
                     Text(error).font(.subheadline).foregroundStyle(.dangertext)
                 }
             } header: {
-                if let asked { Text("For “\(asked)”") }
+                if let asked { Text("From Claude: “\(asked)”") }
             }
         }
     }
@@ -341,7 +384,8 @@ struct SessionPickerSheet: View {
         }
     }
 
-    private func pick(_ session: CustomSession) {
+    private func pick(_ session: CustomSession, fromClaude: Bool) {
+        if fromClaude { TrainingRecords.keepExercises(from: [session], library: library, context: context) }
         withLarderAnimation { TrainingRecords.setCustom(session, on: date, context: context) }
         Feedback.play(.success)
         dismiss()

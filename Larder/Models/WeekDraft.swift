@@ -16,6 +16,8 @@ enum DraftReason: String, Codable, Hashable, Sendable {
     case leftovers
     /// Picked by hand.
     case yourPick
+    /// From the recipe book (LARD-94). No Claude call.
+    case book
 
     var title: String {
         switch self {
@@ -26,6 +28,7 @@ enum DraftReason: String, Codable, Hashable, Sendable {
         case .again: "Same as earlier"
         case .leftovers: "Leftovers"
         case .yourPick: "Your pick"
+        case .book: "From your recipe book"
         }
     }
 }
@@ -166,6 +169,7 @@ enum WeekDrafter {
 
     /// Meals not yet in the draft, best first, for "Swap".
     static func alternatives(for target: DraftKey, in days: [DraftDay], favourites: [Recipe], ideas: [Recipe],
+                             book: [Recipe] = [],
                              pantry: [PantryItem], exclude: Set<String>, guide: WeekGuide = .init(), limit: Int = 3,
                              now: Date = .now, calendar: Calendar = .current) -> [(recipe: Recipe, reason: DraftReason)] {
         let taken = exclude.union(days.compactMap { $0.recipe.map { key($0.title) } })
@@ -173,7 +177,7 @@ enum WeekDrafter {
         var seen = taken
         var result: [(recipe: Recipe, reason: DraftReason)] = []
         let reusable = favourites.filter { $0.rating != .down }
-        for (recipes, reason) in [(reusable, DraftReason.favourite), (ideas, .usesStock)] {
+        for (recipes, reason) in [(reusable, DraftReason.favourite), (ideas, .usesStock), (book, .book)] {
             let pool = recipes.filter {
                 suits($0, target.slot) && !guide.avoids($0, pantry: pantry) && seen.insert(key($0.title)).inserted
             }

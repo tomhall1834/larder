@@ -6,8 +6,8 @@ import SwiftUI
 enum MealSwap {
     /// Liked and cooked-before meals first, then saved ideas for the pantry. Leaves out meals cooked
     /// in the last week, thumbs-down meals, leftovers, and anything already planned this week.
-    static func known(for target: DraftKey, plan: [PlanEntry], savedIdeas: [Recipe], pantry: [PantryItem],
-                      guide: WeekGuide, week: [Date], limit: Int = 3,
+    static func known(for target: DraftKey, plan: [PlanEntry], savedIdeas: [Recipe], book: [Recipe] = [],
+                      pantry: [PantryItem], guide: WeekGuide, week: [Date], limit: Int = 3,
                       now: Date = .now, calendar: Calendar = .current) -> [(recipe: Recipe, reason: DraftReason)] {
         let disliked = WeekDrafter.disliked(plan)
         let exclude = WeekDrafter.recentlyCooked(plan, now: now, calendar: calendar)
@@ -15,7 +15,7 @@ enum MealSwap {
             .union(plannedTitles(plan, week: week, calendar: calendar).map(WeekDrafter.key))
         let ideas = savedIdeas.filter { !disliked.contains(WeekDrafter.key($0.title)) && !Leftovers.isLeftover($0) }
         let favourites = WeekDrafter.reusable(from: plan).filter { !Leftovers.isLeftover($0) }
-        return WeekDrafter.alternatives(for: target, in: [], favourites: favourites, ideas: ideas, pantry: pantry,
+        return WeekDrafter.alternatives(for: target, in: [], favourites: favourites, ideas: ideas, book: book, pantry: pantry,
                                         exclude: exclude, guide: guide, limit: limit, now: now, calendar: calendar)
     }
 
@@ -126,7 +126,7 @@ struct MealSwapSheet: View {
                     Text("Say what you fancy, like “something with salmon” or “a quick curry”, and Claude suggests three.")
                 }
                 if asked == nil, !known.isEmpty {
-                    Section("Your meals") {
+                    Section("Your meals and recipe book") {
                         ForEach(known, id: \.recipe.id) { option in
                             row(option.recipe, reason: option.reason.title)
                         }
@@ -174,7 +174,8 @@ struct MealSwapSheet: View {
             .task {
                 known = MealSwap.known(for: DraftKey(day: Calendar.current.startOfDay(for: target.day), slot: target.slot),
                                        plan: store.plan, savedIdeas: ideas.savedIdeas(pantry: store.pantry),
-                                       pantry: store.pantry, guide: WeekDraftOptions.load(.standard).guide, week: week)
+                                       book: store.recipeBook, pantry: store.pantry,
+                                       guide: WeekDraftOptions.load(.standard).guide, week: week, limit: 5)
                 if known.count < 3 { await load(wish: nil) }
             }
         }

@@ -172,8 +172,8 @@ struct FitnessView: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Claude chooses exercises for your training days this week and next, for you to check first")
-                Text("Each day keeps its type (strength, cardio and so on), so hard days stay apart. To ask for one day, use its swap button.")
+                .accessibilityHint("Chooses exercises for your training days this week and next, for you to check first")
+                Text("Picks come from Larder's exercise library first, with Claude if you want more. Each day keeps its type, so hard days stay apart. To change one day, use its swap button.")
                     .font(.caption)
                     .foregroundStyle(.muted)
             }

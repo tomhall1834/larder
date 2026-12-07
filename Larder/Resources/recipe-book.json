@@ -1,0 +1,2448 @@
+[
+ {
+  "id": "145a246f-98eb-58ea-96ba-69777213fc4f",
+  "title": "Overnight oats with berries",
+  "minutes": 5,
+  "kcalPerServing": 380,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "41ae091e-4780-5521-990f-05e43428618c",
+    "name": "Rolled oats",
+    "quantity": 100.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "47c725f8-d3f1-5d52-aec6-893689de96e8",
+    "name": "Greek yoghurt",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "5ae79022-21ab-5b44-888c-f735a67d1e49",
+    "name": "Milk",
+    "quantity": 200.0,
+    "unit": "ml",
+    "isStaple": false
+   },
+   {
+    "id": "142c1dde-9533-5274-bce5-387ead18aad7",
+    "name": "Frozen berries",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "c2422ca8-26f3-5a90-bf6a-9de76b387a6a",
+    "name": "Honey",
+    "quantity": 2.0,
+    "unit": "tsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Stir the oats, yoghurt and milk together in two jars or bowls.",
+   "Top with the berries and honey, cover and chill overnight.",
+   "Stir and eat cold, with a splash more milk if it's thick."
+  ],
+  "pitch": "Soaked oats with yoghurt and berries, ready when you wake",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 16.0,
+  "carbsG": 55.0,
+  "fatG": 10.0
+ },
+ {
+  "id": "8cece6d4-ff0e-57ae-8779-398d2e535c0d",
+  "title": "Scrambled eggs on toast",
+  "minutes": 10,
+  "kcalPerServing": 390,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "ef33d5fb-16d1-50bf-89ab-2e6e21fc9271",
+    "name": "Eggs",
+    "quantity": 4.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "bd55d224-33e7-5728-89b0-0dfe0a5baf5c",
+    "name": "Wholemeal bread",
+    "quantity": 4.0,
+    "unit": "slices",
+    "isStaple": false
+   },
+   {
+    "id": "adf0d0b3-6160-5679-b121-394d437ca37f",
+    "name": "Butter",
+    "quantity": 10.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "aeb50371-e988-5776-923a-f0661aae5f1f",
+    "name": "Milk",
+    "quantity": 2.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "ef7d6991-6124-5932-bc08-2fb592472943",
+    "name": "Chives",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "35fd712b-1ca5-56c8-b0c2-b0844c346824",
+    "name": "Salt and pepper",
+    "quantity": null,
+    "unit": "count",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Toast the bread.",
+   "Beat the eggs with the milk, salt and pepper.",
+   "Melt the butter in a pan over a low heat, add the eggs and stir gently until just set.",
+   "Pile onto the toast and scatter over the chives."
+  ],
+  "pitch": "Soft eggs on wholemeal toast with chives",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 22.0,
+  "carbsG": 30.0,
+  "fatG": 20.0
+ },
+ {
+  "id": "c9c92950-54f7-566f-aee7-57873a3a1e3d",
+  "title": "Porridge with banana and cinnamon",
+  "minutes": 10,
+  "kcalPerServing": 360,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "5c26dc63-b02f-5775-a692-ae2feefae560",
+    "name": "Porridge oats",
+    "quantity": 100.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "a262fd0c-4b8e-5c06-aedd-4de228bc3aeb",
+    "name": "Milk",
+    "quantity": 500.0,
+    "unit": "ml",
+    "isStaple": false
+   },
+   {
+    "id": "6d4372dd-e8ee-5866-9685-5eb5d2ae7c5b",
+    "name": "Bananas",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "690abf00-0664-555c-9d1d-8e1d1cac09de",
+    "name": "Ground cinnamon",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Put the oats and milk in a pan and bring to a simmer, stirring.",
+   "Cook for 4 to 5 minutes until thick and creamy.",
+   "Spoon into bowls and top with sliced banana and cinnamon."
+  ],
+  "pitch": "Creamy oats with sliced banana and a pinch of cinnamon",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 12.0,
+  "carbsG": 60.0,
+  "fatG": 8.0
+ },
+ {
+  "id": "e06859f6-2fa6-5dba-bbb2-fba638a1c995",
+  "title": "Veggie breakfast omelette",
+  "minutes": 15,
+  "kcalPerServing": 320,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "1c2be4d9-5c20-52ff-a45c-a5a2411a9379",
+    "name": "Eggs",
+    "quantity": 6.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "b559b9d6-0188-5489-8b53-3fea8b164e1f",
+    "name": "Red pepper",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "0f78f4ab-604c-5370-95fb-4f534b476e88",
+    "name": "Spinach",
+    "quantity": 60.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "c6206bc8-41a2-570b-b4d0-be3b34b8fa7f",
+    "name": "Cheddar",
+    "quantity": 30.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "29730799-b13c-5336-81c1-9a1c97efd9b1",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": true
+   },
+   {
+    "id": "8a2cd659-198c-58f3-ab47-b6651d2a5f5a",
+    "name": "Salt and pepper",
+    "quantity": null,
+    "unit": "count",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Slice the pepper and soften it in the oil for 3 minutes, then wilt in the spinach and set aside.",
+   "Beat three eggs with salt and pepper, pour into the pan and cook until almost set.",
+   "Spoon over half the veg and cheese, fold and slide onto a plate. Repeat for the second."
+  ],
+  "pitch": "Three-egg omelette with peppers, spinach and cheese",
+  "mealTypes": [
+   "breakfast",
+   "lunch"
+  ],
+  "proteinG": 22.0,
+  "carbsG": 6.0,
+  "fatG": 22.0
+ },
+ {
+  "id": "dc6a9d43-f694-54b8-8989-6e5bb464b489",
+  "title": "Greek yoghurt pot with granola",
+  "minutes": 5,
+  "kcalPerServing": 330,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "d96c00a6-216f-53e4-a907-5921f37a380e",
+    "name": "Greek yoghurt",
+    "quantity": 300.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "00b56feb-7f53-50f6-b217-f70378663556",
+    "name": "Granola",
+    "quantity": 60.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "652e3839-72e2-522e-87b8-01b7efedf450",
+    "name": "Apple",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "6115aad6-927a-5b73-b8fc-6f75f71eb425",
+    "name": "Honey",
+    "quantity": 2.0,
+    "unit": "tsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Spoon the yoghurt into two bowls.",
+   "Top with diced apple, the granola and a drizzle of honey."
+  ],
+  "pitch": "Thick yoghurt, crunchy granola and fruit",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 20.0,
+  "carbsG": 38.0,
+  "fatG": 10.0
+ },
+ {
+  "id": "76f4e88d-ce13-5486-9536-5f2ee92b74ff",
+  "title": "Smashed avocado and egg toast",
+  "minutes": 10,
+  "kcalPerServing": 420,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "23230367-8c8d-5e54-8979-78f5ad22adf0",
+    "name": "Avocado",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "d2c78084-ec9a-5195-8e6c-1fe6316ac742",
+    "name": "Eggs",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "76bf34fb-f980-5ecc-954c-d02d3b33d56c",
+    "name": "Sourdough bread",
+    "quantity": 2.0,
+    "unit": "slices",
+    "isStaple": false
+   },
+   {
+    "id": "15ca5b2e-7d3e-5e48-b110-2cdad7e8382c",
+    "name": "Lemon",
+    "quantity": 0.5,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "48c46648-cbaa-584d-aa6b-aa52288c28ff",
+    "name": "Chilli flakes",
+    "quantity": 1.0,
+    "unit": "pinch",
+    "isStaple": true
+   },
+   {
+    "id": "d81e70bd-6922-58ce-89db-d1cfb58a765f",
+    "name": "Salt and pepper",
+    "quantity": null,
+    "unit": "count",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Toast the bread. Poach the eggs in barely simmering water for 3 minutes.",
+   "Mash the avocado with lemon juice, salt and pepper and spread on the toast.",
+   "Top each with an egg and a pinch of chilli flakes."
+  ],
+  "pitch": "Avocado on toast with a poached egg and chilli",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 18.0,
+  "carbsG": 32.0,
+  "fatG": 24.0
+ },
+ {
+  "id": "4262011e-cf55-5834-a999-3c93cd54595f",
+  "title": "Banana and oat pancakes",
+  "minutes": 15,
+  "kcalPerServing": 350,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "29c3d332-b3e3-5748-b1f8-95104494da39",
+    "name": "Bananas",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "93c8fc4f-3836-52f9-99dc-295bddec6d2e",
+    "name": "Eggs",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "d59effe7-fc68-5224-afed-2bac1c76fdda",
+    "name": "Porridge oats",
+    "quantity": 80.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "9a15622a-a8d5-5fb4-9809-77b8b84897a8",
+    "name": "Frozen berries",
+    "quantity": 100.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "060bf867-59ed-5ae4-9c9b-1ae040e4bfc4",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Blend the bananas, eggs and oats into a batter.",
+   "Cook small spoonfuls in a lightly oiled pan for 2 minutes a side.",
+   "Warm the berries in a pan and spoon over the pancakes."
+  ],
+  "pitch": "Three-ingredient pancakes with berries",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 15.0,
+  "carbsG": 50.0,
+  "fatG": 10.0
+ },
+ {
+  "id": "836f6bab-eb45-5c40-a500-21da483f82d6",
+  "title": "Breakfast burrito",
+  "minutes": 15,
+  "kcalPerServing": 460,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "160b2702-30b9-54ab-882c-c6251d827c26",
+    "name": "Tortilla wraps",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "2333ec3b-f499-5e4f-aba9-87c7807ec916",
+    "name": "Eggs",
+    "quantity": 4.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "951e2e98-2470-5c6d-b614-2cf4155a0871",
+    "name": "Black beans",
+    "quantity": 200.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "26d1f46c-055e-579a-b741-5658ce0a1cee",
+    "name": "Tomatoes",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "86ca8037-4a66-5121-97fb-424f90961cce",
+    "name": "Cheddar",
+    "quantity": 30.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "69f3b567-e11a-5ddc-8584-ebc521f02aef",
+    "name": "Salt and pepper",
+    "quantity": null,
+    "unit": "count",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Drain and warm the beans. Chop the tomatoes.",
+   "Scramble the eggs with salt and pepper.",
+   "Fill the warm wraps with eggs, beans, tomato and cheese, then roll up."
+  ],
+  "pitch": "Eggs, beans and salsa in a warm wrap",
+  "mealTypes": [
+   "breakfast",
+   "lunch"
+  ],
+  "proteinG": 26.0,
+  "carbsG": 42.0,
+  "fatG": 20.0
+ },
+ {
+  "id": "1b43aa2a-9dd6-500c-9177-3893b6b51ef1",
+  "title": "Chicken, avocado and bean salad",
+  "minutes": 15,
+  "kcalPerServing": 450,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "552b7d83-bfc1-5f8a-a416-805e89105629",
+    "name": "Cooked chicken breast",
+    "quantity": 200.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "0069e9c5-7c0f-52ed-af9e-ed50d2e6d3c3",
+    "name": "Avocado",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "071100da-7694-599a-b177-14c138b81a85",
+    "name": "Mixed beans",
+    "quantity": 200.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "de2d4792-3e57-52ca-be5e-890b5f62a0f8",
+    "name": "Cherry tomatoes",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "4f372c31-77bb-5761-b711-c9bdcc248eb8",
+    "name": "Little gem lettuce",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "9611c542-9986-5a08-8ca4-420a36885ebd",
+    "name": "Lime",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "2a508642-7a28-516e-9ac8-40b8ac2cc793",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Drain the beans. Halve the tomatoes and slice the chicken and avocado.",
+   "Toss everything with the lettuce, lime juice, oil, salt and pepper."
+  ],
+  "pitch": "Crunchy salad with chicken, beans and lime",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 38.0,
+  "carbsG": 25.0,
+  "fatG": 22.0
+ },
+ {
+  "id": "a911aced-57e6-5551-81de-d0347af25036",
+  "title": "Tuna and sweetcorn jacket potato",
+  "minutes": 15,
+  "kcalPerServing": 480,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "8c722049-58f8-57cf-97f3-44cb690c68da",
+    "name": "Baking potatoes",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "9665a243-371b-5b33-86b5-ec3c9d17db21",
+    "name": "Tinned tuna",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "8d245358-be06-55a8-9630-21b5b95c6820",
+    "name": "Sweetcorn",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "7935b797-a03a-5942-b222-b24bbe1ea10f",
+    "name": "Greek yoghurt",
+    "quantity": 4.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "cb9674f4-6dad-53f0-95a6-6fdb5d88220c",
+    "name": "Spring onions",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Prick the potatoes and microwave for 8 to 10 minutes until soft.",
+   "Mix the drained tuna with sweetcorn, yoghurt and sliced spring onion.",
+   "Split the potatoes and pile the filling on top."
+  ],
+  "pitch": "Microwave jacket with tuna, sweetcorn and yoghurt",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 30.0,
+  "carbsG": 65.0,
+  "fatG": 10.0
+ },
+ {
+  "id": "6843dd19-ac23-5560-842d-b7af9e9a7af1",
+  "title": "Lentil and tomato soup",
+  "minutes": 30,
+  "kcalPerServing": 340,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "ca860e5a-6394-5870-b2be-fef0d6385e6d",
+    "name": "Red lentils",
+    "quantity": 120.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "adfc9e88-73b9-5287-a841-473e3ae339c5",
+    "name": "Chopped tomatoes",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "41cff856-feff-5322-87ae-89d9b696a887",
+    "name": "Onion",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "d25998c2-350e-5b46-ba03-641aa84b8fe4",
+    "name": "Carrot",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "159a09d3-70fb-53bb-817b-84e8aba62c71",
+    "name": "Vegetable stock cube",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "86642bb9-75b4-57f1-b48e-12ba0e74e4f1",
+    "name": "Ground cumin",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": false
+   },
+   {
+    "id": "6e343d27-4ea3-5c68-8571-8a4c9e5f8028",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Soften the chopped onion and carrot in the oil for 5 minutes, then stir in the cumin.",
+   "Add the lentils, tomatoes, crumbled stock cube and 600 ml water.",
+   "Simmer for 20 minutes until the lentils are soft, then blend if you like."
+  ],
+  "pitch": "Thick red lentil soup with cumin",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 18.0,
+  "carbsG": 50.0,
+  "fatG": 6.0
+ },
+ {
+  "id": "30a020a5-a228-51c3-8711-1abc36c92ced",
+  "title": "Halloumi and roasted veg wrap",
+  "minutes": 20,
+  "kcalPerServing": 520,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "84b63c12-81db-50ef-be27-36802b3c308f",
+    "name": "Halloumi",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "a89f853c-cc8d-5752-ad6f-7356de05fb0f",
+    "name": "Tortilla wraps",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "1998353e-13d3-55be-bcc6-ccdc279e278f",
+    "name": "Red pepper",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "b2d6f92a-0b4e-5d2a-871e-aa46d8733963",
+    "name": "Courgette",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "337fd29e-98e2-5f29-b087-402301d34881",
+    "name": "Hummus",
+    "quantity": 4.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "b7398192-7ecb-5a44-8823-5c73dfaaf8f8",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Slice the pepper and courgette and fry in the oil until charred.",
+   "Slice and fry the halloumi for 2 minutes a side.",
+   "Spread the wraps with hummus, fill with veg and halloumi, and roll."
+  ],
+  "pitch": "Grilled halloumi with peppers and hummus",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 24.0,
+  "carbsG": 45.0,
+  "fatG": 26.0
+ },
+ {
+  "id": "2986dbd0-9fe9-5028-b9ee-1dc22abb37f5",
+  "title": "Prawn and noodle salad",
+  "minutes": 15,
+  "kcalPerServing": 420,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "943f9941-4124-5ea6-9bb7-6bdf210b438c",
+    "name": "Cooked prawns",
+    "quantity": 200.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "e2f5a45c-1f32-51a6-9853-79f0a3516d18",
+    "name": "Rice noodles",
+    "quantity": 120.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "92e9c366-ef1c-5ce6-b47d-42eed53b2c68",
+    "name": "Carrot",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "5d80707a-039c-5162-9f67-44b4d4c74030",
+    "name": "Cucumber",
+    "quantity": 0.5,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "21ae415b-4463-5e5f-b105-3158ab2a9cce",
+    "name": "Lime",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "38bdfb5c-cd2e-5f2b-9c91-f0ccc7d56cd7",
+    "name": "Soy sauce",
+    "quantity": 2.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "2710da4b-0cbe-5289-af58-c8451154dc47",
+    "name": "Sweet chilli sauce",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Soak the noodles in boiling water for 5 minutes, then rinse in cold water.",
+   "Cut the carrot and cucumber into thin strips.",
+   "Toss everything with the lime juice, soy and sweet chilli."
+  ],
+  "pitch": "Cold noodles with prawns, crunchy veg and lime",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 28.0,
+  "carbsG": 50.0,
+  "fatG": 10.0
+ },
+ {
+  "id": "d11c7539-95fa-5da6-bebe-24d3c2565a53",
+  "title": "Chicken Caesar-style salad",
+  "minutes": 15,
+  "kcalPerServing": 430,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "aeb65bb5-0b96-5ea2-8208-5ead2e58acd5",
+    "name": "Cooked chicken breast",
+    "quantity": 250.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "0cb47bfb-b361-5cd4-8922-6da4c7170679",
+    "name": "Romaine lettuce",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "6dcf91f5-de3f-5fba-b5ff-dab69c2b45e7",
+    "name": "Parmesan",
+    "quantity": 20.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "6ad1bfe7-96be-53b9-9afd-67bc3aacce40",
+    "name": "Greek yoghurt",
+    "quantity": 4.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "8bd6e201-2115-5e6b-816c-7c2ffcc58557",
+    "name": "Lemon",
+    "quantity": 0.5,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "b0de70e9-d886-58aa-92a0-0f5773905cf2",
+    "name": "Wholemeal bread",
+    "quantity": 1.0,
+    "unit": "slices",
+    "isStaple": false
+   },
+   {
+    "id": "8dd06c86-2b5b-592b-8e45-baeefbd8369b",
+    "name": "Garlic",
+    "quantity": 1.0,
+    "unit": "cloves",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Toast the bread and cut into cubes.",
+   "Mix the yoghurt, lemon juice, grated garlic and half the parmesan.",
+   "Toss the lettuce, sliced chicken and dressing, then top with croutons and the rest of the parmesan."
+  ],
+  "pitch": "Crisp lettuce, chicken and a light yoghurt dressing",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 40.0,
+  "carbsG": 15.0,
+  "fatG": 22.0
+ },
+ {
+  "id": "fd430b75-5fae-55e4-ad2c-17597739efb2",
+  "title": "Egg fried rice",
+  "minutes": 15,
+  "kcalPerServing": 450,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "8d83331e-468c-5142-b64a-d3e2ccf3df2f",
+    "name": "Cooked rice",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "48bd45cd-4057-5ccf-8cb8-47804b78a5cd",
+    "name": "Eggs",
+    "quantity": 3.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "130272a7-3219-554e-a072-163d016e3f66",
+    "name": "Frozen peas",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "e4559490-449d-510e-b3f3-e2937500ecbd",
+    "name": "Spring onions",
+    "quantity": 4.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "3960f7e0-d48e-5faa-b1f7-fb05c783d79f",
+    "name": "Soy sauce",
+    "quantity": 2.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "486a15e4-daea-5214-9500-4e1d9fde84a0",
+    "name": "Vegetable oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Heat the oil in a wok, add the peas and sliced spring onions and fry for 2 minutes.",
+   "Add the rice and fry until hot through.",
+   "Push to one side, scramble the eggs in the space, then stir it all together with the soy."
+  ],
+  "pitch": "Quick fried rice with peas and spring onion",
+  "mealTypes": [
+   "lunch",
+   "dinner"
+  ],
+  "proteinG": 18.0,
+  "carbsG": 60.0,
+  "fatG": 14.0
+ },
+ {
+  "id": "29dfc114-04cd-51fd-a78e-5f39f04beba4",
+  "title": "Mediterranean couscous salad",
+  "minutes": 15,
+  "kcalPerServing": 410,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "ccaa0ac7-f0ea-533a-a200-22b186a6d020",
+    "name": "Couscous",
+    "quantity": 120.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "221213fa-ff9b-5bca-8859-4b3c06c2df3e",
+    "name": "Feta",
+    "quantity": 80.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "73f16a17-dc50-5cfe-aa17-5b3cc6c2941d",
+    "name": "Cucumber",
+    "quantity": 0.5,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "0416e7dd-1d3c-53fe-9ccc-5bac4628ed10",
+    "name": "Cherry tomatoes",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "58e2be1e-0d4f-5f2f-a34f-d8301850f866",
+    "name": "Mint",
+    "quantity": 1.0,
+    "unit": "handful",
+    "isStaple": false
+   },
+   {
+    "id": "52680cb4-88d1-54f7-9db3-d0bc52b99462",
+    "name": "Lemon",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "637d960b-41bb-5262-ae1e-eb60e9eee655",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Pour 150 ml boiling water over the couscous, cover for 5 minutes, then fluff with a fork.",
+   "Chop the cucumber, tomatoes and mint and crumble the feta.",
+   "Mix everything with the lemon juice and oil."
+  ],
+  "pitch": "Couscous with feta, cucumber, tomato and mint",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 14.0,
+  "carbsG": 55.0,
+  "fatG": 14.0
+ },
+ {
+  "id": "d1f679d0-d630-5763-8046-2becc532d026",
+  "title": "Smoked salmon bagel",
+  "minutes": 5,
+  "kcalPerServing": 410,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "aad4021e-c715-51db-b5f9-7a1934c85cdf",
+    "name": "Bagels",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "7673e31e-c878-51f8-b6d7-15591b3ddd25",
+    "name": "Smoked salmon",
+    "quantity": 100.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "d9dfeb5d-5e4e-58de-8dc9-6992c92e6144",
+    "name": "Light soft cheese",
+    "quantity": 50.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "d6505cba-d958-5bff-be82-8a7db6a3cfdb",
+    "name": "Cucumber",
+    "quantity": 0.25,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "555d192e-68cf-5bd9-9c13-4029669c863d",
+    "name": "Lemon",
+    "quantity": 0.5,
+    "unit": "count",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Toast the bagels.",
+   "Spread with soft cheese and top with salmon, cucumber and a squeeze of lemon."
+  ],
+  "pitch": "Bagel with soft cheese, smoked salmon and cucumber",
+  "mealTypes": [
+   "lunch",
+   "breakfast"
+  ],
+  "proteinG": 24.0,
+  "carbsG": 45.0,
+  "fatG": 14.0
+ },
+ {
+  "id": "aa9fafe2-f05b-557f-81db-01ff7c4ad2de",
+  "title": "Chicken and veg stir-fry",
+  "minutes": 20,
+  "kcalPerServing": 480,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "91282c0b-9f04-5e16-9609-30f89500ae9c",
+    "name": "Chicken breast",
+    "quantity": 300.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "772b49c9-88a9-50f5-af82-769a24264b40",
+    "name": "Egg noodles",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "c54f93ce-6709-5f0c-9949-041554ff9857",
+    "name": "Stir-fry veg",
+    "quantity": 300.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "8005d06d-2f44-5439-a305-6ce49480b03d",
+    "name": "Soy sauce",
+    "quantity": 3.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "f93bf3e7-d96c-5032-9be3-612ecda5c71d",
+    "name": "Garlic",
+    "quantity": 2.0,
+    "unit": "cloves",
+    "isStaple": true
+   },
+   {
+    "id": "5d7c836d-e3c1-5920-b767-1f39f57eaaf0",
+    "name": "Fresh ginger",
+    "quantity": 1.0,
+    "unit": "thumb",
+    "isStaple": false
+   },
+   {
+    "id": "38c97094-0e17-5d29-ac58-82e849755b1c",
+    "name": "Vegetable oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Cook the noodles. Slice the chicken thinly.",
+   "Stir-fry the chicken in the oil for 5 minutes, then add garlic, ginger and the veg for 3 minutes.",
+   "Toss in the noodles and soy and cook for a minute more."
+  ],
+  "pitch": "Quick chicken stir-fry with noodles and crunchy veg",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 40.0,
+  "carbsG": 50.0,
+  "fatG": 12.0
+ },
+ {
+  "id": "da0a37f4-21df-546d-9fd3-410147767f31",
+  "title": "Turkey chilli",
+  "minutes": 40,
+  "kcalPerServing": 470,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "00015c21-5bca-5a41-a4b7-699612aeba2a",
+    "name": "Turkey mince",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "7e232e48-c29e-59dc-85ba-ae34d31b4c65",
+    "name": "Kidney beans",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "ee367750-f73c-5eb4-9101-f2b7f1075b81",
+    "name": "Chopped tomatoes",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "8bee5384-c580-56cb-b2f0-6ca06e35ff4b",
+    "name": "Onion",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "5d7b9783-3492-580a-b27e-56e6ae3d784f",
+    "name": "Red pepper",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "02cd7383-e6a2-5acf-9d91-0189e8accd02",
+    "name": "Rice",
+    "quantity": 120.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "a3014fde-39a2-580b-85dd-ff196eab5df8",
+    "name": "Chilli powder",
+    "quantity": 2.0,
+    "unit": "tsp",
+    "isStaple": false
+   },
+   {
+    "id": "de1f7671-1065-5bb7-a8e1-138fae1a1316",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Soften the chopped onion and pepper in the oil, then brown the mince.",
+   "Stir in the chilli powder, tomatoes and drained beans and simmer for 25 minutes.",
+   "Cook the rice and serve the chilli on top."
+  ],
+  "pitch": "Lean mince chilli with kidney beans and rice",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 40.0,
+  "carbsG": 45.0,
+  "fatG": 12.0
+ },
+ {
+  "id": "01008296-023c-5e45-a51a-35c4ecc7c326",
+  "title": "Salmon with roasted veg",
+  "minutes": 30,
+  "kcalPerServing": 520,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "09a8cf22-d967-52cb-9abb-90e21d30abc7",
+    "name": "Salmon fillets",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "6489f71a-3680-589c-9db7-142626318f0f",
+    "name": "New potatoes",
+    "quantity": 300.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "408b3ccd-4ab5-5460-a1b5-44e77252a891",
+    "name": "Courgette",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "2aee8963-9108-5922-b0c1-1648d0ab89ed",
+    "name": "Red pepper",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "084ea6e7-dcfb-5549-94bb-6989a66446be",
+    "name": "Lemon",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "5bd13c21-882a-56ec-bd0f-d859c671321f",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Heat the oven to 200°C (180°C fan). Halve the potatoes and roast with the oil for 15 minutes.",
+   "Add the chopped courgette and pepper and put the salmon on top with lemon slices.",
+   "Roast for 12 to 15 minutes until the salmon flakes."
+  ],
+  "pitch": "Oven-baked salmon on peppers, courgette and new potatoes",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 34.0,
+  "carbsG": 30.0,
+  "fatG": 28.0
+ },
+ {
+  "id": "4624f6e0-e11c-5a43-90d3-e5866aa5cdee",
+  "title": "Chickpea and spinach curry",
+  "minutes": 30,
+  "kcalPerServing": 450,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "13ae428f-90d3-55af-9c69-e7780424ee08",
+    "name": "Chickpeas",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "a13857d5-0304-54ab-a747-c5c8f50cfb4b",
+    "name": "Spinach",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "95c27737-8aba-5310-97bb-f9461e24d713",
+    "name": "Light coconut milk",
+    "quantity": 400.0,
+    "unit": "ml",
+    "isStaple": false
+   },
+   {
+    "id": "431c3747-e955-5ef3-bca2-aaf2765f2073",
+    "name": "Onion",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "e0092cc0-4dae-5f06-8544-23d0fd8d752b",
+    "name": "Curry paste",
+    "quantity": 2.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "6c090fee-0a30-59da-8cb6-83b2f5f4faba",
+    "name": "Rice",
+    "quantity": 120.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "52ce07a0-d3f2-5eb3-834e-2a009f2aec37",
+    "name": "Vegetable oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Soften the chopped onion in the oil, then stir in the curry paste for a minute.",
+   "Add the drained chickpeas and coconut milk and simmer for 15 minutes.",
+   "Stir in the spinach until it wilts, and serve with rice."
+  ],
+  "pitch": "Mild coconut curry with chickpeas and spinach",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 16.0,
+  "carbsG": 60.0,
+  "fatG": 14.0
+ },
+ {
+  "id": "23bbd0c6-7d89-53c1-b161-8b8e27290e9f",
+  "title": "Spaghetti bolognese",
+  "minutes": 40,
+  "kcalPerServing": 560,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "fdb22532-cc08-58ec-a9d9-304447319e88",
+    "name": "Lean beef mince",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "ced020ed-a4c2-5eb9-b900-d14a9779741e",
+    "name": "Spaghetti",
+    "quantity": 160.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "0ca5d952-49a8-510f-9c65-265423c5e453",
+    "name": "Chopped tomatoes",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "ec69ee34-2503-5e03-947d-8d7a2c1f7029",
+    "name": "Onion",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "797d29cb-a60a-5991-bdf7-6e378f4e7add",
+    "name": "Carrot",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "fac81224-ecec-570e-93cd-7539c942cc10",
+    "name": "Celery",
+    "quantity": 1.0,
+    "unit": "sticks",
+    "isStaple": false
+   },
+   {
+    "id": "f7bf5557-ac5d-55f8-9efd-f79fecabbb10",
+    "name": "Garlic",
+    "quantity": 2.0,
+    "unit": "cloves",
+    "isStaple": true
+   },
+   {
+    "id": "c8b12446-3873-5f57-9d47-ad8a2c6c9888",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Soften the finely chopped onion, carrot, celery and garlic in the oil for 8 minutes.",
+   "Brown the mince, then add the tomatoes and simmer for 20 minutes.",
+   "Cook the spaghetti and serve the sauce on top."
+  ],
+  "pitch": "Classic beef ragù with carrot, celery and spaghetti",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 35.0,
+  "carbsG": 65.0,
+  "fatG": 16.0
+ },
+ {
+  "id": "8836ef12-44f2-5e61-b16a-6b0dc2f442d7",
+  "title": "Chicken fajitas",
+  "minutes": 25,
+  "kcalPerServing": 520,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "b0210a9d-1645-55f6-8e2a-9239e7fdf43f",
+    "name": "Chicken breast",
+    "quantity": 300.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "be970e15-00b1-5fd0-9d2d-6d4af826d27c",
+    "name": "Peppers",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "b6f1fbb2-386a-57c5-891d-05741f987481",
+    "name": "Red onion",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "b03e03d7-5a04-5887-8ed8-6b9176dda5ce",
+    "name": "Tortilla wraps",
+    "quantity": 4.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "cb031cad-0bd5-50a4-a8f9-727bbcd1b7bd",
+    "name": "Fajita seasoning",
+    "quantity": 2.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "813909ea-c054-59b2-8470-8ae3b471bcf6",
+    "name": "Greek yoghurt",
+    "quantity": 4.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "c090bcfe-19f4-578e-900d-09f5165209d4",
+    "name": "Vegetable oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Slice the chicken, peppers and onion and toss with the seasoning.",
+   "Fry in the oil over a high heat for 8 to 10 minutes until the chicken is cooked.",
+   "Warm the wraps and fill with the chicken, peppers and a spoon of yoghurt."
+  ],
+  "pitch": "Spiced chicken and peppers in warm wraps",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 40.0,
+  "carbsG": 50.0,
+  "fatG": 16.0
+ },
+ {
+  "id": "6ba67fa6-f346-5d42-bb13-13f094c11f39",
+  "title": "Cod with crushed peas and potatoes",
+  "minutes": 30,
+  "kcalPerServing": 430,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "286614fa-9094-5b68-991b-f2452874f419",
+    "name": "Cod fillets",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "0068363c-668d-5d7e-9b58-b215a19e6ec2",
+    "name": "New potatoes",
+    "quantity": 300.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "1ee11f07-2aaf-560c-8096-6f040a898bbd",
+    "name": "Frozen peas",
+    "quantity": 250.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "94a3b631-10bf-51de-8188-3d486810ee9f",
+    "name": "Mint",
+    "quantity": 1.0,
+    "unit": "handful",
+    "isStaple": false
+   },
+   {
+    "id": "062ec7c3-7a9f-53ad-9f79-f0d4b23eeb8c",
+    "name": "Lemon",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "8747d6f8-aa7a-574b-b584-346f6adb7468",
+    "name": "Butter",
+    "quantity": 10.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "9dcef2bf-0fec-5238-9d66-919ae4648970",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Boil the potatoes for 15 minutes, adding the peas for the last 3.",
+   "Fry the cod in the oil for 3 to 4 minutes a side.",
+   "Drain and lightly crush the peas with the butter, mint and lemon, and serve with the cod and potatoes."
+  ],
+  "pitch": "Pan-fried cod with minty peas and new potatoes",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 36.0,
+  "carbsG": 45.0,
+  "fatG": 10.0
+ },
+ {
+  "id": "c8446903-2b94-515d-aa94-d362d411ae58",
+  "title": "Beef and broccoli",
+  "minutes": 25,
+  "kcalPerServing": 500,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "6355e318-c419-5ea8-a09e-877f02df9900",
+    "name": "Beef steak strips",
+    "quantity": 300.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "22652de6-43d2-51f4-86e0-d7a37449a1e0",
+    "name": "Broccoli",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "701fad78-94a5-504a-bc08-9da1376a90f0",
+    "name": "Rice",
+    "quantity": 120.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "ac47550f-8a08-567e-82df-d7517faacfc0",
+    "name": "Soy sauce",
+    "quantity": 3.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "066e1fa1-cd5e-5ad8-8eb9-ced53b9be825",
+    "name": "Honey",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "51750876-4ef6-59be-8e26-63e3a0837f01",
+    "name": "Garlic",
+    "quantity": 2.0,
+    "unit": "cloves",
+    "isStaple": true
+   },
+   {
+    "id": "fa262a61-4633-5d7b-9d54-5abd8fe6a130",
+    "name": "Cornflour",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": true
+   },
+   {
+    "id": "340ece17-6760-5b9d-a22e-b5630b01e3b7",
+    "name": "Vegetable oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Cook the rice. Mix the soy, honey, garlic, cornflour and 4 tbsp water.",
+   "Stir-fry the broccoli for 3 minutes, add the beef for 2 minutes.",
+   "Pour in the sauce and bubble until glossy. Serve with the rice."
+  ],
+  "pitch": "Takeaway-style beef with broccoli and rice",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 36.0,
+  "carbsG": 50.0,
+  "fatG": 16.0
+ },
+ {
+  "id": "722e5002-5ddb-50e0-888e-78390a2e2d09",
+  "title": "Vegetable lasagne",
+  "minutes": 60,
+  "kcalPerServing": 520,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "963cc0da-3f9e-58c6-9b0f-b7438c2a3748",
+    "name": "Lasagne sheets",
+    "quantity": 6.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "bc2d908a-c94f-54d4-971d-f8d8ae9784d4",
+    "name": "Courgette",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "d5925898-7384-5555-86c2-2e6dab6ed101",
+    "name": "Aubergine",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "71a73af2-22c2-5527-a2fc-21d5f0e5093e",
+    "name": "Passata",
+    "quantity": 500.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "2d137c14-86f4-5da2-8aca-75966ee3f814",
+    "name": "Milk",
+    "quantity": 400.0,
+    "unit": "ml",
+    "isStaple": false
+   },
+   {
+    "id": "9c2ba83e-1d41-5b53-9919-5a8f1aa0b0bb",
+    "name": "Mozzarella",
+    "quantity": 125.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "fc4cede8-ac28-56c6-af17-ae1b37b8fdbf",
+    "name": "Plain flour",
+    "quantity": 2.0,
+    "unit": "tbsp",
+    "isStaple": true
+   },
+   {
+    "id": "9f978274-6149-59d4-9258-6485e437d68d",
+    "name": "Butter",
+    "quantity": 20.0,
+    "unit": "g",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Heat the oven to 200°C (180°C fan). Dice the veg and simmer in the passata for 15 minutes.",
+   "Melt the butter, stir in the flour, then whisk in the milk until thick.",
+   "Layer veg, sheets and white sauce twice, top with mozzarella and bake for 35 minutes."
+  ],
+  "pitch": "Layers of roasted veg, tomato and cheese sauce",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 22.0,
+  "carbsG": 60.0,
+  "fatG": 20.0
+ },
+ {
+  "id": "9220ed7d-e609-58cf-b185-30b9b8cd5528",
+  "title": "Sausage and bean casserole",
+  "minutes": 40,
+  "kcalPerServing": 540,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "c4c53de8-4a90-5888-b198-297215a1deec",
+    "name": "Sausages",
+    "quantity": 6.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "9964c6dd-ac29-5980-9578-8ebf7ea567bf",
+    "name": "Cannellini beans",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "a6379268-662e-5529-8061-f138e0d296f6",
+    "name": "Chopped tomatoes",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "0fceab70-23e5-549a-b713-99ec6acd3bc7",
+    "name": "Onion",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "293afb36-fd40-5d56-9e76-4550287c4d7a",
+    "name": "Red pepper",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "bfcd0b50-bdde-5283-877d-09db1f44b7c2",
+    "name": "Smoked paprika",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": false
+   },
+   {
+    "id": "71fb9dd2-7eb8-581f-941f-0cca98f22843",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Brown the sausages in the oil, then add the chopped onion and pepper for 5 minutes.",
+   "Stir in the paprika, tomatoes and drained beans.",
+   "Simmer for 25 minutes and serve with crusty bread or greens."
+  ],
+  "pitch": "Hearty sausages with beans, peppers and paprika",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 28.0,
+  "carbsG": 50.0,
+  "fatG": 24.0
+ },
+ {
+  "id": "17a1b1de-bbbd-5a99-bb16-e7b7051436e4",
+  "title": "Teriyaki salmon with rice",
+  "minutes": 25,
+  "kcalPerServing": 540,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "6220619a-0da5-5915-915a-b086c3159dfa",
+    "name": "Salmon fillets",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "bee3b2d8-2bc0-5557-89c1-e0ffa44b0f11",
+    "name": "Rice",
+    "quantity": 120.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "01da8dfe-0b12-53c3-ac03-37a24b3985de",
+    "name": "Pak choi",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "148ce6ed-8ebf-51f0-9da7-510980da9861",
+    "name": "Soy sauce",
+    "quantity": 3.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "919707ff-9515-58e8-bdeb-39d9713af428",
+    "name": "Honey",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "92797b48-26d2-5ff2-87a8-93f969777a2b",
+    "name": "Fresh ginger",
+    "quantity": 1.0,
+    "unit": "thumb",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Cook the rice. Mix the soy, honey and grated ginger.",
+   "Fry the salmon skin-side down for 4 minutes, turn, pour over the sauce and cook for 3 minutes.",
+   "Wilt the pak choi in the pan and serve with the rice."
+  ],
+  "pitch": "Sticky glazed salmon with rice and pak choi",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 34.0,
+  "carbsG": 60.0,
+  "fatG": 16.0
+ },
+ {
+  "id": "e1216aca-9ca6-57a4-ae7b-7899c570b5e3",
+  "title": "Chicken tikka traybake",
+  "minutes": 40,
+  "kcalPerServing": 490,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "15154232-6fb6-5464-a4c1-209d4dd7c507",
+    "name": "Chicken thighs",
+    "quantity": 4.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "7ac062dc-0cae-5817-8c7c-c2a9ab0fa356",
+    "name": "Potatoes",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "7db10476-2856-58b6-8c08-ebbcd6f0b59b",
+    "name": "Red onion",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "3ccc68b1-289f-5d40-a4fc-2d24d5fb1b07",
+    "name": "Tikka paste",
+    "quantity": 2.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "fe52e67e-4636-5a40-afda-ba2120445a44",
+    "name": "Greek yoghurt",
+    "quantity": 4.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "1a372ef1-c012-5488-8440-eb20888006ba",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Heat the oven to 200°C (180°C fan). Coat the chicken in the paste and half the yoghurt.",
+   "Toss the chopped potatoes and onion wedges in the oil in a tray and add the chicken.",
+   "Roast for 35 minutes, then serve with the rest of the yoghurt."
+  ],
+  "pitch": "Spiced chicken and potatoes roasted in one tray",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 40.0,
+  "carbsG": 40.0,
+  "fatG": 16.0
+ },
+ {
+  "id": "9783cf0e-3f63-5ad1-803c-fdfcfe89e7c6",
+  "title": "Pork stir-fry with cashews",
+  "minutes": 20,
+  "kcalPerServing": 520,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "632ef834-80d4-54b3-94d8-a2e05915f48d",
+    "name": "Pork loin steaks",
+    "quantity": 300.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "ca8ecd6f-ef9a-58ba-8465-3ac86f4ab779",
+    "name": "Egg noodles",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "f9dd004c-6490-59d8-bd35-c681a3022136",
+    "name": "Peppers",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "7c3b777d-6a8c-522d-bee2-87e634961281",
+    "name": "Cashews",
+    "quantity": 30.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "866b9af2-e7d8-5ace-8e69-5e8078fc2f1c",
+    "name": "Soy sauce",
+    "quantity": 3.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "bf31ad4a-d6e2-521b-8ba8-6b8e97528f08",
+    "name": "Vegetable oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Cook the noodles. Slice the pork and peppers.",
+   "Stir-fry the pork for 4 minutes, add the peppers for 3.",
+   "Toss with the noodles, soy and cashews."
+  ],
+  "pitch": "Pork strips with peppers, cashews and noodles",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 34.0,
+  "carbsG": 45.0,
+  "fatG": 20.0
+ },
+ {
+  "id": "88a8999a-b743-558b-ac5d-e06847772b18",
+  "title": "Mushroom risotto",
+  "minutes": 35,
+  "kcalPerServing": 500,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "a682aec5-5f3c-5be0-bc91-55162fb666f1",
+    "name": "Risotto rice",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "bdca7e96-fa10-592b-a072-b249550353fd",
+    "name": "Mushrooms",
+    "quantity": 250.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "11e09585-8d67-5e96-a9df-173eced65778",
+    "name": "Onion",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "4dbfe820-5338-510e-bb5a-b0b27c588d1c",
+    "name": "Vegetable stock cube",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "73784d05-491f-51d2-bd0a-92fee6d7e257",
+    "name": "Parmesan",
+    "quantity": 30.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "c85e5b13-72e3-5e60-b8c7-016a36a2817f",
+    "name": "Butter",
+    "quantity": 15.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "d1699ca5-7f20-5e8e-a26f-5d9ff2811e63",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Make 800 ml stock. Soften the chopped onion in the oil, add the sliced mushrooms for 5 minutes.",
+   "Stir in the rice, then add the stock a ladle at a time, stirring, for 20 minutes.",
+   "Stir in the butter and parmesan."
+  ],
+  "pitch": "Creamy risotto with mushrooms and parmesan",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 14.0,
+  "carbsG": 75.0,
+  "fatG": 14.0
+ },
+ {
+  "id": "c60bd2b4-5700-5058-a574-3e74bc161375",
+  "title": "Fish tacos",
+  "minutes": 25,
+  "kcalPerServing": 480,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "ccde98d5-b207-55b7-84d5-eaf706147b8e",
+    "name": "White fish fillets",
+    "quantity": 300.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "91051b53-07d6-528c-b9ef-d572a6e48011",
+    "name": "Small tortillas",
+    "quantity": 6.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "47b74461-26ab-5b22-adef-e6603da72e87",
+    "name": "Red cabbage",
+    "quantity": 0.25,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "70187724-848d-5974-a480-2c8e557994fd",
+    "name": "Lime",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "0efdfc56-4e03-532d-ac40-093758e257ab",
+    "name": "Greek yoghurt",
+    "quantity": 4.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "8c81e38b-bdd8-5059-9b3d-1223a77d6cf1",
+    "name": "Smoked paprika",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": false
+   },
+   {
+    "id": "f423404c-c351-5c8b-8f88-ee294e5eded4",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Rub the fish with paprika and oil and fry for 3 minutes a side, then flake.",
+   "Shred the cabbage and toss with lime juice and a pinch of salt.",
+   "Fill warm tortillas with fish, slaw and yoghurt."
+  ],
+  "pitch": "Spiced white fish with slaw in soft tacos",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 30.0,
+  "carbsG": 50.0,
+  "fatG": 16.0
+ },
+ {
+  "id": "b8087435-d584-5e87-adb0-4e41d998e39b",
+  "title": "Lamb kofta with flatbreads",
+  "minutes": 30,
+  "kcalPerServing": 560,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "7c537be2-7725-5258-96ec-5c736da6a173",
+    "name": "Lamb mince",
+    "quantity": 300.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "e4c7217d-6e53-5656-8268-96b46ce6b0d5",
+    "name": "Flatbreads",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "bc823e89-0e10-5488-bfc3-478a32200c8f",
+    "name": "Ground cumin",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": false
+   },
+   {
+    "id": "01a3cbd2-ba56-5821-b93a-b8f39fe1b2a2",
+    "name": "Cucumber",
+    "quantity": 0.5,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "dc1fb156-31a8-58b0-8dbd-712778a8974a",
+    "name": "Greek yoghurt",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "a51ec9dc-7ad8-5c45-83fd-a9e42dc3922b",
+    "name": "Tomatoes",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "37c5fc87-de40-5461-9c46-9e07900d6093",
+    "name": "Mint",
+    "quantity": 1.0,
+    "unit": "handful",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Mix the mince with cumin, salt and pepper and shape into 6 sausages.",
+   "Grill or fry for 10 to 12 minutes, turning.",
+   "Grate the cucumber into the yoghurt with chopped mint, and serve with flatbreads and tomato."
+  ],
+  "pitch": "Spiced lamb skewers with salad and tzatziki",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 32.0,
+  "carbsG": 45.0,
+  "fatG": 26.0
+ },
+ {
+  "id": "716e7c41-83ec-5e9a-a42b-8a125ad5f61e",
+  "title": "Prawn linguine",
+  "minutes": 20,
+  "kcalPerServing": 520,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "a20c5849-9b94-5a1c-8a03-9bb1a3f04bdd",
+    "name": "Linguine",
+    "quantity": 160.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "a397ac59-a06c-5553-b61b-6ab77a4d81a3",
+    "name": "Raw prawns",
+    "quantity": 200.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "dee30d43-2f04-5886-a4cf-16671a530b7f",
+    "name": "Cherry tomatoes",
+    "quantity": 200.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "ec6716eb-2fcb-5c29-ae7c-601132211087",
+    "name": "Lemon",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "4a7541c3-f883-50e4-a063-0c4bd7bd18b1",
+    "name": "Garlic",
+    "quantity": 2.0,
+    "unit": "cloves",
+    "isStaple": true
+   },
+   {
+    "id": "4368ae9e-e3c7-52d2-9b8b-66fcd2d98847",
+    "name": "Chilli flakes",
+    "quantity": 1.0,
+    "unit": "pinch",
+    "isStaple": true
+   },
+   {
+    "id": "20099308-9eb7-5e94-a318-72a5f1e64ff6",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Cook the pasta.",
+   "Fry the garlic and chilli in the oil, add the halved tomatoes for 3 minutes, then the prawns until pink.",
+   "Toss with the pasta, lemon juice and a splash of pasta water."
+  ],
+  "pitch": "Garlic and chilli prawns with lemony pasta",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 30.0,
+  "carbsG": 65.0,
+  "fatG": 14.0
+ },
+ {
+  "id": "31d7ecee-ee5d-5eb7-ad7b-2557c96b705c",
+  "title": "Stuffed sweet potatoes",
+  "minutes": 30,
+  "kcalPerServing": 450,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "6d64c61f-bfb8-54a1-b54b-30d12ba5f38f",
+    "name": "Sweet potatoes",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "d9aab95d-f1b7-55c7-b171-c1f3a771f033",
+    "name": "Black beans",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "6f15f5d8-8345-57ae-849d-68988dc28e4d",
+    "name": "Red onion",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "a4eb23f4-fad8-5a84-b016-6bd3eb00bc59",
+    "name": "Feta",
+    "quantity": 60.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "d83de6bc-edd1-5459-8c8a-fc7119deebf4",
+    "name": "Ground cumin",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": false
+   },
+   {
+    "id": "dd53ca93-6e81-5374-a360-6a5563bc4d08",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Prick the sweet potatoes and microwave for 10 minutes until soft.",
+   "Fry the chopped onion in the oil, add the cumin and drained beans for 5 minutes.",
+   "Split the potatoes, fill with beans and crumble over the feta."
+  ],
+  "pitch": "Sweet potatoes filled with spiced black beans and feta",
+  "mealTypes": [
+   "dinner",
+   "lunch"
+  ],
+  "proteinG": 16.0,
+  "carbsG": 70.0,
+  "fatG": 12.0
+ },
+ {
+  "id": "d6be59e0-dd22-5657-81ba-0db6e7fb9939",
+  "title": "Chicken and leek pie with mash top",
+  "minutes": 50,
+  "kcalPerServing": 540,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "a237d07a-717c-5703-b424-597c21989610",
+    "name": "Chicken thighs",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "3405cf66-a1cf-53b4-9b43-2305b449138a",
+    "name": "Leeks",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "0d54b17f-bd6f-50ff-8dff-af46bf17b45f",
+    "name": "Potatoes",
+    "quantity": 600.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "11f4d1f0-79ad-5d4d-9f46-82ab7582513c",
+    "name": "Chicken stock cube",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "4dc0b436-b01a-5626-8d6e-2eaa4271e9d7",
+    "name": "Light crème fraîche",
+    "quantity": 100.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "5c9afc83-e3b8-5f52-a563-6557cf7fd463",
+    "name": "Wholegrain mustard",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": false
+   },
+   {
+    "id": "35c2979f-1660-52ef-b728-2185a57b49f3",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Boil the potatoes and mash with the mustard. Heat the oven to 200°C (180°C fan).",
+   "Brown the diced chicken in the oil, add the sliced leeks for 5 minutes, then 200 ml stock and the crème fraîche.",
+   "Tip into a dish, top with the mash and bake for 25 minutes until golden."
+  ],
+  "pitch": "Creamy chicken and leek under a mustardy mash",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 40.0,
+  "carbsG": 45.0,
+  "fatG": 20.0
+ },
+ {
+  "id": "997fbf20-b241-5546-9d5a-889287404d06",
+  "title": "Bean and veg chilli",
+  "minutes": 35,
+  "kcalPerServing": 430,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "4a10a578-be91-59b6-940c-eaf99872b7f5",
+    "name": "Mixed beans",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "5451395e-c409-5c9f-a95f-82d1733ae96e",
+    "name": "Kidney beans",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "069761b7-dfea-5163-90d0-6fa6952f3951",
+    "name": "Sweet potatoes",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "bc76b228-c6cf-5252-b4e8-ec49ef21275e",
+    "name": "Chopped tomatoes",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "7349b160-26b9-56d7-a075-c484fc6d36de",
+    "name": "Onion",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "d2ad8651-ab3b-5d2c-ad5c-f43834d80df7",
+    "name": "Smoked paprika",
+    "quantity": 2.0,
+    "unit": "tsp",
+    "isStaple": false
+   },
+   {
+    "id": "2c9fbd47-dcc5-54e6-8920-343d977dab3d",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Soften the chopped onion in the oil and stir in the paprika.",
+   "Add the diced sweet potato, tomatoes, drained beans and 200 ml water.",
+   "Simmer for 25 minutes until the potato is soft."
+  ],
+  "pitch": "Smoky three-bean chilli with sweet potato",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 18.0,
+  "carbsG": 65.0,
+  "fatG": 8.0
+ }
+]

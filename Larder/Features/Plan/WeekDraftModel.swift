@@ -40,6 +40,8 @@ final class WeekDraftModel {
         /// Every meal cooked before, thumbs-down ones included, for "Pick a meal".
         var cookedBefore: [Recipe] = []
         var ideas: [Recipe] = []
+        /// The recipe book (LARD-94), used for open meals before Claude.
+        var book: [Recipe] = []
         /// Title keys that mustn't be drafted: cooked in the last 7 days, or planned elsewhere this week.
         var exclude: Set<String> = []
         /// The same, as titles, for Claude's "Already suggested" list.
@@ -72,7 +74,7 @@ final class WeekDraftModel {
 
     /// Makes the draft: meals cooked before, then saved ideas, then Claude for the gaps,
     /// one call per meal type, at the same time.
-    func start(week: [Date], plan: [PlanEntry], pantry: [PantryItem], savedIdeas: [Recipe],
+    func start(week: [Date], plan: [PlanEntry], pantry: [PantryItem], savedIdeas: [Recipe], book: [Recipe] = [],
                now: Date = .now, calendar: Calendar = .current) {
         options.save(defaults)
         let chosen = options.keys(week: week, plan: plan, calendar: calendar)
@@ -97,6 +99,7 @@ final class WeekDraftModel {
                           favourites: WeekDrafter.reusable(from: plan),
                           cookedBefore: cookedBefore,
                           ideas: savedIdeas.filter { !disliked.contains(WeekDrafter.key($0.title)) },
+                          book: book.filter { !disliked.contains(WeekDrafter.key($0.title)) },
                           exclude: recent.union(disliked).union(staying.map { WeekDrafter.key($0.title) }),
                           excludeTitles: Array(Set(recentTitles + dislikedTitles + staying.map(\.title))),
                           guide: options.guide)
@@ -104,6 +107,8 @@ final class WeekDraftModel {
         message = nil
         days = WeekDrafter.fill(days, favourites: context.favourites, pantry: context.pantry,
                                 exclude: context.exclude, guide: context.guide, now: now, calendar: calendar)
+        days = RecipeBook.fill(days, book: context.book, pantry: context.pantry, exclude: context.exclude,
+                               guide: context.guide, now: now, calendar: calendar)
         askClaudeForGaps(avoiding: [])
     }
 
@@ -117,6 +122,8 @@ final class WeekDraftModel {
         exclude.formUnion(cleared)
         days = WeekDrafter.fill(days, favourites: context.favourites, pantry: context.pantry,
                                 exclude: exclude, guide: context.guide, now: now, calendar: calendar)
+        days = RecipeBook.fill(days, book: context.book, pantry: context.pantry, exclude: exclude,
+                               guide: context.guide, now: now, calendar: calendar)
         avoid = cleared
         fallback = []
         askClaudeForGaps(avoiding: cleared)
@@ -294,7 +301,7 @@ final class WeekDraftModel {
     /// Up to 3 meals to swap in, from what's already known. No Claude call.
     func alternatives(for key: DraftKey, now: Date = .now) -> [(recipe: Recipe, reason: DraftReason)] {
         WeekDrafter.alternatives(for: key, in: days, favourites: context.favourites,
-                                 ideas: context.ideas + context.spare, pantry: context.pantry,
+                                 ideas: context.ideas + context.spare, book: context.book, pantry: context.pantry,
                                  exclude: context.exclude, guide: context.guide, now: now)
     }
 

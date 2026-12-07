@@ -1,14 +1,17 @@
 import SwiftData
 import SwiftUI
 
-/// "Pick my exercises" (LARD-93): Claude writes a session for each training day left this week and
-/// next, keeping each day's type, for their goal and kit. Nothing changes until "Use these".
+/// "Pick my exercises" (LARD-93, LARD-94): a session for each training day left this week and next,
+/// keeping each day's type, for their goal and kit. Built from the exercise library at once with no
+/// Claude call; "Ask Claude instead" gets Claude's picks. Nothing changes until "Use these".
 struct TrainingPicksSheet: View {
     let dates: [Date]
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Query private var saved: [SavedExercise]
     @State private var ideas: TrainingIdeas?
+    @State private var fromClaude = false
     @State private var loading = false
     @State private var error: String?
 
@@ -33,6 +36,16 @@ struct TrainingPicksSheet: View {
                         }
                     }
                     if let ideas {
+                        Section {
+                            Text(fromClaude ? "Chosen by Claude for your goal and kit."
+                                 : "From Larder's exercise library, for your goal and kit. No Claude call.")
+                                .font(.footnote)
+                                .foregroundStyle(.muted)
+                            if !fromClaude, !loading {
+                                Button("Ask Claude instead", systemImage: "sparkles") { load(schedule) }
+                                    .frame(minHeight: 44)
+                            }
+                        }
                         if let note = ideas.note {
                             Section { Label(note, systemImage: "sparkles").font(.subheadline).foregroundStyle(.ink2) }
                         }
@@ -66,7 +79,7 @@ struct TrainingPicksSheet: View {
                         .accessibilityHint("Puts these sessions on their days. You can still swap any day.")
                     }
                 }
-                .task { if ideas == nil, !loading, !days.isEmpty { load(schedule) } }
+                .task { if ideas == nil, !loading, !days.isEmpty { ideas = TrainingPicks.fromLibrary(schedule, library: library) } }
             }
             .navigationTitle("Your exercises")
             .navigationBarTitleDisplayMode(.inline)
@@ -76,6 +89,8 @@ struct TrainingPicksSheet: View {
         }
     }
 
+    private var library: [LibraryExercise] { ExerciseLibrary.bundled + saved.compactMap(\.exercise) }
+
     private func load(_ schedule: TrainingSchedule) {
         guard let request = TrainingPicks.request(schedule) else { return }
         loading = true
@@ -83,6 +98,7 @@ struct TrainingPicksSheet: View {
         Task {
             do throws(TrainingIdeasError) {
                 ideas = try await TrainingIdeasServices.make().sessions(for: request)
+                fromClaude = true
             } catch {
                 self.error = error.message
             }
@@ -91,6 +107,7 @@ struct TrainingPicksSheet: View {
     }
 
     private func use(_ ideas: TrainingIdeas) {
+        if fromClaude { TrainingRecords.keepExercises(from: ideas.sessions.map(\.session), library: library, context: context) }
         let items = ideas.sessions.map { (day: $0.date, kind: Optional($0.session.type.session), custom: Optional($0.session)) }
         withLarderAnimation { TrainingRecords.setChanges(items, context: context) }
         Feedback.play(.success)
@@ -105,6 +122,24 @@ enum TrainingPicks {
                      calendar: Calendar = TrainingPlanner.calendar) -> [PlannedDay] {
         let today = calendar.startOfDay(for: now)
         return schedule.days.filter { !$0.kind.isRest && $0.date >= today && !schedule.isDone($0) }
+    }
+
+    /// The same days filled from the library, on the phone. Days the library can't fill keep their
+    /// session (rare: only with no kit for a type).
+    static func fromLibrary(_ schedule: TrainingSchedule, library: [LibraryExercise] = ExerciseLibrary.bundled,
+                            now: Date = .now) -> TrainingIdeas {
+        let preferences = schedule.setup.preferences
+        let kit = ExerciseLibrary.kit(from: preferences.kit)
+        let focus = ExerciseLibrary.focus(from: preferences.goal)
+        let week = schedule.weekNumber(on: now)
+        var sessions: [(date: Date, session: CustomSession)] = []
+        for (index, day) in days(in: schedule, now: now).enumerated() {
+            guard let type = CustomSession.Kind(day.kind),
+                  let session = ExerciseLibrary.session(type, focus: focus, kit: kit, week: week, seed: index, library: library)
+            else { continue }
+            sessions.append((TrainingPlanner.calendar.startOfDay(for: day.date), session))
+        }
+        return TrainingIdeas(note: ExerciseLibrary.spotNote(goal: preferences.goal), sessions: sessions)
     }
 
     static func request(_ schedule: TrainingSchedule, now: Date = .now) -> TrainingRequest? {

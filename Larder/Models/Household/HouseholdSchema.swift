@@ -14,7 +14,9 @@ enum HouseholdSchema {
     /// - 3: `Recipe.mealTypes` (LARD-79), e.g. "breakfast,lunch". Plan slots gained "breakfast",
     ///   which needs no model change because the slot is stored as text.
     /// - 4: `Recipe.proteinG`, `carbsG`, `fatG` (LARD-87), grams a serving; 0 means not known.
-    static let currentVersion = 4
+    /// - 5: `Household.bookAddedJSON` and `bookRemoved` (LARD-94): the shared recipe book's additions
+    ///   from Claude and the titles taken out. The bundled recipes themselves aren't stored.
+    static let currentVersion = 5
 
     nonisolated(unsafe) static let model: NSManagedObjectModel = makeModel(version: currentVersion)
 
@@ -34,6 +36,11 @@ enum HouseholdSchema {
             attribute("name", .stringAttributeType, default: "Our kitchen"),
             attribute("createdAt", .dateAttributeType),
         ]
+        if version >= 5 {
+            // JSON array of Recipe; and normalised titles, one per line. One record keeps sync simple.
+            household.properties += [attribute("bookAddedJSON", .stringAttributeType),
+                                     attribute("bookRemoved", .stringAttributeType)]
+        }
 
         item.properties = [
             attribute("id", .UUIDAttributeType),
@@ -194,6 +201,8 @@ final class HouseholdEntity: NSManagedObject {
     @NSManaged var id: UUID?
     @NSManaged var name: String?
     @NSManaged var createdAt: Date?
+    @NSManaged var bookAddedJSON: String?
+    @NSManaged var bookRemoved: String?
     @NSManaged var pantryItems: Set<PantryItemEntity>?
     @NSManaged var recipes: Set<RecipeEntity>?
     @NSManaged var planEntries: Set<PlanEntryEntity>?

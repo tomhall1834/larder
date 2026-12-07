@@ -182,7 +182,7 @@ struct PlanWeekView: View {
     private func draft() {
         question = nil
         model.start(week: week, plan: store.plan, pantry: store.pantry,
-                    savedIdeas: ideas.savedIdeas(pantry: store.pantry))
+                    savedIdeas: ideas.savedIdeas(pantry: store.pantry), book: store.recipeBook)
     }
 
     /// A day and a small toggle per chosen meal, with what will happen to it.
