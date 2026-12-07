@@ -121,7 +121,7 @@ struct CookedItSheet: View {
     }
 }
 
-private struct ChangeRow: View {
+struct ChangeRow: View {
     @Binding var change: PantryChange
     @State private var typing = false
     @State private var typed = ""

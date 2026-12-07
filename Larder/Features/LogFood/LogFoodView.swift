@@ -98,7 +98,7 @@ struct LogFoodView: View {
             // The design suggests saving photo and barcode entries; cooked recipes save themselves.
             switch candidate?.source {
             // Searched foods are remembered too, so they come up first next time (LARD-104).
-            case .photo, .barcode, .search: saveAsUsual = true
+            case .photo, .claude, .barcode, .search: saveAsUsual = true
             case .plan: saveAsUsual = false
             case nil: break
             }
@@ -347,11 +347,12 @@ struct LogFoodView: View {
                 .padding(.horizontal, 14)
                 .background(Color.surface, in: .rect(cornerRadius: 14))
             } else if model.query.count >= 2, yours.isEmpty {
-                Text("No matches in the food list. Try fewer words, or search brands.")
+                Text("No matches in the food list. Try fewer words, search brands, or ask Claude.")
                     .font(.footnote)
                     .foregroundStyle(.muted)
             }
             brandResults
+            claudeResults
             Text("Generic foods from UK CoFID (McCance and Widdowson's), Open Government Licence. Brands from Open Food Facts (ODbL).")
                 .font(.caption2)
                 .foregroundStyle(.muted)
@@ -388,6 +389,42 @@ struct LogFoodView: View {
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }
             .disabled(model.isSearchingBrands)
+        }
+    }
+
+    /// When the lists haven't got it (sourdough, say): ask Claude for typical values. Estimates show
+    /// their confidence and the amount can be changed, like photo estimates.
+    @ViewBuilder
+    private var claudeResults: some View {
+        if !model.aiFoods.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(model.aiFoods.enumerated()), id: \.offset) { index, food in
+                    if index > 0 { Divider().overlay(Color.linesoft) }
+                    let confidence = model.aiConfidence(food)
+                    choiceRow(food.name, detail: [food.detail ?? "", confidence].filter { !$0.isEmpty }.joined(separator: " · "),
+                              kcal: food.nutrition(quantity: food.defaultQuantity).roundedKcal) {
+                        focus = nil
+                        model.choose(food)
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .background(Color.surface, in: .rect(cornerRadius: 14))
+        } else if model.query.trimmingCharacters(in: .whitespaces).count >= 2 {
+            Button {
+                focus = nil
+                model.askClaude()
+            } label: {
+                Label {
+                    Text(model.isAsking ? "Asking Claude…" : "Can't find it? Ask Claude about “\(model.query.trimmingCharacters(in: .whitespaces))”")
+                } icon: {
+                    if model.isAsking { ProgressView() } else { Image(systemName: "sparkles") }
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.accenttext)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }
+            .disabled(model.isAsking)
         }
     }
 

@@ -39,6 +39,7 @@ struct LogDraft: Equatable {
 
     var confidence: EstimateConfidence? {
         if case .photo(let confidence) = candidate.source { return confidence }
+        if case .claude(let confidence) = candidate.source { return confidence }
         return nil
     }
 
@@ -105,7 +106,13 @@ final class LogFoodModel {
     /// The same photo, decoded once for the result card.
     private(set) var photoImage: UIImage?
 
+    /// Claude's answers for the query, once asked (when search finds nothing useful).
+    private(set) var aiFoods: [FoodCandidate] = []
+    private(set) var isAsking = false
+    private(set) var aiQuery: String?
+
     @ObservationIgnored private let photos: any FoodPhotoService
+    @ObservationIgnored private let lookups: any FoodLookupService
     @ObservationIgnored private let barcodes: OpenFoodFacts
     @ObservationIgnored private var searchTask: Task<Void, Never>?
 
@@ -118,6 +125,27 @@ final class LogFoodModel {
             self.photos = ClaudeFoodPhotoService()
         }
         self.barcodes = barcodes
+        lookups = ClaudeFixtures.enabled("-LarderPhotoFixture") ? FixtureFoodLookupService() : ClaudeFoodLookupService()
+    }
+
+    /// Asks Claude what the typed food is likely to be, with typical values (Tommy, 07/12).
+    func askClaude() {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 2, !isAsking else { return }
+        Task {
+            isAsking = true
+            defer { isAsking = false }
+            message = nil
+            do throws(PhotoEstimateError) {
+                let found = try await lookups.lookUp(text)
+                guard query.trimmingCharacters(in: .whitespacesAndNewlines) == text else { return }
+                aiFoods = found
+                aiQuery = text
+                if found.isEmpty { message = "Claude didn't recognise “\(text)” as a food or drink." }
+            } catch {
+                message = error.message
+            }
+        }
     }
 
     /// Everything that will be logged: the basket, then the draft if it's ready.
@@ -134,6 +162,8 @@ final class LogFoodModel {
         results = []
         brands = []
         brandsQuery = nil
+        aiFoods = []
+        aiQuery = nil
         setPhoto(nil)
     }
 
@@ -208,6 +238,7 @@ final class LogFoodModel {
         searchTask?.cancel()
         let text = query
         if brandsQuery != text.trimmingCharacters(in: .whitespacesAndNewlines) { brands = []; brandsQuery = nil }
+        if aiQuery != text.trimmingCharacters(in: .whitespacesAndNewlines) { aiFoods = []; aiQuery = nil }
         searchTask = Task {
             try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled else { return }
@@ -249,5 +280,13 @@ final class LogFoodModel {
             UIColor(red: 0.85, green: 0.62, blue: 0.35, alpha: 1).setFill()
             context.cgContext.fillEllipse(in: CGRect(x: 280, y: 180, width: 240, height: 200))
         }
+    }
+}
+
+extension LogFoodModel {
+    /// "High confidence", shown on each of Claude's answers.
+    func aiConfidence(_ food: FoodCandidate) -> String {
+        if case .claude(let confidence) = food.source { return "\(confidence.title) confidence" }
+        return ""
     }
 }

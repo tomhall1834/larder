@@ -62,6 +62,12 @@ struct PlanView: View {
         }
         #if DEBUG
         .task {
+            // `-LarderBatchFixture`: sample batches, so Prep & bake can be checked in the simulator.
+            if ProcessInfo.processInfo.arguments.contains("-LarderBatchFixture"), store.batches.isEmpty {
+                store.addSampleBatches()
+            }
+        }
+        .task {
             // `-LarderPastMealFixture`: yesterday's dinner, so "Earlier" can be checked in the simulator.
             guard ProcessInfo.processInfo.arguments.contains("-LarderPastMealFixture"),
                   BackdatedCooking.earlier(store.plan, slot: .dinner).isEmpty,
@@ -138,6 +144,9 @@ struct PlanView: View {
                     .font(.footnote)
                     .foregroundStyle(.muted)
                     .padding(.horizontal, 4)
+
+                // Batches to make, and made ones ready for meals (prep and bake, Tommy 07/12).
+                PrepBakeCard()
 
                 earlierSection
 

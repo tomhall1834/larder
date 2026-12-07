@@ -46,6 +46,8 @@ enum EstimateConfidence: String, CaseIterable, Sendable {
 struct FoodCandidate: Equatable, Sendable {
     enum Source: Equatable, Sendable {
         case photo(EstimateConfidence)
+        /// Asked Claude by name (search found nothing).
+        case claude(EstimateConfidence)
         case barcode
         case plan
         case search
@@ -53,6 +55,7 @@ struct FoodCandidate: Equatable, Sendable {
         var logText: String {
             switch self {
             case .photo: "Photo estimate"
+            case .claude: "Claude estimate"
             case .barcode: "Barcode"
             case .plan: "From the plan"
             case .search: "Search"
@@ -73,9 +76,12 @@ struct FoodCandidate: Equatable, Sendable {
     var amount: Amount = .portion
     /// e.g. "tortilla, chicken, spinach" for photos, or the brand for barcodes.
     var detail: String?
+    /// Where the amount starts, e.g. 50 g for a slice of bread. Nil: one portion, or 100 g.
+    var startQuantity: Double? = nil
 
     /// Default amount: one portion, or 100 g.
     var defaultQuantity: Double {
+        if let startQuantity, startQuantity > 0 { return startQuantity }
         if case .per100 = amount { return 100 }
         return 1
     }

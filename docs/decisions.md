@@ -320,3 +320,11 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - Zones use an estimated maximum of 208 − 0.7 × age (Tanaka, Monahan & Seals 2001), split at 50/60/70/80/90%.
 - Quick add: a one-screen quiz (how you take tea and coffee, then tick drinks and snacks you have most weeks) saves each as a snack usual. Calories come from the bundled CoFID table for an approximate everyday portion, so nothing new is bundled. There's no oat drink in CoFID, so the quiz points to brand search for it.
 - Today has a Snacks & drinks card: one-tap buttons for the 8 most-used snack usuals (long press logs to another meal), Undo for 8 seconds, and search, barcode or photo for anything else.
+
+## 33. Ask Claude in food search, and Prep & bake (LARD-115, LARD-116, 7 Dec 2026)
+- Food search: when CoFID and Open Food Facts don't have it (sourdough, say), "Can't find it? Ask Claude" returns up to 3 likely foods per 100 g or ml, starting at a typical portion. They're estimates, so like photo estimates they show their confidence and the amount can be changed (guardrails, rule 5). Prompt and schema in `Services/Prompts/food-lookup.*`; Sonnet, low effort; spend shows as "Food lookups".
+- Prep & bake is a section on the Week tab (Tommy chose it over a sixth tab). A batch is a shared household record (schema 6, a `Batch` entity linked to Household and Recipe, all optional with inverses, lightweight migration from 5). Tommy chose the full flow:
+  - Plan a batch: what, the day, how many portions, fridge/freezer/cupboard. Claude suggests 3 ways (the existing recipe-ask prompt) and writes the one picked for that many portions (recipe-detail).
+  - Its missing ingredients go on the shopping list like a planned meal's.
+  - Made it: portions, where, use-by (fridge 2 days, FSA leftovers advice; freezer "best by" 3 months; cupboard 4 days for bread), and what it used from the larder. It becomes a larder item (unit portions, source `batch`, which older app versions read as manual). Undo for 10 seconds.
+  - Made batches show under "Made and ready"; Plan it puts "From the freezer: …" into a meal slot with nothing to buy, and Cooked it takes the portions out of the larder.

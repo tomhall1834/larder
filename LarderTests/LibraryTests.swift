@@ -159,7 +159,7 @@ import Testing
         full.title = "Harissa chicken"
         try store.updateRecipe(full)
         #expect(store.bookAdded.first?.isOutline == false)
-        #expect(HouseholdSchema.currentVersion == 5)
+        #expect(HouseholdSchema.currentVersion >= 5)
         #expect(HouseholdSchema.model.entitiesByName["Household"]?.attributesByName["bookAddedJSON"] != nil)
     }
 

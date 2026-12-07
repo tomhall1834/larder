@@ -16,7 +16,9 @@ enum HouseholdSchema {
     /// - 4: `Recipe.proteinG`, `carbsG`, `fatG` (LARD-87), grams a serving; 0 means not known.
     /// - 5: `Household.bookAddedJSON` and `bookRemoved` (LARD-94): the shared recipe book's additions
     ///   from Claude and the titles taken out. The bundled recipes themselves aren't stored.
-    static let currentVersion = 5
+    /// - 6: `Batch` (prep and bake, Tommy 07/12): a recipe made in bulk on a day, going to the fridge,
+    ///   freezer or cupboard once made. Linked to Household and Recipe, like PlanEntry.
+    static let currentVersion = 6
 
     nonisolated(unsafe) static let model: NSManagedObjectModel = makeModel(version: currentVersion)
 
@@ -118,8 +120,24 @@ enum HouseholdSchema {
         // A recipe can be planned more than once; deleting a plan entry keeps the recipe.
         link(recipe, "planEntries", toMany: entry, "recipe", deleteRule: .nullifyDeleteRule)
 
+        var entities = [household, item, recipe, entry, shopping]
+        if version >= 6 {
+            let batch = NSEntityDescription()
+            batch.name = "Batch"
+            batch.managedObjectClassName = NSStringFromClass(BatchEntity.self)
+            batch.properties = [
+                attribute("id", .UUIDAttributeType),
+                attribute("day", .dateAttributeType),
+                attribute("location", .stringAttributeType, default: StorageLocation.freezer.rawValue),
+                attribute("madeAt", .dateAttributeType),
+                attribute("createdAt", .dateAttributeType),
+            ]
+            link(household, "batches", toMany: batch, "household", deleteRule: .cascadeDeleteRule)
+            link(recipe, "batches", toMany: batch, "recipe", deleteRule: .nullifyDeleteRule)
+            entities.append(batch)
+        }
         let model = NSManagedObjectModel()
-        model.entities = [household, item, recipe, entry, shopping]
+        model.entities = entities
         model.versionIdentifiers = ["\(version)"]
         return model
     }
@@ -206,6 +224,7 @@ final class HouseholdEntity: NSManagedObject {
     @NSManaged var pantryItems: Set<PantryItemEntity>?
     @NSManaged var recipes: Set<RecipeEntity>?
     @NSManaged var planEntries: Set<PlanEntryEntity>?
+    @NSManaged var batches: Set<BatchEntity>?
     @NSManaged var shoppingItems: Set<ShoppingItemEntity>?
 }
 
@@ -264,6 +283,7 @@ final class RecipeEntity: NSManagedObject {
     @NSManaged var fatG: Double
     @NSManaged var household: HouseholdEntity?
     @NSManaged var planEntries: Set<PlanEntryEntity>?
+    @NSManaged var batches: Set<BatchEntity>?
 
     var value: Recipe {
         let decoder = JSONDecoder()
@@ -319,6 +339,23 @@ final class PlanEntryEntity: NSManagedObject {
                   recipe: recipe?.value,
                   note: note,
                   cookedAt: cookedAt)
+    }
+}
+
+@objc(BatchEntity)
+final class BatchEntity: NSManagedObject {
+    @NSManaged var id: UUID?
+    @NSManaged var day: Date?
+    @NSManaged var location: String?
+    @NSManaged var madeAt: Date?
+    @NSManaged var createdAt: Date?
+    @NSManaged var household: HouseholdEntity?
+    @NSManaged var recipe: RecipeEntity?
+
+    var value: Batch {
+        Batch(id: id ?? UUID(), day: day ?? .distantPast, recipe: recipe?.value,
+              location: location.flatMap(StorageLocation.init(rawValue:)) ?? .freezer,
+              madeAt: madeAt, createdAt: createdAt ?? .distantPast)
     }
 }
 

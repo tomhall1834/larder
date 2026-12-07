@@ -176,6 +176,7 @@ enum UsualBook {
         case .photo:
             let edited = draft.kcalOverride != nil || key(draft.name) != key(draft.candidate.name)
             origin = edited ? "Photo, then edited" : "Photo estimate"
+        case .claude: origin = "Claude estimate"
         case .barcode: origin = "Barcode"
         case .plan: origin = "From your plan"
         case .search: origin = "Search"

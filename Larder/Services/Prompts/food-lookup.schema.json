@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "properties": {
+    "foods": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "portion": { "type": "string" },
+          "portion_g": { "type": "number" },
+          "unit": { "type": "string", "enum": ["g", "ml"] },
+          "kcal_per_100": { "type": "number" },
+          "protein_per_100": { "type": "number" },
+          "carbs_per_100": { "type": "number" },
+          "fat_per_100": { "type": "number" },
+          "confidence": { "type": "string", "enum": ["low", "medium", "high"] }
+        },
+        "required": ["name", "portion", "portion_g", "unit", "kcal_per_100", "protein_per_100", "carbs_per_100", "fat_per_100", "confidence"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["foods"],
+  "additionalProperties": false
+}

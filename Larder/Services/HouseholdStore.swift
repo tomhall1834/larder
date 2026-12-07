@@ -30,6 +30,8 @@ final class HouseholdStore {
     private(set) var pantry: [PantryItem] = []
     private(set) var plan: [PlanEntry] = []
     private(set) var shopping: [ShoppingItem] = []
+    /// Prep and bake (schema 6), by day.
+    private(set) var batches: [Batch] = []
     /// The recipe book's additions from Claude and the titles taken out (LARD-94). Shared.
     private(set) var bookAdded: [Recipe] = []
     private(set) var bookRemoved: Set<String> = []
@@ -172,6 +174,9 @@ final class HouseholdStore {
             let shoppingRequest = NSFetchRequest<ShoppingItemEntity>(entityName: "ShoppingItem")
             shoppingRequest.sortDescriptors = [NSSortDescriptor(key: "createdAt", ascending: true)]
             shopping = try context.fetch(shoppingRequest).map(\.value)
+            let batchRequest = NSFetchRequest<BatchEntity>(entityName: "Batch")
+            batchRequest.sortDescriptors = [NSSortDescriptor(key: "day", ascending: true)]
+            batches = try context.fetch(batchRequest).map(\.value)
             let households = try context.fetch(NSFetchRequest<HouseholdEntity>(entityName: "Household"))
             // Joined household first, like `currentHousehold()`, without creating one.
             let household = households.first { $0.objectID.persistentStore == sharedStore && sharedStore != nil } ?? households.first
@@ -420,12 +425,99 @@ final class HouseholdStore {
         try restore(before)
     }
 
+    // MARK: Prep and bake
+
+    /// Plans a batch: the recipe, the day it's made, and where it'll go.
+    func addBatch(_ recipe: Recipe, on day: Date, location: StorageLocation, calendar: Calendar = .current) throws {
+        let household = currentHousehold()
+        let recipeEntity: RecipeEntity = fetchOne("Recipe", id: recipe.id) ?? {
+            let new: RecipeEntity = insert("Recipe", in: household)
+            new.household = household
+            return new
+        }()
+        recipeEntity.apply(recipe)
+        let batch: BatchEntity = insert("Batch", in: household)
+        batch.id = UUID()
+        batch.day = calendar.startOfDay(for: day)
+        batch.location = location.rawValue
+        batch.createdAt = .now
+        batch.recipe = recipeEntity
+        batch.household = household
+        try save()
+    }
+
+    func updateBatch(_ id: Batch.ID, day: Date, location: StorageLocation, calendar: Calendar = .current) throws {
+        guard let batch: BatchEntity = fetchOne("Batch", id: id) else { return }
+        batch.day = calendar.startOfDay(for: day)
+        batch.location = location.rawValue
+        try save()
+    }
+
+    func removeBatch(_ id: Batch.ID) throws {
+        guard let batch: BatchEntity = fetchOne("Batch", id: id) else { return }
+        let recipe = batch.recipe
+        context.delete(batch)
+        // The recipe goes too unless a plan entry or another batch still uses it.
+        if let recipe, (recipe.planEntries ?? []).isEmpty, (recipe.batches ?? []).allSatisfy({ $0 == batch }) {
+            context.delete(recipe)
+        }
+        try save()
+    }
+
+    /// "Made it": uses up the ingredients, puts the batch in the larder, and marks it made, in one save.
+    /// Returns the new larder item, for Undo.
+    @discardableResult
+    func madeBatch(_ id: Batch.ID, changes: [PantryChange], item: PantryItem, now: Date = .now) throws -> PantryItem {
+        for change in changes {
+            guard let entity = entity(for: change.item.id) else { continue }
+            switch change.action {
+            case .useUp: context.delete(entity)
+            case .reduce(let left): entity.quantity = left
+            case .keep: break
+            }
+        }
+        let household = currentHousehold()
+        let entity: PantryItemEntity = insert("PantryItem", in: household)
+        entity.apply(item)
+        entity.household = household
+        if let batch: BatchEntity = fetchOne("Batch", id: id) {
+            batch.madeAt = now
+            batch.location = item.location.rawValue
+        }
+        try save()
+        return item
+    }
+
+    /// Undoes "Made it": the ingredients go back, the batch leaves the larder and isn't made.
+    func unmakeBatch(_ id: Batch.ID, item: PantryItem.ID, restoring before: [PantryItem]) throws {
+        if let batch: BatchEntity = fetchOne("Batch", id: id) { batch.madeAt = nil }
+        if let entity = entity(for: item) { context.delete(entity) }
+        try restore(before)
+    }
+
+    /// Two planned batches and a made one in the freezer, for previews and the simulator.
+    func addSampleBatches() {
+        for batch in Batch.samples {
+            if let recipe = batch.recipe { try? addBatch(recipe, on: batch.day, location: batch.location) }
+        }
+        let chilli = Recipe(title: "Beef chilli", minutes: 90, kcalPerServing: 480, servings: 8, ingredients: [], method: [])
+        let lastWeek = Calendar.current.date(byAdding: .day, value: -6, to: .now) ?? .now
+        try? addBatch(chilli, on: lastWeek, location: .freezer)
+        if let made = batches.first(where: { $0.title == "Beef chilli" }) {
+            let item = Batches.pantryItem(for: made, portions: 4, location: .freezer,
+                                          useBy: Batches.suggestedUseBy(.freezer, madeOn: lastWeek), now: lastWeek)
+            _ = try? madeBatch(made.id, changes: [], item: item, now: lastWeek)
+        }
+    }
+
     // MARK: Shopping
 
     /// Brings plan items on the list in step with this week's plan and the pantry.
     @discardableResult
     func updateShoppingFromPlan(now: Date = .now, calendar: Calendar = .current) throws -> ShoppingChanges {
-        let result = ShoppingPlanner.plan(plan, pantry: pantry, days: WeekPlan.days(from: now, calendar: calendar),
+        // Batches still to make need their ingredients bought too (prep and bake).
+        let result = ShoppingPlanner.plan(plan + Batches.shoppingEntries(batches), pantry: pantry,
+                                          days: WeekPlan.days(from: now, calendar: calendar),
                                           calendar: calendar)
         shoppingCovered = result.covered
         let changes = ShoppingDiff.changes(needs: result.needs, existing: shopping, now: now)
@@ -534,7 +626,8 @@ final class HouseholdStore {
     private func deleteKeepingRecipeTidy(_ entry: PlanEntryEntity) {
         let recipe = entry.recipe
         context.delete(entry)
-        if let recipe, (recipe.planEntries ?? []).allSatisfy({ $0 == entry || $0.isDeleted }) {
+        if let recipe, (recipe.planEntries ?? []).allSatisfy({ $0 == entry || $0.isDeleted }),
+           (recipe.batches ?? []).allSatisfy(\.isDeleted) {
             context.delete(recipe)
         }
     }
@@ -553,9 +646,11 @@ final class HouseholdStore {
 
 extension HouseholdStore {
     /// In-memory store with sample items, for previews.
-    static func preview(_ items: [PantryItem] = PantryItem.samples, withPlan: Bool = false) -> HouseholdStore {
+    static func preview(_ items: [PantryItem] = PantryItem.samples, withPlan: Bool = false,
+                        withBatches: Bool = false) -> HouseholdStore {
         let store = HouseholdStore(kind: .inMemory)
         try? store.add(items)
+        if withBatches { store.addSampleBatches() }
         if withPlan {
             let days = WeekPlan.days()
             for (index, recipe) in Recipe.samples.enumerated() where index < days.count {
