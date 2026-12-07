@@ -154,7 +154,7 @@ enum CalorieTarget {
     static func today(_ goal: TodayGoal, activeKcal: Double?) -> TodayTarget {
         let floor = floor(for: goal.profile.sex)
         let deficit = goal.isMaintaining ? 0 : min(goal.kgPerWeek, maximumKgPerWeek) * kcalPerKg / 7
-        let loss = roundTo10(deficit)
+        let loss = Int(deficit.rounded())
         let kg = goal.isMaintaining ? 0 : min(goal.kgPerWeek, maximumKgPerWeek)
         guard let active = activeKcal, active > 0 else {
             return TodayTarget(kcal: max(goal.savedTargetKcal, floor), restingKcal: nil, activeKcal: nil,
@@ -212,45 +212,62 @@ struct TodayTarget: Equatable, Sendable {
     var usesToday: Bool { activeKcal != nil }
 }
 
-/// Today's sum, line by line, under the ring (Tommy, 07/12): how the target is made, then what's
-/// eaten and what's left. Pure, so it's tested.
-struct TargetBreakdown: Equatable, Sendable {
-    struct Line: Equatable, Sendable {
-        var label: String
-        /// Signed: what the line adds or takes off.
-        var kcal: Int
-        var isTotal = false
+/// Today's energy in and out (Tommy, 07/12): what you've burned (resting for the whole day plus the
+/// Watch's active calories so far), what you've eaten, how far under that is against the aim for
+/// your weekly rate, and "if I eat X today, burn Y". Pure, so it's tested.
+struct EnergyBalance: Equatable, Sendable {
+    /// Resting for the whole day (BMR × 1.1), or with no Watch data the saved usual day.
+    var restingKcal: Int
+    var activeKcal: Int?
+    var eatenKcal: Int
+    /// How far under to be each day for the chosen rate; 0 when keeping steady.
+    var aimKcal: Int
+    var kgPerWeek: Double
+    /// The lowest the app will plan eating to (guardrails, rule 2).
+    var floorKcal: Int
+
+    init(goal: TodayGoal, target: TodayTarget, eaten: Int) {
+        restingKcal = target.restingKcal ?? target.usualKcal ?? Int((CalorieTarget.bmr(goal.profile) * 1.1).rounded())
+        activeKcal = target.activeKcal
+        eatenKcal = eaten
+        aimKcal = target.lossKcal
+        kgPerWeek = target.kgPerWeek
+        floorKcal = CalorieTarget.floor(for: goal.profile.sex)
     }
 
-    var lines: [Line]
+    var burnedKcal: Int { restingKcal + (activeKcal ?? 0) }
+    /// Positive: under (losing). Negative: over.
+    var balanceKcal: Int { burnedKcal - eatenKcal }
+    var isOnTrack: Bool { balanceKcal >= aimKcal }
 
-    init(_ target: TodayTarget, eaten: Int) {
-        var lines: [Line] = []
-        if let resting = target.restingKcal, let active = target.activeKcal {
-            lines.append(Line(label: "Resting burn", kcal: resting))
-            lines.append(Line(label: "Burned today (Watch)", kcal: active))
-        } else if let usual = target.usualKcal {
-            lines.append(Line(label: "A usual day (no Watch data yet)", kcal: usual))
-        }
-        if target.lossKcal > 0, !lines.isEmpty {
-            lines.append(Line(label: "To lose \(target.kgPerWeek.formatted()) kg a week", kcal: -target.lossKcal))
-        }
-        let sum = lines.reduce(0) { $0 + $1.kcal }
-        if !lines.isEmpty, target.kcal > sum {
-            lines.append(Line(label: "Up to the safe minimum", kcal: target.kcal - sum))
-        }
-        lines.append(Line(label: "Today's target", kcal: target.kcal, isTotal: true))
-        lines.append(Line(label: "Eaten", kcal: -eaten))
-        let left = target.kcal - eaten
-        lines.append(Line(label: left < 0 ? "Above target" : "Left", kcal: abs(left), isTotal: true))
-        self.lines = lines
+    /// Active calories needed today to eat `eat` and stay on track.
+    func activeNeeded(toEat eat: Int) -> Int { max(0, eat + aimKcal - restingKcal) }
+
+    /// The "If I eat" stepper's range and starting value, never below the safe minimum.
+    var eatRange: ClosedRange<Int> { floorKcal...max(floorKcal + 100, 6_000) }
+    var suggestedEat: Int {
+        let start = max(eatenKcal, burnedKcal - aimKcal)
+        return min(max(Int((Double(start) / 100).rounded(.up)) * 100, eatRange.lowerBound), eatRange.upperBound)
     }
 
-    /// "+900", "−550", "2,850".
-    static func text(_ line: Line, isFirst: Bool) -> String {
-        if line.isTotal || isFirst { return line.kcal.formatted() }
-        return (line.kcal < 0 ? "−" : "+") + abs(line.kcal).formatted()
+    /// "1,870 under · on track (aim: 825 under)".
+    var balanceText: String {
+        let amount = abs(balanceKcal).formatted()
+        let state = balanceKcal >= 0 ? "\(amount) under" : "\(amount) over"
+        guard aimKcal > 0 else { return state + " · keeping steady" }
+        return state + (isOnTrack ? " · on track (aim: \(aimKcal.formatted()) under)" : " · aim: \(aimKcal.formatted()) under")
     }
+
+    /// Under the stepper: what that much eating needs, against what's done so far.
+    func burnText(toEat eat: Int) -> String {
+        let needed = activeNeeded(toEat: eat)
+        if needed == 0 { return "Your resting burn covers it: no exercise needed to stay on track" }
+        let done = activeKcal ?? 0
+        let base = "Burn \(needed.formatted()) active to stay on track"
+        return done >= needed ? base + ". You've done \(done.formatted()) so far ✓" : base + ". \((needed - done).formatted()) more to go"
+    }
+
+    static let tradeText = "Each 100 more you burn is 100 more you can eat."
 }
 
 /// A weigh-in from Apple Health.

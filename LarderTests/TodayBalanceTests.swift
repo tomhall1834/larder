@@ -98,41 +98,50 @@ import Testing
     }
 }
 
-/// Today's sum under the ring, line by line (Tommy, 07/12).
-@Suite struct TargetBreakdownTests {
+/// Today's balance: in, out, the aim, and "if I eat X, burn Y" (Tommy, 07/12).
+@Suite struct EnergyBalanceTests {
     private let tommy = BodyProfile(weightKg: 120, heightCm: 198, age: 34, sex: .male)
 
-    @Test func tommysDay() {
-        let goal = TodayGoal(profile: tommy, kgPerWeek: 0.5, isMaintaining: false, savedTargetKcal: 2720, maintenanceKcal: 3270)
-        let breakdown = TargetBreakdown(CalorieTarget.today(goal, activeKcal: 900), eaten: 1530)
-        #expect(breakdown.lines.map(\.label) == ["Resting burn", "Burned today (Watch)", "To lose 0.5 kg a week",
-                                                 "Today's target", "Eaten", "Left"])
-        #expect(breakdown.lines.map(\.kcal) == [2500, 900, -550, 2850, -1530, 1320])
-        let texts = breakdown.lines.enumerated().map { TargetBreakdown.text($1, isFirst: $0 == 0) }
-        #expect(texts == ["2,500", "+900", "−550", "2,850", "−1,530", "1,320"])
+    private func balance(rate: Double = 0.75, active: Double?, eaten: Int, steady: Bool = false) -> EnergyBalance {
+        let goal = TodayGoal(profile: tommy, kgPerWeek: rate, isMaintaining: steady, savedTargetKcal: 2440, maintenanceKcal: 3270)
+        return EnergyBalance(goal: goal, target: CalorieTarget.today(goal, activeKcal: active), eaten: eaten)
     }
 
-    @Test func noWatchDataStartsFromAUsualDay() {
-        let goal = TodayGoal(profile: tommy, kgPerWeek: 0.5, isMaintaining: false, savedTargetKcal: 2720, maintenanceKcal: 3270)
-        let breakdown = TargetBreakdown(CalorieTarget.today(goal, activeKcal: nil), eaten: 3000)
-        #expect(breakdown.lines.map(\.label) == ["A usual day (no Watch data yet)", "To lose 0.5 kg a week",
-                                                 "Today's target", "Eaten", "Above target"])
-        #expect(breakdown.lines.map(\.kcal) == [3270, -550, 2720, -3000, 280])
+    @Test func tommysDayAtTheFasterRate() {
+        let day = balance(active: 900, eaten: 1530)
+        #expect(day.restingKcal == 2500 && day.activeKcal == 900 && day.burnedKcal == 3400)
+        #expect(day.aimKcal == 825)
+        #expect(day.balanceKcal == 1870 && day.isOnTrack)
+        #expect(day.balanceText == "1,870 under · on track (aim: 825 under)")
     }
 
-    @Test func theSafeMinimumShowsAsItsOwnLine() {
-        let small = BodyProfile(weightKg: 60, heightCm: 160, age: 60, sex: .female)
-        let goal = TodayGoal(profile: small, kgPerWeek: 0.75, isMaintaining: false, savedTargetKcal: 1200, maintenanceKcal: 1700)
-        let breakdown = TargetBreakdown(CalorieTarget.today(goal, activeKcal: 100), eaten: 0)
-        #expect(breakdown.lines.contains { $0.label == "Up to the safe minimum" && $0.kcal > 0 })
-        #expect(breakdown.lines.first { $0.label == "Today's target" }?.kcal == 1200)
-        for line in breakdown.lines { #expect(GuardrailWording.avoidedWords(in: line.label).isEmpty) }
+    @Test func ifIEatThisMuchBurnThat() {
+        let day = balance(active: 900, eaten: 1530)
+        // 2,500 + 825 − 2,500 resting = 825 active.
+        #expect(day.activeNeeded(toEat: 2500) == 825)
+        #expect(day.burnText(toEat: 2500) == "Burn 825 active to stay on track. You've done 900 so far ✓")
+        #expect(day.burnText(toEat: 3000) == "Burn 1,325 active to stay on track. 425 more to go")
+        #expect(day.activeNeeded(toEat: 1600) == 0)
+        #expect(day.burnText(toEat: 1600) == "Your resting burn covers it: no exercise needed to stay on track")
+        // The stepper starts at what keeps you on track, never below the safe minimum.
+        #expect(day.suggestedEat == 2600)
+        #expect(day.eatRange.lowerBound == 1500)
     }
 
-    @Test func keepingSteadyHasNoLossLine() {
-        let goal = TodayGoal(profile: tommy, kgPerWeek: 0.5, isMaintaining: true, savedTargetKcal: 3270, maintenanceKcal: 3270)
-        let breakdown = TargetBreakdown(CalorieTarget.today(goal, activeKcal: 600), eaten: 0)
-        #expect(!breakdown.lines.contains { $0.label.hasPrefix("To lose") })
-        #expect(breakdown.lines.first { $0.isTotal }?.kcal == 3100)
+    @Test func overAndSteadyAreSaidPlainly() {
+        let over = balance(active: 200, eaten: 3000)
+        #expect(over.balanceKcal == -300)
+        #expect(over.balanceText == "300 over · aim: 825 under")
+        let steady = balance(active: 500, eaten: 2000, steady: true)
+        #expect(steady.aimKcal == 0)
+        #expect(steady.balanceText == "1,000 under · keeping steady")
+        for text in [over.balanceText, steady.balanceText, over.burnText(toEat: 2500), EnergyBalance.tradeText] {
+            #expect(GuardrailWording.avoidedWords(in: text).isEmpty, "\(text)")
+        }
+    }
+
+    @Test func noWatchDataUsesAUsualDay() {
+        let day = balance(active: nil, eaten: 1000)
+        #expect(day.activeKcal == nil && day.restingKcal == 3270 && day.burnedKcal == 3270)
     }
 }

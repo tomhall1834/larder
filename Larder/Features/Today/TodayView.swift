@@ -210,33 +210,36 @@ private struct TodayDayView: View {
         if let goal {
             let target = CalorieTarget.today(goal.todayGoal, activeKcal: health.snapshot.todayActiveKcal)
             let balance = DayBalance(target: target.kcal, eaten: eaten)
-            AdaptiveStack(spacing: 20) {
-                ZStack {
-                    Circle().stroke(Color.linesoft, lineWidth: 12)
-                    Circle()
-                        .trim(from: 0, to: balance.ringFraction)
-                        .stroke(Color.accent, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .animation(.snappy, value: eaten)
-                    VStack(spacing: 0) {
-                        Text(balance.amount.formatted())
-                            .font(.system(.title, design: .rounded, weight: .heavy))
-                            .foregroundStyle(.ink)
-                            .contentTransition(.numericText())
-                        Text(balance.label)
-                            .font(.caption)
-                            .foregroundStyle(.muted)
+            let energy = EnergyBalance(goal: goal.todayGoal, target: target, eaten: eaten)
+            VStack(alignment: .leading, spacing: 16) {
+                AdaptiveStack(spacing: 18) {
+                    ZStack {
+                        Circle().stroke(Color.linesoft, lineWidth: 12)
+                        Circle()
+                            .trim(from: 0, to: balance.ringFraction)
+                            .stroke(Color.accent, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .animation(.snappy, value: eaten)
+                        VStack(spacing: 0) {
+                            Text(balance.amount.formatted())
+                                .font(.system(.title, design: .rounded, weight: .heavy))
+                                .foregroundStyle(.ink)
+                                .contentTransition(.numericText())
+                            Text(balance.label)
+                                .font(.caption)
+                                .foregroundStyle(.muted)
+                        }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .padding(18)
                     }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .padding(18)
+                    .frame(width: min(ringSize, 240), height: min(ringSize, 240))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(balance.spokenLabel)
+                    EnergyBalanceView.summary(energy)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(width: min(ringSize, 240), height: min(ringSize, 240))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(balance.spokenLabel)
-
-                breakdown(TargetBreakdown(target, eaten: eaten))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                EnergyBalanceView(balance: energy, day: day)
             }
             .padding(18)
             .background(Color.surface, in: .rect(cornerRadius: 20))
@@ -260,26 +263,6 @@ private struct TodayDayView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-        }
-    }
-
-    /// The sum behind the ring, so the numbers can be followed (Tommy, 07/12).
-    private func breakdown(_ breakdown: TargetBreakdown) -> some View {
-        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
-            ForEach(Array(breakdown.lines.enumerated()), id: \.offset) { index, line in
-                if line.isTotal { Divider().overlay(Color.linesoft) }
-                GridRow {
-                    Text(line.label)
-                        .font(line.isTotal ? .subheadline.weight(.semibold) : .caption)
-                        .foregroundStyle(line.isTotal ? Color.ink : Color.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(TargetBreakdown.text(line, isFirst: index == 0))
-                        .font((line.isTotal ? Font.subheadline.weight(.semibold) : .caption).monospacedDigit())
-                        .foregroundStyle(line.isTotal ? Color.ink : Color.ink2)
-                        .gridColumnAlignment(.trailing)
-                }
-                .accessibilityElement(children: .combine)
-            }
         }
     }
 
