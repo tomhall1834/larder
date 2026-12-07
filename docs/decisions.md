@@ -308,3 +308,8 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
   - Pace is spread evenly from 07:00 to 21:00. A nudge shows when you're 250 ml or more behind, at most 3 times a day and at least 2 hours apart.
   - The background reminder is off by default.
   - Using bio age figures for the target waits on the LARD-108 decision.
+
+## 31. Resting burn: keep the formula (7 Dec 2026)
+- On Tommy's phone, the Watch's Resting Energy averaged about 2,720 a day over 4 weeks (median 2,800). The Mifflin–St Jeor formula gives 2,270 (120 kg, 198 cm, 34, male), or 2,500 with 10% for digestion.
+- Tommy chose to keep the formula, as the Watch may overestimate. The Body Hub data (LARD-108, on hold) may measure resting metabolism; if it does, use it to set this figure.
+- Health had no weigh-ins in the last 9 weeks, so the two-weekly Progress review has nothing to compare against until Tommy logs some.
