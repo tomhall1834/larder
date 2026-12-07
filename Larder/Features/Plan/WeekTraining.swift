@@ -151,6 +151,24 @@ enum TrainingRecords {
         try? context.save()
     }
 
+    /// Removes the plan's own session that day. With another session that day, that one takes its
+    /// place (ticked if it was done); only a day with nothing else becomes a rest day.
+    static func removeMain(on day: Date, extras: [ExtraSession], context: ModelContext) {
+        let start = TrainingPlanner.calendar.startOfDay(for: day)
+        let own = extras.filter { TrainingPlanner.calendar.isDate($0.day, inSameDayAs: start) }
+        guard let next = own.min(by: { $0.addedAt < $1.addedAt }) else {
+            setChange(.rest, on: start, context: context)
+            return
+        }
+        let planned = next.plan.planned
+        let done = next.doneAt != nil
+        setChanges([(start, planned.kind, planned.custom)], context: context)
+        for mark in (try? context.fetch(FetchDescriptor<SessionMark>())) ?? [] where mark.day == start { context.delete(mark) }
+        context.delete(next)
+        try? context.save()
+        if done { setMarked(true, day: PlannedDay(date: start, kind: planned.kind, custom: planned.custom), context: context) }
+    }
+
     static func removeExtra(_ extra: ExtraSession, context: ModelContext) {
         context.delete(extra)
         try? context.save()

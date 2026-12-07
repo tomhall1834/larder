@@ -79,8 +79,10 @@ private struct TrainingDayList: View {
                                 changingMain = true
                             }
                             if !main.kind.isRest {
-                                Button("Remove (make it a rest day)", systemImage: "minus.circle", role: .destructive) {
-                                    TrainingRecords.setChange(.rest, on: date, context: context)
+                                // A rest day only when it's the day's only session.
+                                Button(extras.isEmpty ? "Remove (make it a rest day)" : "Remove", systemImage: "minus.circle",
+                                       role: .destructive) {
+                                    withLarderAnimation { TrainingRecords.removeMain(on: date, extras: extras, context: context) }
                                 }
                             }
                         }
