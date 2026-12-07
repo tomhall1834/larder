@@ -146,49 +146,97 @@ struct ExtraPlan: Equatable, Identifiable, Sendable {
 
     var planned: PlannedDay { PlannedDay(date: day, kind: kind, custom: custom) }
 
-    /// Which of a day's added sessions are done: ticked by hand, or matched by an Apple Health
-    /// workout that day that the plan's own session hasn't already used.
+    /// Which of a day's added sessions are done: ticked by hand, replaced by a Health workout the
+    /// person chose (LARD-111), or matched by an Apple Health workout that day that the plan's own
+    /// session hasn't already used.
     static func done(_ extras: [ExtraPlan], main: PlannedDay?, workouts: [WorkoutRecord], marked: Set<Date>,
-                     calendar: Calendar = TrainingPlanner.calendar) -> Set<UUID> {
+                     decisions: WorkoutDecisions = .init(), calendar: Calendar = TrainingPlanner.calendar) -> Set<UUID> {
         var done = Set<UUID>()
         for (day, group) in Dictionary(grouping: extras, by: { calendar.startOfDay(for: $0.day) }) {
-            done.formUnion(match(day: day, extras: group, main: main, workouts: workouts, marked: marked, calendar: calendar).done)
+            done.formUnion(match(day: day, extras: group, main: main, workouts: workouts, marked: marked,
+                                 decisions: decisions, calendar: calendar).done)
         }
         return done
     }
 
     /// Apple Health workouts on the day that no session in the plan used (LARD-106): a run or a
-    /// game of squash that wasn't planned still shows, and still counts.
+    /// game of squash that wasn't planned still shows, and still counts. Ones that look like an open
+    /// planned session are left out: they're offered as a replacement instead (`duplicates`).
     static func unplanned(on day: Date, extras: [ExtraPlan], main: PlannedDay?, workouts: [WorkoutRecord],
-                          marked: Set<Date>, calendar: Calendar = TrainingPlanner.calendar) -> [WorkoutRecord] {
+                          marked: Set<Date>, decisions: WorkoutDecisions = .init(),
+                          calendar: Calendar = TrainingPlanner.calendar) -> [WorkoutRecord] {
         let start = calendar.startOfDay(for: day)
         let own = extras.filter { calendar.isDate($0.day, inSameDayAs: start) }
-        var left = match(day: start, extras: own, main: main, workouts: workouts, marked: marked, calendar: calendar).left
+        let result = match(day: start, extras: own, main: main, workouts: workouts, marked: marked,
+                           decisions: decisions, calendar: calendar)
+        var left = result.left
         // A session ticked by hand was most likely this workout, so it isn't shown twice.
         if let main, marked.contains(start), calendar.isDate(main.date, inSameDayAs: start),
            let used = left.firstIndex(where: { main.kind.isMatched(by: $0) }) {
             left.remove(at: used)
         }
-        return left
+        let offered = Set(result.duplicates.map { WorkoutMatch.key($0.workout) })
+        return left.filter { !offered.contains(WorkoutMatch.key($0)) }
     }
 
-    /// Health workouts go to the plan's own session first, then to added sessions in the order
-    /// they were added. A session ticked by hand doesn't use one up.
+    /// Workouts that look like a planned session that isn't done (LARD-111): "You had a planned run
+    /// today. Replace it with this run?" One per planned session, and none the person has decided on.
+    static func duplicates(on day: Date, extras: [ExtraPlan], main: PlannedDay?, workouts: [WorkoutRecord],
+                           marked: Set<Date>, decisions: WorkoutDecisions = .init(),
+                           calendar: Calendar = TrainingPlanner.calendar) -> [DuplicateSuggestion] {
+        let start = calendar.startOfDay(for: day)
+        let own = extras.filter { calendar.isDate($0.day, inSameDayAs: start) }
+        return match(day: start, extras: own, main: main, workouts: workouts, marked: marked,
+                     decisions: decisions, calendar: calendar).duplicates
+    }
+
+    /// Workouts the person said replace a planned session go to it. Then Health workouts go to the
+    /// plan's own session first, then to added sessions in the order they were added. A session
+    /// ticked by hand doesn't use one up. What's left that looks like an open session is offered.
     private static func match(day: Date, extras: [ExtraPlan], main: PlannedDay?, workouts: [WorkoutRecord],
-                              marked: Set<Date>, calendar: Calendar) -> (done: Set<UUID>, left: [WorkoutRecord]) {
+                              marked: Set<Date>, decisions: WorkoutDecisions, calendar: Calendar)
+        -> (done: Set<UUID>, left: [WorkoutRecord], duplicates: [DuplicateSuggestion]) {
         var done = Set<UUID>()
         var left = workouts.filter { calendar.isDate($0.start, inSameDayAs: day) }.sorted { $0.start < $1.start }
-        if let main, calendar.isDate(main.date, inSameDayAs: day), !marked.contains(day),
+        var mainDone = main.map { marked.contains(calendar.startOfDay(for: $0.date)) || $0.kind.isRest } ?? true
+        let mainToday = main.map { calendar.isDate($0.date, inSameDayAs: day) } ?? false
+        // Chosen replacements first.
+        left.removeAll { workout in
+            switch decisions.replaced[WorkoutMatch.key(workout)] {
+            case .main(let date) where mainToday && calendar.isDate(date, inSameDayAs: day):
+                mainDone = true
+                return true
+            case .extra(let id) where extras.contains(where: { $0.id == id }):
+                done.insert(id)
+                return true
+            default:
+                return false
+            }
+        }
+        if let main, mainToday, !marked.contains(day), !mainDone,
            let used = left.firstIndex(where: { main.kind.isMatched(by: $0) }) {
             left.remove(at: used)
+            mainDone = true
         }
-        for extra in extras.sorted(by: { $0.addedAt < $1.addedAt }) {
+        for extra in extras.sorted(by: { $0.addedAt < $1.addedAt }) where !done.contains(extra.id) {
             if extra.doneAt != nil { done.insert(extra.id); continue }
             if let index = left.firstIndex(where: { extra.kind.isMatched(by: $0) }) {
                 left.remove(at: index)
                 done.insert(extra.id)
             }
         }
-        return (done, left)
+        // Open sessions, the plan's own first, then added ones.
+        var open: [(PlannedTarget, PlannedDay)] = []
+        if let main, mainToday, !mainDone { open.append((.main(calendar.startOfDay(for: main.date)), main)) }
+        for extra in extras.sorted(by: { $0.addedAt < $1.addedAt }) where !done.contains(extra.id) {
+            open.append((.extra(extra.id), extra.planned))
+        }
+        var duplicates: [DuplicateSuggestion] = []
+        for workout in left where !decisions.isDecided(workout) {
+            guard let index = open.firstIndex(where: { WorkoutMatch.isSimilar(workout, to: $0.1, calendar: calendar) }) else { continue }
+            duplicates.append(DuplicateSuggestion(workout: workout, target: open[index].0, planned: open[index].1))
+            open.remove(at: index)
+        }
+        return (done, left, duplicates)
     }
 }

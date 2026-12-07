@@ -40,6 +40,14 @@ protocol HealthSource: Sendable {
     /// Writes a logged food as dietary energy and macros. False if Health refused.
     func saveFood(id: String, name: String, nutrition: Nutrition, date: Date) async -> Bool
     func deleteFood(id: String) async
+    /// Dietary water (LARD-109). False if Health refused.
+    func saveWater(id: String, ml: Int, date: Date) async -> Bool
+    func deleteWater(id: String) async
+}
+
+extension HealthSource {
+    func saveWater(id: String, ml: Int, date: Date) async -> Bool { false }
+    func deleteWater(id: String) async {}
 }
 
 /// Apple Health, asking only for the types CLAUDE.md lists.
@@ -66,6 +74,8 @@ struct AppleHealth: HealthSource {
         HKQuantityType(.dietaryProtein),
         HKQuantityType(.dietaryCarbohydrates),
         HKQuantityType(.dietaryFatTotal),
+        // Water logging (LARD-109, Tommy's ticket, 07/12).
+        HKQuantityType(.dietaryWater),
     ]
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
@@ -145,6 +155,34 @@ struct AppleHealth: HealthSource {
             } catch {
                 Self.log.error("Couldn't remove food from Health: \(error.localizedDescription, privacy: .public)")
             }
+        }
+    }
+
+    // MARK: Water
+
+    func saveWater(id: String, ml: Int, date: Date) async -> Bool {
+        let type = HKQuantityType(.dietaryWater)
+        guard isAvailable, store.authorizationStatus(for: type) == .sharingAuthorized else { return false }
+        let metadata: [String: Any] = [HKMetadataKeySyncIdentifier: id,
+                                       HKMetadataKeySyncVersion: Int(Date.now.timeIntervalSince1970)]
+        let sample = HKQuantitySample(type: type, quantity: HKQuantity(unit: .literUnit(with: .milli), doubleValue: Double(ml)),
+                                      start: date, end: date, metadata: metadata)
+        do {
+            try await store.save(sample)
+            return true
+        } catch {
+            Self.log.error("Couldn't save water to Health: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+
+    func deleteWater(id: String) async {
+        guard isAvailable else { return }
+        let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: [id])
+        do {
+            _ = try await store.deleteObjects(of: HKQuantityType(.dietaryWater), predicate: predicate)
+        } catch {
+            Self.log.error("Couldn't remove water from Health: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -401,6 +439,14 @@ final class HealthModel {
 
     func remove(healthID: String) async {
         await source.deleteFood(id: healthID)
+    }
+
+    func save(_ water: WaterEntry) async -> Bool {
+        await source.saveWater(id: water.healthID, ml: water.ml, date: water.loggedAt)
+    }
+
+    func removeWater(healthID: String) async {
+        await source.deleteWater(id: healthID)
     }
 
     static func preview(_ snapshot: HealthSnapshot = .sample) -> HealthModel {

@@ -292,3 +292,19 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 ## 28. From what's in, Claude goes first (LARD-102, LARD-103, 7 Dec 2026)
 - LARD-102: the app froze opening Progress from the Week tab. The `navigationDestination(isPresented:)` link was bound to a flag in scene storage and restored at launch, which looped. Ideas, Progress and the recipe book now use value-based `navigationDestination(item:)` backed by view state.
 - LARD-103: planning from what's in, Claude now plans every open meal from the current larder first. Cooked-before meals, saved ideas and the recipe book fill only meals Claude leaves, and still work offline. Tommy wanted the first draft to match Regenerate, which already did this. A full-week plan still uses known meals first, to save on Claude (LARD-94).
+
+## 29. Today's target from today's burn, and the day moving on at midnight (LARD-110, 7 Dec 2026)
+- Tommy reported eaten against remaining looked wrong. With his phone's data, the arithmetic was right: the gap was a planned meal not yet marked as cooked (planned meals only count once cooked or logged). He also expected exercise to count.
+- Found while checking: the Today tab fixed its day when it was first made, so with the app open past midnight yesterday's food still counted as eaten. Today now moves on at midnight, when the app comes back to the front, and on a clock or time zone change.
+- Tommy chose (07/12) to use today's exact burn: target = BMR × 1.1 + active energy the Watch has recorded today − the rate of loss, never below the floor and never faster than 1 kg a week. With no Watch data that day, the saved target (4-week average) is used. This replaces guardrail 7 ("don't earn food from workouts"); `docs/health-guardrails.md` is updated. Trade-offs, told to Tommy: the target starts low each morning and rises through the day, and Watch estimates can run high.
+
+## 30. Duplicate workouts and water (LARD-111, LARD-109, 7 Dec 2026)
+- **Duplicates (LARD-111):** a Health workout that doesn't count automatically towards an open planned session, but looks like it, is offered as a replacement: "You had a planned easy run today. Replace it with this run?" with Replace, Keep both and Not now.
+  - "Similar" is defined once, in `WorkoutMatch.isSimilar`: the same kind of activity, the same day, and a length within 30% of the planned one.
+  - The choice is kept on the phone (`WorkoutDecisions`, next to the Health data it's about). Replace ticks the planned session off and shows the workout's own minutes and calories under it. Keep both shows it separately.
+  - Calorie totals aren't affected: today's target uses the day's total active energy from Health, never per workout, so nothing is counted twice.
+- **Water (LARD-109):** private `WaterEntry` records (a new private model, defaulted fields), written to Apple Health as dietary water. Tommy's ticket adds dietary water to the Health write types, so existing installs see the Health permission sheet once more.
+  - The default target is 2,000 ml (the NHS suggests 6 to 8 glasses), changeable from 1,000 to 5,000 ml.
+  - Pace is spread evenly from 07:00 to 21:00. A nudge shows when you're 250 ml or more behind, at most 3 times a day and at least 2 hours apart.
+  - The background reminder is off by default.
+  - Using bio age figures for the target waits on the LARD-108 decision.

@@ -12,6 +12,10 @@ struct DayExtras: View {
     @Environment(\.modelContext) private var context
     @Environment(HealthModel.self) private var health
     @Query(sort: \ExtraSession.addedAt) private var all: [ExtraSession]
+    @AppStorage(WorkoutDecisions.defaultsKey) private var storedDecisions = Data()
+    private var decisions: WorkoutDecisions {
+        (try? JSONDecoder().decode(WorkoutDecisions.self, from: storedDecisions)) ?? .init()
+    }
     @Query(sort: \FitnessPlanRecord.createdAt, order: .reverse) private var plans: [FitnessPlanRecord]
     @Query private var marks: [SessionMark]
     @State private var adding = false
@@ -20,14 +24,19 @@ struct DayExtras: View {
     private var calendar: Calendar { TrainingPlanner.calendar }
     private var extras: [ExtraSession] { all.filter { calendar.isDate($0.day, inSameDayAs: date) } }
 
+    private var duplicates: [DuplicateSuggestion] {
+        ExtraPlan.duplicates(on: date, extras: extras.map(\.plan), main: main, workouts: health.snapshot.workouts,
+                             marked: Set(marks.map(\.day)), decisions: decisions, calendar: calendar)
+    }
+
     private var unplanned: [WorkoutRecord] {
         ExtraPlan.unplanned(on: date, extras: extras.map(\.plan), main: main, workouts: health.snapshot.workouts,
-                            marked: Set(marks.map(\.day)), calendar: calendar)
+                            marked: Set(marks.map(\.day)), decisions: decisions, calendar: calendar)
     }
 
     var body: some View {
         let done = ExtraPlan.done(extras.map(\.plan), main: main, workouts: health.snapshot.workouts,
-                                  marked: Set(marks.map(\.day)), calendar: calendar)
+                                  marked: Set(marks.map(\.day)), decisions: decisions, calendar: calendar)
         VStack(spacing: 0) {
             ForEach(extras) { extra in
                 let plan = extra.plan
@@ -39,6 +48,7 @@ struct DayExtras: View {
             ForEach(Array(unplanned.enumerated()), id: \.offset) { _, workout in
                 UnplannedWorkoutRow(workout: workout)
             }
+            DuplicateWorkoutCards(suggestions: duplicates)
             if showsAdd, SessionChoice.canChange(date) {
                 Button { adding = true } label: {
                     Label("Add another session", systemImage: "plus")

@@ -8,7 +8,7 @@ Larder helps with gradual, sustainable weight loss. These rules are not optional
 4. **Language:** no shaming, no "bad foods", and no punishing streaks. Missed days are simply not logged.
 5. **Estimates are estimates:** photo calorie estimates show their confidence level and can be edited. Barcode and recipe values are preferred.
 6. **Medical caveat:** Goal setup tells users with a health condition to check with their GP first.
-7. **Activity:** the target includes typical activity. Don't "earn" extra food from each workout.
+7. **Activity:** changed by Tommy on 7 Dec 2026 (LARD-110). Today's target is resting energy (BMR × 1.1) plus the active energy the Watch has recorded today, less the chosen rate of loss, never below the floor or faster than 1 kg a week. Until there's Watch data that day, the saved target (built on the 4-week average) is used. The screen shows how the target is made up and says Watch estimates can run high.
 
 ## Milestone 2 audit (1 Dec 2026)
 
@@ -22,6 +22,6 @@ Checked item by item against the code. Tests in `LarderTests/GuardrailsTests.swi
 | 4. Language | Pass after fix. **Fixed:** "kcal over" on the Today ring now reads "above target", in the same colour as under. Fixed wording lives in `GoalText` and is checked against an avoided-word list (`GuardrailWording`). No streaks anywhere; missed days just have nothing logged. | `DayBalance`, `GoalText` |
 | 5. Estimates | Pass after fix. Photo results show confidence and every value is editable. **Fixed:** a usual saved from a photo lost its confidence, so entries logged from it didn't show one. Usuals and combo parts now keep it, and the usual's row and edit form show it. | `Usual.confidence`, `UsualBook.entries` |
 | 6. Medical caveat | Pass. Goal setup says to check with a GP; under-18s and goals below BMI 18.5 are refused. | `GoalText.caveat`, `.problem` |
-| 7. Activity | Pass. The target includes average activity from Health; today's workout and active calories are shown but never added ("Not added to your target"). | `TodayView`, `DayBalance` |
+| 7. Activity | Changed 7 Dec 2026 (Tommy): today's actual Watch burn is added to resting energy, less the rate of loss; floor and 1 kg cap still hold. The ring shows "Resting N + M burned today". | `CalorieTarget.today`, `TodayView` |
 | Weight as weekly averages | Pass. Goal setup uses the 7-day average; no daily weigh-ins are shown anywhere. | `WeightTrend` |
 | What's hidden | No daily weight, no streaks, no red or warning colours on calories or macros (bars stop at full). | `TodayView` |

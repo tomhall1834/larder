@@ -39,6 +39,12 @@ final class GoalRecord {
     /// version or changed in iCloud (guardrails, rule 2).
     var dailyTargetKcal: Int { CalorieTarget.safeTarget(targetKcal, sex: sex) }
     var macros: MacroGrams { CalorieTarget.macros(targetKcal: dailyTargetKcal) }
+
+    var todayGoal: TodayGoal {
+        TodayGoal(profile: BodyProfile(weightKg: startWeightKg, heightCm: heightCm, age: age, sex: sex),
+                  kgPerWeek: rateKgPerWeek, isMaintaining: goalWeightKg >= startWeightKg - 0.1,
+                  savedTargetKcal: targetKcal)
+    }
 }
 
 /// One thing eaten. Private. Logging arrives in slice 2b; Today already adds these up.
@@ -105,7 +111,7 @@ final class FoodLogEntry {
 /// the Core Data household store (docs/decisions.md, section 4).
 enum PrivateStore {
     static let cloudKitContainerID = "iCloud.com.tommyhall.Larder.Private"
-    static let schema = Schema([GoalRecord.self, FoodLogEntry.self, Usual.self, FitnessPlanRecord.self, SessionMark.self, SessionChange.self, SavedExercise.self, ExtraSession.self])
+    static let schema = Schema([GoalRecord.self, FoodLogEntry.self, Usual.self, FitnessPlanRecord.self, SessionMark.self, SessionChange.self, SavedExercise.self, ExtraSession.self, WaterEntry.self])
 
     @MainActor
     static func makeContainer(inMemory: Bool = false) -> ModelContainer {

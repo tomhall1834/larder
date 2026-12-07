@@ -44,7 +44,7 @@ struct GuardrailsTests {
 
     @Test func fixedWordingAvoidsJudgement() throws {
         var texts = WeightLossRate.allCases.flatMap { [$0.title, $0.subtitle] }
-        texts += [GoalText.caveat, GoalText.todayNote, GoalText.activeTileDetail, UsualBook.logSource]
+        texts += [GoalText.caveat, GoalText.todayNote, GoalText.activeTileDetail(nil), UsualBook.logSource]
         for balance in [DayBalance(target: 1_800, eaten: 2_000), DayBalance(target: 1_800, eaten: 100)] {
             texts += [balance.label, balance.spokenLabel]
         }

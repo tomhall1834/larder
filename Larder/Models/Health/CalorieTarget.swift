@@ -147,6 +147,23 @@ enum CalorieTarget {
                                     expectedKgPerWeek: rounded, weeksToGoal: weeks, isMaintaining: false))
     }
 
+    /// Today's target from today's actual burn (Tommy, 07/12, LARD-110): resting energy (BMR × 1.1)
+    /// plus the active energy the Watch has recorded today, less the chosen rate of loss. It grows
+    /// through the day as activity is recorded. With no Watch data today, the saved target (built on
+    /// the 4-week average) is used. Never below the floor, never faster than 1 kg a week.
+    static func today(_ goal: TodayGoal, activeKcal: Double?) -> TodayTarget {
+        let floor = floor(for: goal.profile.sex)
+        guard let active = activeKcal, active > 0 else {
+            return TodayTarget(kcal: max(goal.savedTargetKcal, floor), restingKcal: nil, activeKcal: nil, floorApplied: goal.savedTargetKcal < floor)
+        }
+        let resting = bmr(goal.profile) * 1.1
+        let deficit = goal.isMaintaining ? 0 : min(goal.kgPerWeek, maximumKgPerWeek) * kcalPerKg / 7
+        let raw = resting + active - deficit
+        let kcal = max(roundTo10(raw), floor)
+        return TodayTarget(kcal: kcal, restingKcal: roundTo10(resting), activeKcal: Int(active.rounded()),
+                           floorApplied: roundTo10(raw) < floor)
+    }
+
     /// Daily macro targets in grams: 27% of calories from protein, 42% carbs, 31% fat
     /// (the split in the Today design; protein on the high side helps keep muscle while losing weight).
     static func macros(targetKcal: Int) -> MacroGrams {
@@ -162,6 +179,26 @@ enum CalorieTarget {
     }
 
     private static func roundTo10(_ value: Double) -> Int { Int((value / 10).rounded()) * 10 }
+}
+
+/// What today's target is worked out from: the saved goal.
+struct TodayGoal: Equatable, Sendable {
+    var profile: BodyProfile
+    var kgPerWeek: Double
+    var isMaintaining: Bool
+    var savedTargetKcal: Int
+}
+
+/// Today's target, and what it's made of, for the Today screen.
+struct TodayTarget: Equatable, Sendable {
+    var kcal: Int
+    /// Set when today's Watch data is used: resting energy (BMR × 1.1).
+    var restingKcal: Int?
+    /// Active energy recorded today, added to the target.
+    var activeKcal: Int?
+    var floorApplied: Bool
+
+    var usesToday: Bool { activeKcal != nil }
 }
 
 /// A weigh-in from Apple Health.

@@ -353,9 +353,21 @@ struct GoalView: View {
 enum GoalText {
     /// Goal setup's medical caveat (guardrails, rule 6).
     static let caveat = "The app won't plan faster than about 1 kg a week, or set a target below a safe minimum. If you have a health condition, check with your GP first."
-    /// Under Today (guardrails, rule 7: workouts don't add food).
-    static let todayNote = "Calories burned come from your Apple Watch. Your target already includes your usual activity, so a typical day needs no adjustment."
-    static let activeTileDetail = "Not added to your target"
+    /// Under Today (guardrails, rule 7, changed by Tommy on 07/12: today's actual burn counts).
+    static let todayNote = "Today's target is your resting energy plus what your Apple Watch has burned today, less your weekly loss. It goes up through the day as you move. Watch estimates can run high."
+
+    static func activeTileDetail(_ target: TodayTarget?) -> String {
+        target?.usesToday == true ? "Added to today's target" : "Your average is used until there's Watch data"
+    }
+
+    /// How today's target is made up, under the ring.
+    static func targetLine(_ target: TodayTarget) -> String {
+        guard let resting = target.restingKcal, let active = target.activeKcal else {
+            return "From your usual activity, until your Watch records some today"
+        }
+        let line = "Resting \(resting.formatted()) + \(active.formatted()) burned today"
+        return target.floorApplied ? line + " · safe minimum applies" : line
+    }
 
     static func summary(_ plan: CaloriePlan, goalKg: Double) -> String {
         if plan.isMaintaining {

@@ -4,7 +4,52 @@ import SwiftUI
 /// Today, the home tab (LARD-90): calories left against the daily target, activity from
 /// Apple Health (for information only: it doesn't add to the target), macros, today's meals and
 /// session, and what's logged. Unfolded, the plan and the logged list sit beside the numbers.
+///
+/// The day moves on at midnight even if the app stays open (LARD-110): before, the food log was
+/// fixed to the day the tab was first made, so yesterday's food counted as eaten until a relaunch.
 struct TodayView: View {
+    @State private var day = FoodLogDay.start(of: .now)
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        TodayDayView(day: day)
+            .id(day)
+            .onChange(of: scenePhase) { _, phase in if phase == .active { moveOn() } }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                moveOn()
+            }
+            .task(id: day) {
+                // Wakes just after midnight while the app is open.
+                try? await Task.sleep(for: .seconds(max(1, FoodLogDay.range(for: day).upperBound.timeIntervalSinceNow + 1)))
+                moveOn()
+            }
+    }
+
+    private func moveOn() {
+        let now = FoodLogDay.start(of: .now)
+        if now != day { day = now }
+    }
+}
+
+/// The day the Today tab shows: midnight to midnight in the phone's time zone. Pure, so it's tested.
+enum FoodLogDay {
+    static func start(of date: Date, calendar: Calendar = .current) -> Date { calendar.startOfDay(for: date) }
+
+    static func range(for date: Date, calendar: Calendar = .current) -> Range<Date> {
+        let start = calendar.startOfDay(for: date)
+        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+        return start..<end
+    }
+
+    static func entries(_ all: [FoodLogEntry], on date: Date, calendar: Calendar = .current) -> [FoodLogEntry] {
+        let range = range(for: date, calendar: calendar)
+        return all.filter { range.contains($0.loggedAt) }
+    }
+}
+
+private struct TodayDayView: View {
+    let day: Date
+
     @Environment(HealthModel.self) private var health
     @Environment(HouseholdStore.self) private var store
     @Environment(MealSwapModel.self) private var swap
@@ -25,14 +70,19 @@ struct TodayView: View {
     @SceneStorage("today.showingLog") private var showingLog = false
     @Environment(\.modelContext) private var context
 
-    init(day: Date = .now) {
-        let start = Calendar.current.startOfDay(for: day)
-        let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? day
+    init(day: Date) {
+        self.day = day
+        let range = FoodLogDay.range(for: day)
+        let start = range.lowerBound, end = range.upperBound
         _logged = Query(filter: #Predicate<FoodLogEntry> { $0.loggedAt >= start && $0.loggedAt < end },
                         sort: \.loggedAt)
     }
 
     private var goal: GoalRecord? { goals.first }
+    /// Today's target from today's Watch burn (LARD-110); the saved target until there's data.
+    private var target: TodayTarget? {
+        goal.map { CalorieTarget.today($0.todayGoal, activeKcal: health.snapshot.todayActiveKcal) }
+    }
     private var eaten: Int { logged.reduce(0) { $0 + $1.kcal } }
 
     var body: some View {
@@ -42,12 +92,13 @@ struct TodayView: View {
                     header
                     if sizeClass == .regular {
                         HStack(alignment: .top, spacing: 20) {
-                            VStack(alignment: .leading, spacing: 14) { ringCard; tiles; macros; progressLink }
+                            VStack(alignment: .leading, spacing: 14) { ringCard; tiles; WaterCard(day: day); macros; progressLink }
                             VStack(alignment: .leading, spacing: 14) { todayPlan; loggedList; note }
                         }
                     } else {
                         ringCard
                         tiles
+                        WaterCard(day: day)
                         macros
                         todayPlan
                         loggedList
@@ -91,7 +142,7 @@ struct TodayView: View {
                 Text("Today")
                     .font(.larderTitle)
                     .foregroundStyle(.ink)
-                Text("\(Date.now.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(Locale(identifier: "en_GB")))) · \(healthLine)")
+                Text("\(day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(Locale(identifier: "en_GB")))) · \(healthLine)")
                     .font(.subheadline)
                     .foregroundStyle(.muted)
             }
@@ -139,7 +190,7 @@ struct TodayView: View {
     // MARK: Today's plan
 
     private var todayPlan: some View {
-        let today = Calendar.current.startOfDay(for: .now)
+        let today = day
         return WithTraining(dates: [today]) { training in
             TodayPlanCard(entries: MealSlot.allCases.map { PlanMoves.entry(store.plan, day: today, slot: $0) },
                           pantry: store.pantry, writing: swap.writing,
@@ -157,7 +208,8 @@ struct TodayView: View {
     @ViewBuilder
     private var ringCard: some View {
         if let goal {
-            let balance = DayBalance(target: goal.dailyTargetKcal, eaten: eaten)
+            let target = CalorieTarget.today(goal.todayGoal, activeKcal: health.snapshot.todayActiveKcal)
+            let balance = DayBalance(target: target.kcal, eaten: eaten)
             AdaptiveStack(spacing: 20) {
                 ZStack {
                     Circle().stroke(Color.linesoft, lineWidth: 12)
@@ -185,7 +237,11 @@ struct TodayView: View {
 
                 VStack(alignment: .leading, spacing: 14) {
                     stat("Eaten", "\(eaten.formatted()) kcal")
-                    stat("Daily target", "\(balance.target.formatted()) kcal")
+                    stat("Today's target", "\(balance.target.formatted()) kcal")
+                    Text(GoalText.targetLine(target))
+                        .font(.caption)
+                        .foregroundStyle(.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -232,7 +288,7 @@ struct TodayView: View {
         AdaptiveStack(spacing: 10) {
             tile("Active (Watch)",
                  value: health.snapshot.todayActiveKcal.map { "\(Int($0.rounded()).formatted()) kcal" } ?? "–",
-                 detail: GoalText.activeTileDetail)
+                 detail: GoalText.activeTileDetail(target))
             tile("Exercise",
                  value: health.snapshot.todayWorkout.map { "\($0.minutes) min" } ?? "–",
                  detail: health.snapshot.todayWorkout?.name ?? "No workouts yet")
@@ -275,7 +331,7 @@ struct TodayView: View {
     @ViewBuilder
     private var macros: some View {
         if let goal {
-            let targets = goal.macros
+            let targets = CalorieTarget.macros(targetKcal: target?.kcal ?? goal.dailyTargetKcal)
             let protein = logged.reduce(0) { $0 + $1.proteinG }
             let carbs = logged.reduce(0) { $0 + $1.carbsG }
             let fat = logged.reduce(0) { $0 + $1.fatG }

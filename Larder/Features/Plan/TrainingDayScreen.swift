@@ -28,6 +28,10 @@ private struct TrainingDayList: View {
     @Environment(\.modelContext) private var context
     @Environment(HealthModel.self) private var health
     @Query(sort: \ExtraSession.addedAt) private var allExtras: [ExtraSession]
+    @AppStorage(WorkoutDecisions.defaultsKey) private var storedDecisions = Data()
+    private var decisions: WorkoutDecisions {
+        (try? JSONDecoder().decode(WorkoutDecisions.self, from: storedDecisions)) ?? .init()
+    }
     @State private var route: DaySessionRoute?
     @State private var changing: ExtraSession?
     @State private var changingMain = false
@@ -39,18 +43,28 @@ private struct TrainingDayList: View {
     private var canChange: Bool { SessionChoice.canChange(date) }
     private var done: Set<UUID> {
         ExtraPlan.done(extras.map(\.plan), main: main, workouts: health.snapshot.workouts,
-                       marked: schedule.marked, calendar: calendar)
+                       marked: schedule.marked, decisions: decisions, calendar: calendar)
     }
     private var unplanned: [WorkoutRecord] {
         ExtraPlan.unplanned(on: date, extras: extras.map(\.plan), main: main, workouts: health.snapshot.workouts,
-                            marked: schedule.marked, calendar: calendar)
+                            marked: schedule.marked, decisions: decisions, calendar: calendar)
+    }
+
+    private var duplicates: [DuplicateSuggestion] {
+        ExtraPlan.duplicates(on: date, extras: extras.map(\.plan), main: main, workouts: health.snapshot.workouts,
+                             marked: schedule.marked, decisions: decisions, calendar: calendar)
+    }
+
+    /// The workout's own numbers under a planned session it replaced (LARD-111).
+    private func replacedLine(_ target: PlannedTarget) -> String? {
+        decisions.workout(for: target, in: health.snapshot.workouts).map(DuplicateText.replacedLine)
     }
 
     var body: some View {
         List {
             Section {
                 if let main {
-                    sessionRow(main, state: schedule.state(for: main), label: extras.isEmpty ? nil : "PLANNED",
+                    sessionRow(main, state: replaced(schedule.state(for: main), .main(calendar.startOfDay(for: main.date))), label: extras.isEmpty ? nil : "PLANNED",
                                open: main.kind.isRest ? nil : { route = .main }) {
                         if canChange {
                             Button(main.kind.isRest ? "Pick a session…" : "Change…", systemImage: "arrow.triangle.2.circlepath") {
@@ -67,8 +81,9 @@ private struct TrainingDayList: View {
                 ForEach(extras) { extra in
                     let plan = extra.plan
                     sessionRow(plan.planned,
-                               state: DayState(plan.planned, week: [], workouts: [],
-                                               marked: done.contains(plan.id) ? [calendar.startOfDay(for: date)] : []),
+                               state: replaced(DayState(plan.planned, week: [], workouts: [],
+                                                        marked: done.contains(plan.id) ? [calendar.startOfDay(for: date)] : []),
+                                               .extra(plan.id)),
                                label: "ALSO", open: { route = .extra(extra.id) }) {
                         if canChange {
                             Button("Change…", systemImage: "arrow.triangle.2.circlepath") { changing = extra }
@@ -78,6 +93,8 @@ private struct TrainingDayList: View {
                         }
                     }
                 }
+                DuplicateWorkoutCards(suggestions: duplicates)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10))
                 ForEach(Array(unplanned.enumerated()), id: \.offset) { _, workout in
                     UnplannedWorkoutRow(workout: workout)
                         .listRowInsets(EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10))
@@ -107,6 +124,12 @@ private struct TrainingDayList: View {
         .sheet(isPresented: $changingMain) { SessionPickerSheet(date: date) }
         .sheet(isPresented: $adding) { SessionPickerSheet(date: date, adding: true) }
         .sheet(item: $changing) { extra in SessionPickerSheet(date: date, extra: extra) }
+    }
+
+    private func replaced(_ state: DayState, _ target: PlannedTarget) -> DayState {
+        var state = state
+        if let line = replacedLine(target) { state.subtitle = line }
+        return state
     }
 
     /// A session with its tag, opening its workout, and a ⋯ menu of what can be done to it.
