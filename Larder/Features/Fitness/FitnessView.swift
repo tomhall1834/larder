@@ -18,6 +18,11 @@ struct FitnessView: View {
     @State private var confirmingRebuild = false
     @State private var confirmingRestart = false
     @State private var rebuilt = false
+    /// The goal and kit as typed (LARD-93); saved when they ask Claude.
+    @State private var goalText: String?
+    @State private var kitText: String?
+    @State private var picking = false
+    @FocusState private var typingGoal: Bool
 
     private var record: FitnessPlanRecord? { plans.first }
     private var saved: TrainingPreferences { record?.preferences ?? .standard }
@@ -31,7 +36,7 @@ struct FitnessView: View {
         let today = calendar.startOfDay(for: .now)
         return Set(changes.filter { $0.day >= today }.map(\.day)).count
     }
-    private var canRebuild: Bool { editing != saved || changesAhead > 0 }
+    private var canRebuild: Bool { editing.shape != saved.shape || changesAhead > 0 }
 
     var body: some View {
         NavigationStack {
@@ -41,9 +46,10 @@ struct FitnessView: View {
                     if sizeClass == .regular {
                         HStack(alignment: .top, spacing: 20) {
                             VStack(alignment: .leading, spacing: 14) { weeks }
-                            VStack(alignment: .leading, spacing: 14) { settings }
+                            VStack(alignment: .leading, spacing: 14) { goalCard; settings }
                         }
                     } else {
+                        goalCard
                         weeks
                         settings
                     }
@@ -52,10 +58,12 @@ struct FitnessView: View {
                 .padding(.vertical, 8)
             }
             .background(Color.bg)
+            .scrollDismissesKeyboard(.interactively)
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await health.refresh() }
             .navigationDestination(item: $openDate) { TrainingDayScreen(date: $0) }
             .navigationDestination(isPresented: $showingProgress) { ProgressScreen() }
+            .sheet(isPresented: $picking) { TrainingPicksSheet(dates: thisWeek + nextWeek) }
         }
         .task { await health.refresh() }
     }
@@ -132,6 +140,58 @@ struct FitnessView: View {
         .foregroundStyle(isToday ? Color.accenttext : Color.muted)
         .frame(minWidth: 34)
         .accessibilityHidden(true)
+    }
+
+    // MARK: Goal (LARD-93)
+
+    private var goalCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("YOUR GOAL")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.muted)
+            VStack(alignment: .leading, spacing: 12) {
+                TextField("What do you want to work on?", text: Binding(get: { goalText ?? saved.goal }, set: { goalText = $0 }),
+                          prompt: Text("e.g. burn belly fat, stronger legs for skiing"), axis: .vertical)
+                    .lineLimit(1...3)
+                    .focused($typingGoal)
+                    .foregroundStyle(.ink)
+                    .accessibilityLabel("Your goal")
+                Divider().overlay(Color.linesoft)
+                TextField("What can you use?", text: Binding(get: { kitText ?? saved.kit }, set: { kitText = $0 }),
+                          prompt: Text("e.g. dumbbells at home, David Lloyd gym"), axis: .vertical)
+                    .lineLimit(1...3)
+                    .focused($typingGoal)
+                    .foregroundStyle(.ink)
+                    .accessibilityLabel("Equipment and places you can use")
+                Button { pickExercises() } label: {
+                    Label("Pick my exercises", systemImage: "sparkles")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.onaccent)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(Color.hero, in: .rect(cornerRadius: 14))
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Claude chooses exercises for your training days this week and next, for you to check first")
+                Text("Each day keeps its type (strength, cardio and so on), so hard days stay apart. To ask for one day, use its swap button.")
+                    .font(.caption)
+                    .foregroundStyle(.muted)
+            }
+            .padding(14)
+            .background(Color.surface, in: .rect(cornerRadius: 16))
+        }
+    }
+
+    /// Saves the goal and kit (only if changed), then opens the picks.
+    private func pickExercises() {
+        typingGoal = false
+        var next = saved
+        next.goal = (goalText ?? saved.goal).trimmingCharacters(in: .whitespacesAndNewlines)
+        next.kit = (kitText ?? saved.kit).trimmingCharacters(in: .whitespacesAndNewlines)
+        if next != saved { TrainingRecords.setPreferences(next, restart: false, current: record, context: context) }
+        goalText = nil
+        kitText = nil
+        picking = true
     }
 
     // MARK: Settings
@@ -243,7 +303,10 @@ struct FitnessView: View {
     }
 
     private func rebuild() {
-        withLarderAnimation { TrainingRecords.rebuild(editing, current: record, context: context) }
+        var next = editing
+        next.goal = saved.goal
+        next.kit = saved.kit
+        withLarderAnimation { TrainingRecords.rebuild(next, current: record, context: context) }
         draft = nil
         rebuilt = true
         Feedback.play(.success)

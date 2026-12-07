@@ -17,9 +17,9 @@ struct WorkoutView: View {
     @State private var showingWatch = false
     @State private var fitnessHelp: String?
 
-    private var exercises: [Exercise] { SessionContent.exercises(for: day.kind, week: week) }
+    private var exercises: [Exercise] { day.exercises(week: week) }
     private var exercise: Exercise { exercises[min(current, exercises.count - 1)] }
-    private var watchPlan: WorkoutPlan? { WatchWorkout.plan(for: day.kind, exercises: exercises) }
+    private var watchPlan: WorkoutPlan? { WatchWorkout.plan(for: day, week: week) }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -48,17 +48,25 @@ struct WorkoutView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(day.kind.shortTitle)
+            Text(day.shortTitle)
                 .font(.larderTitle)
                 .foregroundStyle(.ink)
             Text(detailLine)
                 .font(.subheadline)
                 .foregroundStyle(.muted)
+            if let note = day.custom?.note {
+                Label(note, systemImage: "sparkles")
+                    .font(.footnote)
+                    .foregroundStyle(.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 6)
+            }
         }
     }
 
     private var detailLine: String {
-        switch day.kind {
+        if day.custom != nil { return day.subtitle }
+        return switch day.kind {
         case .strengthA: "Full body · \(day.kind.minutes) min · bodyweight"
         case .strengthB: "Full body · \(day.kind.minutes) min · 2 dumbbells"
         case .hiit: "Intervals · \(day.kind.minutes) min · Fitness+"
@@ -67,15 +75,28 @@ struct WorkoutView: View {
         }
     }
 
+    /// Exercises Claude wrote may have no diagram (LARD-93): a plain symbol stands in.
+    @ViewBuilder
+    private var diagram: some View {
+        if exercise.move == .other {
+            Image(systemName: "figure.mixed.cardio")
+                .font(.system(size: 64))
+                .foregroundStyle(.info)
+                .accessibilityHidden(true)
+        } else {
+            ExerciseDiagram(move: exercise.move, usesWeight: [.squat, .row, .deadlift].contains(exercise.move) && day.kind == .strengthB)
+        }
+    }
+
     private var diagramCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ExerciseDiagram(move: exercise.move, usesWeight: [.squat, .row, .deadlift].contains(exercise.move) && day.kind == .strengthB)
+            diagram
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
                 .frame(height: 170)
                 .background(Color.seg, in: .rect(cornerRadius: 12))
                 .overlay(alignment: .bottomTrailing) {
-                    Text(reduceMotion ? "Still · Reduce Motion is on" : "Animated · loops")
+                    Text(exercise.move == .other ? "No diagram for this one" : reduceMotion ? "Still · Reduce Motion is on" : "Animated · loops")
                         .font(.caption2)
                         .foregroundStyle(.muted)
                         .padding(8)

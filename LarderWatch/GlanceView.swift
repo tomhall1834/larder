@@ -83,7 +83,7 @@ struct GlanceView: View {
                 Text("TODAY")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
-                Text(kind.shortTitle)
+                Text(glance.custom?.title ?? kind.shortTitle)
                     .font(.headline)
                 Text(detail(kind, glance))
                     .font(.footnote)
@@ -120,7 +120,7 @@ struct GlanceView: View {
         switch glance.status {
         case .rest: "Rest day. Stretch if you like."
         case .done: "Done today"
-        case .toDo: kind.subtitle
+        case .toDo: glance.custom.map { "\($0.minutes) min · \($0.focus)" } ?? kind.subtitle
         }
     }
 }

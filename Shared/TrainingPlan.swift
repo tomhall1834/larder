@@ -98,7 +98,81 @@ struct PlannedDay: Equatable, Identifiable, Sendable {
     var movedFrom: Date?
     /// The person chose this day's session themselves (LARD-92), so missed sessions don't move onto it.
     var isChanged = false
+    /// A session Claude wrote or the person named (LARD-93); `kind` is its type.
+    var custom: CustomSession?
     var id: Date { date }
+
+    var title: String { custom?.title ?? kind.title }
+    var shortTitle: String { custom?.title ?? kind.shortTitle }
+    var minutes: Int { custom?.minutes ?? kind.minutes }
+    var subtitle: String { custom.map { "\($0.minutes) min · \($0.focus)" } ?? kind.subtitle }
+    /// Sessions Larder writes are done in the app or on the Watch, never "open Fitness+".
+    var tag: SessionTag {
+        guard let custom else { return kind.tag }
+        return custom.type == .strength || custom.type == .hiit ? .app : .watch
+    }
+
+    func exercises(week: Int) -> [Exercise] {
+        custom.map { $0.exercises.map(\.exercise) } ?? SessionContent.exercises(for: kind, week: week)
+    }
+}
+
+/// A session Claude wrote for the person, often round exercises or a class they named (LARD-93).
+/// Stored as JSON on the private `SessionChange`; validated by `TrainingIdeasParser` first.
+struct CustomSession: Codable, Hashable, Sendable {
+    enum Kind: String, Codable, CaseIterable, Sendable {
+        case strength, hiit, cardio, walk
+
+        /// The plan's session type, for hard-day spacing, Apple Health matching and the icon.
+        var session: SessionKind {
+            switch self {
+            case .strength: .strengthA
+            case .hiit: .hiit
+            case .cardio: .longCardio
+            case .walk: .walk
+            }
+        }
+
+        init?(_ kind: SessionKind) {
+            switch kind {
+            case .strengthA, .strengthB: self = .strength
+            case .hiit: self = .hiit
+            case .longCardio: self = .cardio
+            case .walk: self = .walk
+            case .rest: return nil
+            }
+        }
+    }
+
+    var title: String
+    var type: Kind
+    var minutes: Int
+    /// A few words on what it's for, e.g. "full body, raises your heart rate".
+    var focus: String
+    var exercises: [CustomExercise]
+    /// Anything Claude wants them to know, e.g. that fat can't be lost from one spot.
+    var note: String?
+
+    var json: String { (try? JSONEncoder().encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? "" }
+    static func from(json: String) -> CustomSession? {
+        json.isEmpty ? nil : json.data(using: .utf8).flatMap { try? JSONDecoder().decode(CustomSession.self, from: $0) }
+    }
+}
+
+struct CustomExercise: Codable, Hashable, Sendable {
+    var name: String
+    var sets: Int
+    var reps: Int?
+    var seconds: Int?
+    var eachSide = false
+    var howTo: String
+    /// The closest of `Exercise.Move`, for the diagram; "other" shows no diagram.
+    var move: String
+
+    var exercise: Exercise {
+        Exercise(name: name, move: Exercise.Move(rawValue: move) ?? .other, sets: sets, reps: reps,
+                 seconds: seconds, eachSide: eachSide, howTo: howTo)
+    }
 }
 
 /// What the person wants from their training (LARD-92). Days are Monday = 0 to Sunday = 6.
@@ -106,6 +180,13 @@ struct TrainingPreferences: Hashable, Codable, Sendable {
     var sessions = TrainingPlanner.defaultSessions
     var days: Set<Int> = Set(0...6)
     var includesHIIT = true
+    /// What they're working towards, in their words, for Claude (LARD-93). Doesn't change the week's shape.
+    var goal = ""
+    /// What they can use, e.g. "dumbbells at home, David Lloyd gym".
+    var kit = ""
+
+    /// Only the parts that shape the week.
+    var shape: TrainingPreferences { TrainingPreferences(sessions: sessions, days: days, includesHIIT: includesHIIT) }
 
     static let standard = TrainingPreferences()
 
@@ -131,14 +212,18 @@ struct TrainingSetup: Equatable, Sendable {
     var history: [Era]
     /// Start of day → the session chosen for it.
     var changes: [Date: SessionKind] = [:]
+    /// Start of day → the session Claude wrote for it, when there is one (LARD-93).
+    var customs: [Date: CustomSession] = [:]
 
-    init(history: [Era], changes: [Date: SessionKind] = [:]) {
+    init(history: [Era], changes: [Date: SessionKind] = [:], customs: [Date: CustomSession] = [:]) {
         self.history = history.isEmpty ? [Era(from: .distantPast, preferences: .standard)] : history.sorted { $0.from < $1.from }
         self.changes = changes
+        self.customs = customs
     }
 
-    init(preferences: TrainingPreferences = .standard, changes: [Date: SessionKind] = [:]) {
-        self.init(history: [Era(from: .distantPast, preferences: preferences)], changes: changes)
+    init(preferences: TrainingPreferences = .standard, changes: [Date: SessionKind] = [:],
+         customs: [Date: CustomSession] = [:]) {
+        self.init(history: [Era(from: .distantPast, preferences: preferences)], changes: changes, customs: customs)
     }
 
     init(sessions: Int) { self.init(preferences: TrainingPreferences(sessions: sessions)) }
@@ -157,7 +242,7 @@ struct TrainingSetup: Equatable, Sendable {
         var days = TrainingPlanner.week(containing: date, sessions: preferences.sessions, calendar: calendar)
         var previous: TrainingPreferences?
         for index in days.indices {
-            let wanted = preferences(on: days[index].date, calendar: calendar)
+            let wanted = preferences(on: days[index].date, calendar: calendar).shape
             let kinds = templates[wanted] ?? TrainingPlanner.template(wanted)
             templates[wanted] = kinds
             days[index].kind = kinds[index]
@@ -167,9 +252,13 @@ struct TrainingSetup: Equatable, Sendable {
                 days[index].kind = .walk
             }
             previous = wanted
-            if let kind = changes[calendar.startOfDay(for: days[index].date)] {
+            let start = calendar.startOfDay(for: days[index].date)
+            if let kind = changes[start] {
                 days[index].kind = kind
                 days[index].isChanged = true
+                if let custom = customs[start], custom.type.session == kind || CustomSession.Kind(kind) == custom.type {
+                    days[index].custom = custom
+                }
             }
         }
         return days
@@ -343,6 +432,8 @@ enum TrainingPlanner {
 struct Exercise: Equatable, Identifiable, Sendable {
     enum Move: String, Sendable {
         case squat, row, pushUp, deadlift, plank, lunge, press, glute, walk, cycle, intervals, stretch
+        /// Anything else (LARD-93): no diagram.
+        case other
     }
 
     var name: String

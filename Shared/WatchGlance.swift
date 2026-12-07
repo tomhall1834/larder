@@ -20,6 +20,8 @@ struct WatchGlance: Codable, Equatable, Sendable {
     /// Week of the training plan, so the Watch builds the same exercises as the iPhone.
     var week: Int
     var sentAt: Date
+    /// Today's session when Claude wrote it (LARD-93), so the Watch starts the same exercises.
+    var custom: CustomSession?
 
     /// Calories left (negative when above target), or nil without a goal.
     var remainingKcal: Int? { targetKcal.map { $0 - eatenKcal } }
@@ -44,7 +46,8 @@ struct WatchGlance: Codable, Equatable, Sendable {
     /// Whether "Start" can hand this session to the Workout app (Fitness+ days start on the iPhone).
     var canStartOnWatch: Bool {
         guard let session, status != .rest else { return false }
-        return session != .hiit
+        // Sessions Larder wrote run on the Watch; the standard HIIT one is a Fitness+ workout.
+        return custom != nil || session != .hiit
     }
 
     /// Builds today's glance. Pure, so it's tested.
@@ -53,6 +56,7 @@ struct WatchGlance: Codable, Equatable, Sendable {
                      calendar: Calendar = TrainingPlanner.calendar) -> WatchGlance {
         let day = calendar.startOfDay(for: now)
         var session: SessionKind?
+        var custom: CustomSession?
         var status = SessionStatus.rest
         var week = 1
         if let planStart, let setup {
@@ -60,6 +64,7 @@ struct WatchGlance: Codable, Equatable, Sendable {
             let days = setup.adjustedWeek(containing: now, workouts: workouts, marked: marked, today: now, calendar: calendar)
             if let today = days.first(where: { calendar.isDate($0.date, inSameDayAs: now) }) {
                 session = today.kind
+                custom = today.custom
                 if today.kind.isRest {
                     status = .rest
                 } else {
@@ -68,7 +73,7 @@ struct WatchGlance: Codable, Equatable, Sendable {
             }
         }
         return WatchGlance(day: day, targetKcal: targetKcal, eatenKcal: max(0, eatenKcal), session: session,
-                           status: status, week: week, sentAt: now)
+                           status: status, week: week, sentAt: now, custom: custom)
     }
 }
 

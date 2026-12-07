@@ -12,6 +12,9 @@ final class FitnessPlanRecord {
     /// Days they can train, Monday = 0 to Sunday = 6, as "0123456" (LARD-92).
     var trainingDays: String = "0123456"
     var includesHIIT: Bool = true
+    /// What they're working towards and what they can use, in their words (LARD-93).
+    var goal: String = ""
+    var kit: String = ""
 
     init(startDate: Date = .now, sessionsPerWeek: Int = TrainingPlanner.defaultSessions) {
         createdAt = .now
@@ -23,10 +26,13 @@ final class FitnessPlanRecord {
         self.init(startDate: startDate, sessionsPerWeek: preferences.sessions)
         trainingDays = preferences.daysText
         includesHIIT = preferences.includesHIIT
+        goal = preferences.goal
+        kit = preferences.kit
     }
 
     var preferences: TrainingPreferences {
-        TrainingPreferences(sessions: sessionsPerWeek, days: TrainingPreferences.days(from: trainingDays), includesHIIT: includesHIIT)
+        TrainingPreferences(sessions: sessionsPerWeek, days: TrainingPreferences.days(from: trainingDays),
+                            includesHIIT: includesHIIT, goal: goal, kit: kit)
     }
 }
 
@@ -38,14 +44,18 @@ final class SessionChange {
     var day: Date = Date.now
     var kindRaw: String = SessionKind.rest.rawValue
     var changedAt: Date = Date.now
+    /// A session Claude wrote, as JSON (LARD-93). Empty for the standard sessions.
+    var customJSON: String = ""
 
-    init(day: Date, kind: SessionKind, calendar: Calendar = TrainingPlanner.calendar) {
+    init(day: Date, kind: SessionKind, custom: CustomSession? = nil, calendar: Calendar = TrainingPlanner.calendar) {
         self.day = calendar.startOfDay(for: day)
         kindRaw = kind.rawValue
         changedAt = .now
+        customJSON = custom?.json ?? ""
     }
 
     var kind: SessionKind? { SessionKind(rawValue: kindRaw) }
+    var custom: CustomSession? { CustomSession.from(json: customJSON) }
 }
 
 extension TrainingSetup {
@@ -53,8 +63,11 @@ extension TrainingSetup {
     /// the person's changes.
     init(plans: [FitnessPlanRecord], changes: [SessionChange], calendar: Calendar = TrainingPlanner.calendar) {
         var map: [Date: SessionKind] = [:]
+        var customs: [Date: CustomSession] = [:]
         for change in changes.sorted(by: { $0.changedAt < $1.changedAt }) {
-            if let kind = change.kind { map[change.day] = kind }
+            guard let kind = change.kind else { continue }
+            map[change.day] = kind
+            customs[change.day] = change.custom
         }
         // Several saves on one day: the newest wins.
         var byDay: [Date: (at: Date, preferences: TrainingPreferences)] = [:]
@@ -62,7 +75,7 @@ extension TrainingSetup {
             let day = calendar.startOfDay(for: plan.createdAt)
             if byDay[day].map({ $0.at <= plan.createdAt }) ?? true { byDay[day] = (plan.createdAt, plan.preferences) }
         }
-        self.init(history: byDay.map { Era(from: $0.key, preferences: $0.value.preferences) }, changes: map)
+        self.init(history: byDay.map { Era(from: $0.key, preferences: $0.value.preferences) }, changes: map, customs: customs)
     }
 }
 

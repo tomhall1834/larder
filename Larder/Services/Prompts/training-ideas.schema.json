@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "properties": {
+    "note": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+    "sessions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": { "type": "string" },
+          "title": { "type": "string" },
+          "type": { "type": "string", "enum": ["strength", "hiit", "cardio", "walk"] },
+          "minutes": { "type": "integer" },
+          "focus": { "type": "string" },
+          "exercises": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "sets": { "type": "integer" },
+                "reps": { "anyOf": [{ "type": "integer" }, { "type": "null" }] },
+                "seconds": { "anyOf": [{ "type": "integer" }, { "type": "null" }] },
+                "each_side": { "type": "boolean" },
+                "how_to": { "type": "string" },
+                "move": { "type": "string", "enum": ["squat", "row", "pushUp", "deadlift", "plank", "lunge", "press", "glute", "walk", "cycle", "intervals", "stretch", "other"] }
+              },
+              "required": ["name", "sets", "reps", "seconds", "each_side", "how_to", "move"],
+              "additionalProperties": false
+            }
+          },
+          "note": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["date", "title", "type", "minutes", "focus", "exercises", "note"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["note", "sessions"],
+  "additionalProperties": false
+}

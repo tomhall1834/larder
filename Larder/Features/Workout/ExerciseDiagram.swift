@@ -81,6 +81,7 @@ struct ExerciseDiagram: View {
         case .cycle: "a walking figure, for an easy walk or cycle"
         case .intervals: "jumping jacks, arms and legs out and in"
         case .stretch: "gentle forward fold"
+        case .other: "standing figure"
         }
         return "\(kind): \(what)"
     }
@@ -141,6 +142,8 @@ struct Pose: Equatable {
              Pose((72, 21), (71, 33), (68, 79), (62, 108), (52, 136), (78, 106), (86, 136), (80, 52), (88, 64)))
         case .intervals:
             (standing, Pose((70, 18), (70, 30), (70, 76), (60, 106), (52, 138), (80, 106), (88, 138), (86, 20), (94, 6)))
+        case .other:
+            (standing, standing)
         case .stretch:
             (Pose((70, 20), (70, 32), (70, 78), (72, 108), (72, 138), (68, 108), (66, 138), (74, 14), (76, 2)),
              Pose((84, 98), (80, 86), (66, 80), (70, 110), (72, 138), (66, 110), (66, 138), (82, 112), (82, 132)))

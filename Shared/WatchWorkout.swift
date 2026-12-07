@@ -21,9 +21,30 @@ enum WatchWorkout {
         }
     }
 
+    /// Any day, including a session Claude wrote (LARD-93). nil when the Watch can't run it.
+    static func plan(for day: PlannedDay, week: Int) -> WorkoutPlan? {
+        guard let custom = day.custom else { return plan(for: day.kind, exercises: day.exercises(week: week)) }
+        let exercises = day.exercises(week: week)
+        switch custom.type {
+        case .walk:
+            return WorkoutPlan(.goal(SingleGoalWorkout(activity: .walking, location: .outdoor,
+                                                       goal: .time(Double(custom.minutes), .minutes))))
+        case .strength:
+            return WorkoutPlan(.custom(blocks(.traditionalStrengthTraining, name: custom.title, exercises: exercises)))
+        case .hiit, .cardio:
+            let activity: HKWorkoutActivityType = custom.type == .hiit ? .highIntensityIntervalTraining : .mixedCardio
+            guard CustomWorkout.supportsActivity(activity), !exercises.isEmpty else { return nil }
+            return WorkoutPlan(.custom(blocks(activity, name: custom.title, exercises: exercises)))
+        }
+    }
+
     /// One block per exercise: a work step (open for reps, timed for holds), then a minute's rest,
     /// repeated for each set. Five-minute warm-up and cool-down.
     static func strength(_ kind: SessionKind, exercises: [Exercise]) -> CustomWorkout {
+        blocks(.traditionalStrengthTraining, name: kind.shortTitle, exercises: exercises)
+    }
+
+    static func blocks(_ activity: HKWorkoutActivityType, name title: String, exercises: [Exercise]) -> CustomWorkout {
         let blocks = exercises.map { exercise in
             let goal: WorkoutGoal = exercise.seconds.map { .time(Double($0), .seconds) } ?? .open
             let name = exercise.reps.map { "\(exercise.name) × \($0)\(exercise.eachSide ? " each" : "")" } ?? exercise.name
@@ -33,7 +54,7 @@ enum WatchWorkout {
                                                           displayName: "Rest")),
             ], iterations: exercise.sets)
         }
-        return CustomWorkout(activity: .traditionalStrengthTraining, location: .indoor, displayName: kind.shortTitle,
+        return CustomWorkout(activity: activity, location: .indoor, displayName: String(title.prefix(30)),
                              warmup: WorkoutStep(goal: .time(5, .minutes), displayName: "Warm up"),
                              blocks: blocks,
                              cooldown: WorkoutStep(goal: .time(5, .minutes), displayName: "Cool down"))

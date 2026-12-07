@@ -34,7 +34,8 @@ final class WatchModel: NSObject {
     /// workout session (LA-5 scope).
     func startWorkout() async {
         guard let glance, glance.canStartOnWatch, let kind = glance.session,
-              let plan = WatchWorkout.plan(for: kind, exercises: SessionContent.exercises(for: kind, week: glance.week))
+              let plan = WatchWorkout.plan(for: PlannedDay(date: glance.day, kind: kind, isChanged: glance.custom != nil,
+                                                           custom: glance.custom), week: glance.week)
         else { return }
         do {
             try await plan.openInWorkoutApp()

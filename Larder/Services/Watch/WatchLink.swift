@@ -147,9 +147,10 @@ private struct GlanceSource: View {
 
     private struct Fingerprint: Equatable {
         let target: Int?, eaten: Int, session: SessionKind?, status: WatchGlance.SessionStatus, day: Date, week: Int
+        let custom: CustomSession?
         init(_ glance: WatchGlance) {
             target = glance.targetKcal; eaten = glance.eatenKcal; session = glance.session
-            status = glance.status; day = glance.day; week = glance.week
+            status = glance.status; day = glance.day; week = glance.week; custom = glance.custom
         }
     }
 }

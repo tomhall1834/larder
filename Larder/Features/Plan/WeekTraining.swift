@@ -96,10 +96,22 @@ enum TrainingRecords {
 
     /// Sets one day's session, or puts it back to the plan when `kind` is nil.
     static func setChange(_ kind: SessionKind?, on day: Date, context: ModelContext) {
-        let start = TrainingPlanner.calendar.startOfDay(for: day)
-        let changes = (try? context.fetch(FetchDescriptor<SessionChange>())) ?? []
-        for change in changes where change.day == start { context.delete(change) }
-        if let kind { context.insert(SessionChange(day: start, kind: kind)) }
+        setChanges([(day, kind, nil)], context: context)
+    }
+
+    /// Puts a session Claude wrote on a day (LARD-93).
+    static func setCustom(_ custom: CustomSession, on day: Date, context: ModelContext) {
+        setChanges([(day, custom.type.session, custom)], context: context)
+    }
+
+    /// Several days at once, saved together.
+    static func setChanges(_ items: [(day: Date, kind: SessionKind?, custom: CustomSession?)], context: ModelContext) {
+        let existing = (try? context.fetch(FetchDescriptor<SessionChange>())) ?? []
+        for item in items {
+            let start = TrainingPlanner.calendar.startOfDay(for: item.day)
+            for change in existing where change.day == start { context.delete(change) }
+            if let kind = item.kind { context.insert(SessionChange(day: start, kind: kind, custom: item.custom)) }
+        }
         try? context.save()
     }
 
@@ -164,13 +176,20 @@ enum SessionChoice {
     }
 }
 
-/// Choose any session for a day, or put it back to the plan. The person can put hard days together if
-/// they want; the sheet just says so.
+/// Choose a day's session (LARD-92), or ask Claude for one (LARD-93): type what you fancy, an exercise
+/// or a class by name, and pick from three. The person can put hard days together if they want; the
+/// sheet just says so.
 struct SessionPickerSheet: View {
     let date: Date
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @State private var ask = ""
+    @State private var asked: String?
+    @State private var ideas: TrainingIdeas?
+    @State private var loading = false
+    @State private var error: String?
+    @FocusState private var typing: Bool
 
     private var calendar: Calendar { TrainingPlanner.calendar }
     private var dates: [Date] {
@@ -185,37 +204,25 @@ struct SessionPickerSheet: View {
                 let after = schedule.day(on: dates[2], calendar: calendar)?.kind
                 List {
                     Section {
-                        ForEach(SessionKind.allCases) { kind in
-                            Button { choose(kind) } label: {
-                                HStack(spacing: 12) {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(kind.title).font(.body.weight(.medium)).foregroundStyle(.ink)
-                                        Text(kind.subtitle).font(.caption).foregroundStyle(.muted)
-                                        if SessionChoice.isBackToBack(kind, before: before, after: after) {
-                                            Text("Next to another hard day. Fine if you feel up to it.")
-                                                .font(.caption)
-                                                .foregroundStyle(Color.warntext)
-                                        }
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    if day?.kind == kind {
-                                        Image(systemName: "checkmark").foregroundStyle(.accenttext).accessibilityHidden(true)
-                                    }
-                                }
-                                .frame(minHeight: 44)
-                                .contentShape(.rect)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(day?.kind == kind ? .isSelected : [])
-                        }
+                        askBox(schedule: schedule, before: before, after: after)
+                    } header: {
+                        Text("Ask Claude")
                     } footer: {
-                        Text("Only this day changes. Rebuild your plan on the Fitness tab to change every week.")
+                        Text(askFooter(schedule.setup.preferences))
+                    }
+                    claudeSection(before: before, after: after)
+                    Section("Or pick one") {
+                        ForEach(SessionKind.allCases) { kind in
+                            standardRow(kind, current: day, before: before, after: after)
+                        }
                     }
                     if day?.isChanged == true {
                         Section {
                             Button("Back to the plan", systemImage: "arrow.uturn.backward") { choose(nil) }
                                 .foregroundStyle(.accenttext)
                                 .frame(minHeight: 44)
+                        } footer: {
+                            Text("Only this day changes. Rebuild your plan on the Fitness tab to change every week.")
                         }
                     }
                 }
@@ -231,10 +238,141 @@ struct SessionPickerSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    private func askFooter(_ preferences: TrainingPreferences) -> String {
+        var text = "Name an exercise, a class or a workout from another app, like “kettlebell swings” or “spin class at David Lloyd”, or say what you want to work on."
+        let goal = preferences.goal.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !goal.isEmpty { text += " Claude also knows your goal: \(goal)." }
+        return text
+    }
+
+    private func askBox(schedule: TrainingSchedule, before: SessionKind?, after: SessionKind?) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "text.bubble").foregroundStyle(.muted).accessibilityHidden(true)
+            TextField("What do you fancy?", text: $ask, axis: .vertical)
+                .lineLimit(1...3)
+                .focused($typing)
+                .submitLabel(.go)
+                .onSubmit { send(schedule: schedule, before: before, after: after) }
+                .foregroundStyle(.ink)
+            if !ask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button("Ask") { send(schedule: schedule, before: before, after: after) }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.accenttext)
+                    .buttonStyle(.borderless)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .disabled(loading)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func claudeSection(before: SessionKind?, after: SessionKind?) -> some View {
+        if loading || ideas != nil || error != nil {
+            Section {
+                if loading {
+                    Label { Text("Asking Claude…") } icon: { ProgressView() }
+                        .foregroundStyle(.muted)
+                        .frame(minHeight: 44)
+                }
+                if let note = ideas?.note {
+                    Label(note, systemImage: "sparkles").font(.footnote).foregroundStyle(.ink2)
+                }
+                ForEach(Array((ideas?.sessions(on: date) ?? []).enumerated()), id: \.offset) { _, session in
+                    Button { pick(session) } label: {
+                        CustomSessionSummary(session: session,
+                                             warning: SessionChoice.isBackToBack(session.type.session, before: before, after: after)
+                                                 ? "Next to another hard day. Fine if you feel up to it." : nil)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Puts this session on the day")
+                }
+                if let error {
+                    Text(error).font(.subheadline).foregroundStyle(.dangertext)
+                }
+            } header: {
+                if let asked { Text("For “\(asked)”") }
+            }
+        }
+    }
+
+    private func standardRow(_ kind: SessionKind, current: PlannedDay?, before: SessionKind?, after: SessionKind?) -> some View {
+        Button { choose(kind) } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(kind.title).font(.body.weight(.medium)).foregroundStyle(.ink)
+                    Text(kind.subtitle).font(.caption).foregroundStyle(.muted)
+                    if SessionChoice.isBackToBack(kind, before: before, after: after) {
+                        Text("Next to another hard day. Fine if you feel up to it.")
+                            .font(.caption)
+                            .foregroundStyle(Color.warntext)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if current?.kind == kind, current?.custom == nil {
+                    Image(systemName: "checkmark").foregroundStyle(.accenttext).accessibilityHidden(true)
+                }
+            }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(current?.kind == kind && current?.custom == nil ? .isSelected : [])
+    }
+
+    private func send(schedule: TrainingSchedule, before: SessionKind?, after: SessionKind?) {
+        let text = ask.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !loading else { return }
+        typing = false
+        let preferences = schedule.setup.preferences
+        let request = TrainingRequest(days: [.init(date: date, type: nil, before: before, after: after)], optionsPerDay: 3,
+                                      ask: text, goal: preferences.goal, kit: preferences.kit,
+                                      week: schedule.weekNumber(on: date))
+        asked = text
+        loading = true
+        error = nil
+        ideas = nil
+        Task {
+            do throws(TrainingIdeasError) {
+                ideas = try await TrainingIdeasServices.make().sessions(for: request)
+            } catch {
+                self.error = error.message
+            }
+            loading = false
+        }
+    }
+
+    private func pick(_ session: CustomSession) {
+        withLarderAnimation { TrainingRecords.setCustom(session, on: date, context: context) }
+        Feedback.play(.success)
+        dismiss()
+    }
+
     private func choose(_ kind: SessionKind?) {
         withLarderAnimation { TrainingRecords.setChange(kind, on: date, context: context) }
         Feedback.play(.success)
         dismiss()
+    }
+}
+
+/// A session Claude wrote, as a row: title, time and focus, and the exercises in one line.
+struct CustomSessionSummary: View {
+    let session: CustomSession
+    var warning: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(session.title).font(.headline).foregroundStyle(.ink)
+            Text("\(session.minutes) min · \(session.focus)").font(.caption).foregroundStyle(.muted)
+            Text(session.exercises.map(\.name).joined(separator: " · "))
+                .font(.subheadline)
+                .foregroundStyle(.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+            if let warning {
+                Text(warning).font(.caption).foregroundStyle(Color.warntext)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(.rect)
     }
 }
 
@@ -343,20 +481,20 @@ struct DayState {
 
     init(_ day: PlannedDay, week: [PlannedDay], workouts: [WorkoutRecord], marked: Set<Date>) {
         let calendar = Calendar.current
-        title = day.kind.title
-        subtitle = day.kind.subtitle
-        tag = day.kind.tag.rawValue
+        title = day.title
+        subtitle = day.subtitle
+        tag = day.tag.rawValue
         if day.kind == .rest { subtitle = calendar.isDateInWeekend(day.date) ? "" : day.kind.subtitle }
-        if day.kind.tag == .fitnessPlus {
+        if day.tag == .fitnessPlus {
             tagForeground = .info
             tagBackground = .infotint
         }
-        if day.isChanged, !day.kind.isRest { subtitle = "\(day.kind.subtitle) · your change" }
+        if day.isChanged, !day.kind.isRest, day.custom == nil { subtitle = "\(day.kind.subtitle) · your change" }
         if let from = day.movedFrom {
-            subtitle = "Moved from \(from.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_GB")))) · \(day.kind.subtitle)"
+            subtitle = "Moved from \(from.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_GB")))) · \(day.subtitle)"
         }
         if TrainingPlanner.isDone(day, workouts: workouts, marked: marked) {
-            subtitle = "\(day.kind.minutes) min · done"
+            subtitle = "\(day.minutes) min · done"
             tag = SessionTag.done.rawValue
             tagForeground = .accenttext
             tagBackground = .accenttint
