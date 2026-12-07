@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// One ingredient line. `unit` is free text because recipes use spoons and sheets
 /// as well as the pantry's units; `PantryUnits` converts where it can.
@@ -231,6 +232,20 @@ enum RecipeMatching {
     /// Lower-cased, diacritics folded, simple plural "s" dropped from each word,
     /// and brackets removed: "Leeks (trimmed)" → "leek".
     static func normalised(_ name: String) -> String {
+        // Matching calls this for every pantry item against every ingredient, so it's remembered
+        // (LARD-98: drafting from a big larder took seconds).
+        if let known = normalisedCache.withLock({ $0[name] }) { return known }
+        let result = computeNormalised(name)
+        normalisedCache.withLock { cache in
+            if cache.count > 5_000 { cache.removeAll() }
+            cache[name] = result
+        }
+        return result
+    }
+
+    private static let normalisedCache = Mutex<[String: String]>([:])
+
+    private static func computeNormalised(_ name: String) -> String {
         let folded = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .init(identifier: "en_GB"))
         let noBrackets = folded.replacing(/\(.*?\)/, with: "")
         let words = noBrackets

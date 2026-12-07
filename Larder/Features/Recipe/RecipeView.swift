@@ -296,9 +296,11 @@ struct RecipeView: View {
     private var ingredientList: some View {
         VStack(spacing: 0) {
             ForEach(ingredients) { ingredient in
-                IngredientRow(ingredient: ingredient, status: RecipeMatching.status(of: ingredient, in: store.pantry)) {
-                    gotIt(ingredient)
-                }
+                let status = RecipeMatching.status(of: ingredient, in: store.pantry)
+                IngredientRow(ingredient: ingredient, status: status,
+                              gotIt: { gotIt(ingredient) },
+                              similar: status == .buy ? GotIt.similar(ingredient.name, in: store.pantry) : [],
+                              useInstead: { useInstead(ingredient, item: $0) })
                 if ingredient.id != ingredients.last?.id {
                     Divider().overlay(Color.linesoft)
                 }
@@ -462,6 +464,25 @@ extension RecipeView {
         }
     }
 
+    /// "Use … instead" (LARD-100): chicken breast where it says chicken thighs. A planned meal is
+    /// changed in the plan; anything else just on this screen.
+    fileprivate func useInstead(_ ingredient: Ingredient, item: PantryItem) {
+        let changed = GotIt.substitute(ingredient.name, with: item, in: recipe)
+        do {
+            if entry != nil {
+                try withLarderAnimation { try store.updateRecipe(changed) }
+                _ = try? store.updateShoppingFromPlan()
+            } else {
+                withLarderAnimation { full = changed }
+            }
+            Feedback.play(.success)
+            message = "Using \(item.name.lowercased()) instead of \(ingredient.name.lowercased())."
+        } catch {
+            Feedback.play(.error)
+            message = "That wasn't saved. Please try again."
+        }
+    }
+
     /// "Add missing": what this recipe needs that the pantry doesn't have, onto the shopping list.
     fileprivate func addMissing() {
         let reason = entry.map { "\($0.day.formatted(.dateTime.weekday(.wide))) · \(recipe.title)" } ?? recipe.title
@@ -489,6 +510,9 @@ private struct IngredientRow: View {
     let status: IngredientStatus
     /// "Got it" on a thing to buy (LARD-97).
     var gotIt: () -> Void = {}
+    /// Larder items that could stand in, and using one (LARD-100).
+    var similar: [PantryItem] = []
+    var useInstead: (PantryItem) -> Void = { _ in }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -507,6 +531,13 @@ private struct IngredientRow: View {
             if status == .buy {
                 Menu {
                     Button("I've got this", systemImage: "checkmark.circle", action: gotIt)
+                    if !similar.isEmpty {
+                        Section("Use from the larder instead") {
+                            ForEach(similar) { item in
+                                Button("Use \(item.name.lowercased())", systemImage: "arrow.triangle.swap") { useInstead(item) }
+                            }
+                        }
+                    }
                 } label: {
                     HStack(spacing: 4) {
                         Text(label)

@@ -29,3 +29,36 @@ enum GotIt {
         return copy
     }
 }
+
+/// "Use … instead" (LARD-100): a recipe asks for chicken thighs and there's chicken breast in.
+extension GotIt {
+    private static let generic: Set<String> = ["fresh", "frozen", "tinned", "tin", "can", "dried", "large", "small",
+                                               "of", "and", "with", "the", "free", "range", "boneless", "skinless",
+                                               "sliced", "chopped", "whole", "semi", "skimmed", "pack", "bag", "red",
+                                               "green", "white", "baby", "mini", "full", "fat", "low"]
+
+    /// Larder items that could stand in: they share a main word ("chicken"), but aren't already a match.
+    static func similar(_ name: String, in pantry: [PantryItem]) -> [PantryItem] {
+        let words = Set(RecipeMatching.normalised(name).split(separator: " ").map(String.init)).subtracting(generic)
+        guard !words.isEmpty else { return [] }
+        let exact = RecipeMatching.match(Ingredient(name: name), in: pantry)
+        var seen = Set<String>()
+        return PantrySorting.sorted(pantry).filter { item in
+            guard item.id != exact?.id else { return false }
+            let theirs = Set(RecipeMatching.normalised(item.name).split(separator: " ").map(String.init)).subtracting(generic)
+            return !theirs.isDisjoint(with: words) && seen.insert(RecipeMatching.normalised(item.name)).inserted
+        }
+    }
+
+    /// The recipe using `item` where it asked for `name`.
+    static func substitute(_ name: String, with item: PantryItem, in recipe: Recipe) -> Recipe {
+        if recipe.isOutline { return outline(recipe, using: item, for: name) }
+        var copy = recipe
+        let key = RecipeMatching.normalised(name)
+        for index in copy.ingredients.indices where RecipeMatching.normalised(copy.ingredients[index].name) == key {
+            copy.ingredients[index].name = item.name
+            copy.ingredients[index].pantryID = item.id
+        }
+        return copy
+    }
+}

@@ -53,6 +53,13 @@ struct PlanEntry: Identifiable, Hashable, Sendable {
 
 /// The rolling week the Plan tab shows. Pure, so it's tested.
 enum WeekPlan {
+    /// "Clear the week" (LARD-99): this week's meals not cooked yet. Cooked meals are a record and stay.
+    static func clearable(_ plan: [PlanEntry], days: [Date], calendar: Calendar = .current) -> [PlanEntry] {
+        plan.filter { entry in
+            entry.cookedAt == nil && days.contains { calendar.isDate($0, inSameDayAs: entry.day) }
+        }
+    }
+
     static let length = 7
 
     /// Today and the next six days, each at start of day.

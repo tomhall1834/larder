@@ -30,6 +30,9 @@ struct PlanView: View {
     @State private var weekDraft = WeekDraftModel()
     @State private var planningWeek = false
     @State private var acceptedCount: Int?
+    /// "Clear the week" (LARD-99): asking first, then what was cleared, for Undo.
+    @State private var confirmingClear = false
+    @State private var cleared: [PlanEntry] = []
     @AppStorage(PlanFromStock.key) private var planFromStock = false
 
     var body: some View {
@@ -162,6 +165,12 @@ struct PlanView: View {
                 moveNow(moves)
             }
         }
+        .confirmationDialog("Clear this week's meals?", isPresented: $confirmingClear, titleVisibility: .visible) {
+            Button("Clear \(WeekPlan.clearable(store.plan, days: WeekPlan.days()).count) meals", role: .destructive) { clearWeek() }
+            Button("Keep them", role: .cancel) {}
+        } message: {
+            Text("Meals you haven't cooked come out of the plan and off the shopping list. Cooked meals stay. You can undo this for 10 seconds.")
+        }
         .alert("Use-by before the new day", isPresented: Binding(get: { pendingMove != nil }, set: { if !$0 { pendingMove = nil } }),
                presenting: pendingMove) { pending in
             Button("Move anyway") { moveNow(pending.moves) }
@@ -195,17 +204,64 @@ struct PlanView: View {
                 .accessibilityLabel("Progress")
                 trainingMenu
             }
-            Button { planningWeek = true } label: {
-                Label("Plan my week", systemImage: "wand.and.stars")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.onaccent)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Color.hero, in: .rect(cornerRadius: 12))
-                    .contentShape(.rect)
+            HStack(spacing: 8) {
+                Button { planningWeek = true } label: {
+                    Label("Plan my week", systemImage: "wand.and.stars")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.onaccent)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Color.hero, in: .rect(cornerRadius: 12))
+                        .contentShape(.rect)
+                }
+                .accessibilityHint("Drafts the week's meals for you to check before they go in the plan")
+                if !WeekPlan.clearable(store.plan, days: days).isEmpty {
+                    Button { confirmingClear = true } label: {
+                        Label("Clear", systemImage: "trash")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.ink)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .background(Color.surface, in: .rect(cornerRadius: 12))
+                            .contentShape(.rect)
+                    }
+                    .accessibilityLabel("Clear the week")
+                    .accessibilityHint("Takes this week's meals out of the plan, so you can start again")
+                }
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Drafts the week's meals for you to check before they go in the plan")
+            if !cleared.isEmpty { clearedBar }
         }
+    }
+
+    /// "Cleared 9 meals · Undo", for a few seconds after clearing.
+    private var clearedBar: some View {
+        HStack {
+            Text("Cleared \(cleared.count) meal\(cleared.count == 1 ? "" : "s").")
+                .font(.subheadline)
+                .foregroundStyle(.ink)
+            Spacer()
+            Button("Undo") {
+                let entries = cleared
+                cleared = []
+                withLarderAnimation { change { try store.restorePlanEntries(entries) } }
+            }
+            .font(.subheadline.weight(.semibold))
+            .frame(minHeight: 44)
+        }
+        .padding(.horizontal, 14)
+        .background(Color.accenttint, in: .rect(cornerRadius: 12))
+        .task(id: cleared.map(\.id)) {
+            try? await Task.sleep(for: .seconds(10))
+            cleared = []
+        }
+    }
+
+    private func clearWeek() {
+        let entries = WeekPlan.clearable(store.plan, days: WeekPlan.days())
+        guard !entries.isEmpty else { return }
+        withLarderAnimation { change { try store.removePlanEntries(entries.map(\.id)) } }
+        cleared = entries
+        Feedback.play(.success)
     }
 
     /// The training plan lives on the Fitness tab (LARD-92); this opens it.

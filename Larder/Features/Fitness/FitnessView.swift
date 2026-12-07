@@ -119,6 +119,8 @@ struct FitnessView: View {
                             dayLabel(date)
                             ExerciseRow(day: day, state: schedule.state(for: day), label: nil) { openDate = day.date }
                         }
+                        DayExtras(date: date, main: day, showsAdd: false)
+                            .padding(.leading, 48)
                         if index < dates.count - 1 { Divider().overlay(Color.linesoft) }
                     }
                 }

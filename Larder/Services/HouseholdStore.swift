@@ -343,6 +343,25 @@ final class HouseholdStore {
         try save()
     }
 
+    /// "Clear the week" (LARD-99): several meals out of the plan in one save.
+    func removePlanEntries(_ ids: [PlanEntry.ID]) throws {
+        for id in ids {
+            if let entry: PlanEntryEntity = fetchOne("PlanEntry", id: id) { deleteKeepingRecipeTidy(entry) }
+        }
+        try save()
+    }
+
+    /// Puts cleared meals back, for Undo.
+    func restorePlanEntries(_ entries: [PlanEntry]) throws {
+        for entry in entries {
+            if let recipe = entry.recipe {
+                try addToPlan(recipe, on: entry.day, slot: entry.slot)
+            } else {
+                try skip(day: entry.day, slot: entry.slot, note: entry.note ?? "Out / takeaway")
+            }
+        }
+    }
+
     func removePlanEntry(_ id: PlanEntry.ID) throws {
         guard let entry: PlanEntryEntity = fetchOne("PlanEntry", id: id) else { return }
         deleteKeepingRecipeTidy(entry)

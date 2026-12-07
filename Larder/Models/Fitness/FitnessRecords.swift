@@ -106,3 +106,65 @@ extension GoalRecord {
         return GoalRecord(profile: profile, goalWeightKg: goalWeightKg, rate: rate, plan: plan, now: now)
     }
 }
+
+/// Another session on a day (LARD-101): a run and some weights, or squash and weights. The plan's
+/// own session stays as it is; these sit under it, each with its own "done". Private to this phone.
+@Model
+final class ExtraSession {
+    var id: UUID = UUID()
+    /// Start of the day.
+    var day: Date = Date.now
+    var kindRaw: String = SessionKind.walk.rawValue
+    /// A session from the library or Claude, as JSON. Empty for the standard sessions.
+    var customJSON: String = ""
+    var addedAt: Date = Date.now
+    /// Ticked by hand; Apple Health workouts also count (see `ExtraPlan.done`).
+    var doneAt: Date? = nil
+
+    init(day: Date, kind: SessionKind, custom: CustomSession? = nil, calendar: Calendar = TrainingPlanner.calendar) {
+        id = UUID()
+        self.day = calendar.startOfDay(for: day)
+        kindRaw = kind.rawValue
+        customJSON = custom?.json ?? ""
+        addedAt = .now
+    }
+
+    var plan: ExtraPlan {
+        ExtraPlan(id: id, day: day, kind: SessionKind(rawValue: kindRaw) ?? .walk,
+                  custom: CustomSession.from(json: customJSON), addedAt: addedAt, doneAt: doneAt)
+    }
+}
+
+/// An added session as a plain value. Pure parts, so they're tested.
+struct ExtraPlan: Equatable, Identifiable, Sendable {
+    var id: UUID
+    var day: Date
+    var kind: SessionKind
+    var custom: CustomSession?
+    var addedAt: Date
+    var doneAt: Date?
+
+    var planned: PlannedDay { PlannedDay(date: day, kind: kind, custom: custom) }
+
+    /// Which of a day's added sessions are done: ticked by hand, or matched by an Apple Health
+    /// workout that day that the plan's own session hasn't already used.
+    static func done(_ extras: [ExtraPlan], main: PlannedDay?, workouts: [WorkoutRecord], marked: Set<Date>,
+                     calendar: Calendar = TrainingPlanner.calendar) -> Set<UUID> {
+        var done = Set<UUID>()
+        for (day, group) in Dictionary(grouping: extras, by: { calendar.startOfDay(for: $0.day) }) {
+            var left = workouts.filter { calendar.isDate($0.start, inSameDayAs: day) }.sorted { $0.start < $1.start }
+            if let main, calendar.isDate(main.date, inSameDayAs: day), !marked.contains(day),
+               let used = left.firstIndex(where: { main.kind.isMatched(by: $0) }) {
+                left.remove(at: used)
+            }
+            for extra in group.sorted(by: { $0.addedAt < $1.addedAt }) {
+                if extra.doneAt != nil { done.insert(extra.id); continue }
+                if let index = left.firstIndex(where: { extra.kind.isMatched(by: $0) }) {
+                    left.remove(at: index)
+                    done.insert(extra.id)
+                }
+            }
+        }
+        return done
+    }
+}

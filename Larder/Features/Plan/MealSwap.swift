@@ -110,6 +110,8 @@ struct MealSwapSheet: View {
     @State private var wish = ""
     /// The request the fresh ideas answer, once one's been sent.
     @State private var asked: String?
+    /// Larder items picked to build the meal around (LARD-100).
+    @State private var picked: [String] = []
     @FocusState private var typing: Bool
 
     private var week: [Date] { WeekPlan.days() }
@@ -120,12 +122,32 @@ struct MealSwapSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                if !store.pantry.isEmpty {
+                    Section {
+                        LarderChips(pantry: store.pantry, isOn: { picked.contains($0) },
+                                    toggle: { name in if picked.contains(name) { picked.removeAll { $0 == name } } else { picked.append(name) } },
+                                    collapsedCount: 8)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        if !picked.isEmpty {
+                            Button("Meals with \(picked.count == 1 ? picked[0].lowercased() : "these")", systemImage: "fork.knife") {
+                                usePicked()
+                            }
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.accenttext)
+                            .frame(minHeight: 44)
+                            .disabled(loading)
+                        }
+                    } header: {
+                        Text("Use from the larder")
+                    }
+                }
                 Section {
                     askBox
                 } footer: {
                     Text("Say what you fancy, like “something with salmon” or “a quick curry”, and Claude suggests three.")
                 }
-                if asked == nil, !known.isEmpty {
+                if asked == nil || !picked.isEmpty, !known.isEmpty {
                     Section("Your meals and recipe book") {
                         ForEach(known, id: \.recipe.id) { option in
                             row(option.recipe, reason: option.reason.title)
@@ -202,6 +224,18 @@ struct MealSwapSheet: View {
                     .disabled(loading)
             }
         }
+    }
+
+    /// Known meals that use everything picked stay at the top; Claude adds meals built around them.
+    private func usePicked() {
+        guard !picked.isEmpty, !loading else { return }
+        let names = picked
+        let all = MealSwap.known(for: DraftKey(day: Calendar.current.startOfDay(for: target.day), slot: target.slot),
+                                 plan: store.plan, savedIdeas: ideas.savedIdeas(pantry: store.pantry),
+                                 book: store.recipeBook, pantry: store.pantry,
+                                 guide: WeekDraftOptions.load(.standard).guide, week: week, limit: 50)
+        known = Array(all.filter { LarderPick.uses($0.recipe, all: names, pantry: store.pantry) }.prefix(5))
+        Task { await load(wish: LarderPick.wish(names)) }
     }
 
     private func ask() {

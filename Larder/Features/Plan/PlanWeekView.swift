@@ -19,13 +19,17 @@ struct PlanWeekView: View {
     @State private var picking: DraftDay?
     /// The question card showing (LARD-84), or nil on the first page.
     @State private var question: WeekQuestion?
+    /// Between tapping Draft and the draft showing (LARD-98): a spinner, and no second tap.
+    @State private var starting = false
 
     private let columns = [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)]
 
     var body: some View {
         NavigationStack {
             Group {
-                if model.phase != .setup {
+                if starting {
+                    startingView
+                } else if model.phase != .setup {
                     review
                 } else if let question {
                     WeekQuestionView(model: model, question: question, suggestions: useSuggestions,
@@ -93,6 +97,24 @@ struct PlanWeekView: View {
                         Text("There's almost nothing in the larder yet. Add your shop first, or plan a full week.")
                             .font(.footnote)
                             .foregroundStyle(.warntext)
+                    }
+                }
+
+                if !store.pantry.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionLabel("USE FROM THE LARDER")
+                        Text("Pick anything you want used this week. Meals that use it come first, and Claude is told to use it.")
+                            .font(.footnote)
+                            .foregroundStyle(.muted)
+                        LarderChips(pantry: store.pantry,
+                                    isOn: { name in model.options.guide.use.contains { WeekGuide.same($0, name) } },
+                                    toggle: { name in
+                                        if model.options.guide.use.contains(where: { WeekGuide.same($0, name) }) {
+                                            model.options.guide.use.removeAll { WeekGuide.same($0, name) }
+                                        } else {
+                                            model.options.guide.add(use: name)
+                                        }
+                                    })
                     }
                 }
 
@@ -195,10 +217,52 @@ struct PlanWeekView: View {
         .buttonStyle(.plain)
     }
 
+    /// One meal of the draft, with what each button does.
+    private func card(_ meal: DraftDay, stock: DraftStock?) -> DraftDayCard {
+        DraftDayCard(day: meal, stock: stock, note: note(meal), busy: model.phase != .ready,
+                     lock: { model.toggleLock(meal.id) },
+                     swap: { swapping = meal },
+                     pick: { picking = meal },
+                     remove: { model.remove(meal.id) },
+                     restore: { model.restore(meal.id) },
+                     gotIt: { name in
+                         Feedback.play(model.gotIt(name, for: meal.id, store: store) != nil ? .success : .error)
+                     },
+                     similar: { GotIt.similar($0, in: model.pantry) },
+                     useInstead: { name, item in
+                         model.useInstead(name, item: item, for: meal.id)
+                         Feedback.play(.success)
+                     })
+    }
+
+    /// Shows the spinner first, then drafts, so the tap is answered at once and can't land twice.
     private func draft() {
-        question = nil
-        model.start(week: week, plan: store.plan, pantry: store.pantry,
-                    savedIdeas: ideas.savedIdeas(pantry: store.pantry), book: store.recipeBook)
+        guard !starting, model.phase == .setup else { return }
+        starting = true
+        Feedback.play(.tap)
+        Task {
+            try? await Task.sleep(for: .milliseconds(80))
+            question = nil
+            model.start(week: week, plan: store.plan, pantry: store.pantry,
+                        savedIdeas: ideas.savedIdeas(pantry: store.pantry), book: store.recipeBook)
+            starting = false
+        }
+    }
+
+    private var startingView: some View {
+        VStack(spacing: 12) {
+            ProgressView().controlSize(.large)
+            Text(model.options.fromStock ? "Working out what's in covers…" : "Planning your week…")
+                .font(.headline)
+                .foregroundStyle(.ink)
+            Text("Meals you've cooked before and the recipe book come first, then Claude fills the rest.")
+                .font(.subheadline)
+                .foregroundStyle(.muted)
+                .multilineTextAlignment(.center)
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     /// A day and a small toggle per chosen meal, with what will happen to it.
@@ -295,19 +359,7 @@ struct PlanWeekView: View {
                         .accessibilityAddTraits(.isHeader)
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach((byDay[day] ?? []).sorted { $0.slot < $1.slot }) { meal in
-                            DraftDayCard(day: meal, stock: stock[meal.id], note: note(meal), busy: model.phase != .ready,
-                                         lock: { model.toggleLock(meal.id) },
-                                         swap: { swapping = meal },
-                                         pick: { picking = meal },
-                                         remove: { model.remove(meal.id) },
-                                         restore: { model.restore(meal.id) },
-                                         gotIt: { name in
-                                             if model.gotIt(name, for: meal.id, store: store) != nil {
-                                                 Feedback.play(.success)
-                                             } else {
-                                                 Feedback.play(.error)
-                                             }
-                                         })
+                            card(meal, stock: stock[meal.id])
                             .transition(.opacity.combined(with: .scale(scale: 0.96)))
                         }
                     }
@@ -476,6 +528,9 @@ private struct DraftDayCard: View {
     var restore: () -> Void
     /// "I've got this" on a thing to buy (LARD-97).
     var gotIt: (String) -> Void = { _ in }
+    /// Larder items that could stand in for a thing to buy, and using one (LARD-100).
+    var similar: (String) -> [PantryItem] = { _ in [] }
+    var useInstead: (String, PantryItem) -> Void = { _, _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -522,6 +577,14 @@ private struct DraftDayCard: View {
                 ForEach(names, id: \.self) { name in
                     Menu {
                         Button("I've got this", systemImage: "checkmark.circle") { gotIt(name) }
+                        let others = similar(name)
+                        if !others.isEmpty {
+                            Section("Use from the larder instead") {
+                                ForEach(others) { item in
+                                    Button("Use \(item.name.lowercased())", systemImage: "arrow.triangle.swap") { useInstead(name, item) }
+                                }
+                            }
+                        }
                     } label: {
                         Text(name)
                             .font(.subheadline)
@@ -536,7 +599,7 @@ private struct DraftDayCard: View {
                     .accessibilityHint("Mark it as already in if you've got it")
                 }
             }
-            Text("Got one already? Tap it.")
+            Text("Got one already, or something like it? Tap it.")
                 .font(.caption)
                 .foregroundStyle(.muted)
         }
@@ -655,11 +718,31 @@ private struct SwapSheet: View {
     @State private var loading = false
     @State private var error: String?
     @State private var wish = ""
+    /// Larder items picked to build the meal around (LARD-100).
+    @State private var picked: [String] = []
     @FocusState private var typing: Bool
 
     var body: some View {
         NavigationStack {
             List {
+                if !model.pantry.isEmpty {
+                    Section {
+                        LarderChips(pantry: model.pantry, isOn: { picked.contains($0) },
+                                    toggle: { name in if picked.contains(name) { picked.removeAll { $0 == name } } else { picked.append(name) } },
+                                    collapsedCount: 8)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        if !picked.isEmpty {
+                            Button("Meals with \(picked.count == 1 ? picked[0].lowercased() : "these")", systemImage: "fork.knife") { usePicked() }
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.accenttext)
+                                .frame(minHeight: 44)
+                                .disabled(loading)
+                        }
+                    } header: {
+                        Text("Use from the larder")
+                    }
+                }
                 Section {
                     HStack(spacing: 8) {
                         Image(systemName: "text.bubble")
@@ -730,6 +813,28 @@ private struct SwapSheet: View {
                 }
                 loading = false
             }
+        }
+    }
+
+    /// Known meals that use everything picked, then Claude's, built around them.
+    private func usePicked() {
+        guard !picked.isEmpty, !loading else { return }
+        let names = picked
+        let known = model.alternatives(for: target, limit: 50)
+            .filter { LarderPick.uses($0.recipe, all: names, pantry: model.pantry) }
+        options = Array(known.prefix(3))
+        error = nil
+        guard options.count < 3 else { return }
+        loading = true
+        Task {
+            switch await model.newAlternatives(for: target, wish: LarderPick.wish(names)) {
+            case .success(let fresh):
+                options += fresh.prefix(3 - options.count).map { (recipe: $0, reason: DraftReason.new) }
+                if options.isEmpty { error = "Nothing came back for those. Try fewer things." }
+            case .failure(let failure):
+                error = failure.message
+            }
+            loading = false
         }
     }
 

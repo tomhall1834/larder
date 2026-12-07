@@ -58,6 +58,7 @@ struct PlanDayCard: View {
             if let exercise {
                 Divider().overlay(Color.linesoft).padding(.vertical, 2)
                 ExerciseRow(day: exercise.day, state: exercise.state) { openExercise(exercise.day) }
+                DayExtras(date: day, main: exercise.day)
             }
         }
         .padding(14)

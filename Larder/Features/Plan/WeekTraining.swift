@@ -138,6 +138,29 @@ enum TrainingRecords {
         try? context.save()
     }
 
+    /// Another session on a day (LARD-101), or a change to one already added.
+    static func saveExtra(_ kind: SessionKind, custom: CustomSession?, on day: Date, replacing extra: ExtraSession?,
+                          context: ModelContext) {
+        if let extra {
+            extra.kindRaw = kind.rawValue
+            extra.customJSON = custom?.json ?? ""
+            extra.doneAt = nil
+        } else {
+            context.insert(ExtraSession(day: day, kind: kind, custom: custom))
+        }
+        try? context.save()
+    }
+
+    static func removeExtra(_ extra: ExtraSession, context: ModelContext) {
+        context.delete(extra)
+        try? context.save()
+    }
+
+    static func setExtraDone(_ done: Bool, extra: ExtraSession, context: ModelContext) {
+        extra.doneAt = done ? .now : nil
+        try? context.save()
+    }
+
     /// Makes the first plan record, so week 1 starts now.
     static func ensurePlan(context: ModelContext) {
         let count = (try? context.fetchCount(FetchDescriptor<FitnessPlanRecord>())) ?? 0
@@ -193,6 +216,9 @@ enum SessionChoice {
 /// sheet just says so.
 struct SessionPickerSheet: View {
     let date: Date
+    /// Adding another session to the day (LARD-101), or changing one already added.
+    var adding = false
+    var extra: ExtraSession? = nil
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -212,7 +238,9 @@ struct SessionPickerSheet: View {
     var body: some View {
         NavigationStack {
             WithTraining(dates: dates) { schedule in
-                let day = schedule.day(on: date, calendar: calendar)
+                let main = schedule.day(on: date, calendar: calendar)
+                // An added session can be any type, whatever the plan has that day.
+                let day = isExtra ? nil : main
                 let before = schedule.day(on: dates[0], calendar: calendar)?.kind
                 let after = schedule.day(on: dates[2], calendar: calendar)?.kind
                 List {
@@ -224,8 +252,17 @@ struct SessionPickerSheet: View {
                     librarySection(day: day, schedule: schedule, before: before, after: after)
                     claudeSection(before: before, after: after)
                     Section("Or pick one") {
-                        ForEach(SessionKind.allCases) { kind in
+                        ForEach(SessionKind.allCases.filter { !isExtra || !$0.isRest }) { kind in
                             standardRow(kind, current: day, before: before, after: after)
+                        }
+                    }
+                    if let extra {
+                        Section {
+                            Button("Remove this session", systemImage: "trash", role: .destructive) {
+                                withLarderAnimation { TrainingRecords.removeExtra(extra, context: context) }
+                                dismiss()
+                            }
+                            .frame(minHeight: 44)
                         }
                     }
                     if day?.isChanged == true {
@@ -241,7 +278,7 @@ struct SessionPickerSheet: View {
                 .scrollContentBackground(.hidden)
                 .background(Color.bg)
             }
-            .navigationTitle(date.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_GB"))))
+            .navigationTitle((adding ? "Add to " : "") + date.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_GB"))))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -278,6 +315,7 @@ struct SessionPickerSheet: View {
     }
 
     private var library: [LibraryExercise] { ExerciseLibrary.bundled + saved.compactMap(\.exercise) }
+    private var isExtra: Bool { adding || extra != nil }
 
     /// Sessions built on the phone from the library (LARD-94): instant, and no Claude call.
     @ViewBuilder
@@ -386,13 +424,25 @@ struct SessionPickerSheet: View {
 
     private func pick(_ session: CustomSession, fromClaude: Bool) {
         if fromClaude { TrainingRecords.keepExercises(from: [session], library: library, context: context) }
-        withLarderAnimation { TrainingRecords.setCustom(session, on: date, context: context) }
+        withLarderAnimation {
+            if isExtra {
+                TrainingRecords.saveExtra(session.type.session, custom: session, on: date, replacing: extra, context: context)
+            } else {
+                TrainingRecords.setCustom(session, on: date, context: context)
+            }
+        }
         Feedback.play(.success)
         dismiss()
     }
 
     private func choose(_ kind: SessionKind?) {
-        withLarderAnimation { TrainingRecords.setChange(kind, on: date, context: context) }
+        withLarderAnimation {
+            if isExtra, let kind {
+                TrainingRecords.saveExtra(kind, custom: nil, on: date, replacing: extra, context: context)
+            } else {
+                TrainingRecords.setChange(kind, on: date, context: context)
+            }
+        }
         Feedback.play(.success)
         dismiss()
     }
@@ -426,9 +476,12 @@ struct ExerciseRow: View {
     let state: DayState
     /// Shown above the session; nil where every row is exercise (the Fitness tab).
     var label: String? = "EXERCISE"
+    /// Set for a session added to the day (LARD-101): changing it changes only that one.
+    var extra: ExtraSession? = nil
     var open: () -> Void
 
     @State private var changing = false
+    @State private var adding = false
 
     private var symbol: String {
         switch day.kind {
@@ -464,9 +517,11 @@ struct ExerciseRow: View {
         .contextMenu {
             if canChange {
                 Button("Change session…", systemImage: "arrow.triangle.2.circlepath") { changing = true }
+                Button("Add another session…", systemImage: "plus") { adding = true }
             }
         }
-        .sheet(isPresented: $changing) { SessionPickerSheet(date: day.date) }
+        .sheet(isPresented: $changing) { SessionPickerSheet(date: day.date, extra: extra) }
+        .sheet(isPresented: $adding) { SessionPickerSheet(date: day.date, adding: true) }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(["Exercise", state.title, state.subtitle, day.kind.isRest ? "" : state.tag]
@@ -474,6 +529,7 @@ struct ExerciseRow: View {
         .accessibilityHint(day.kind.isRest ? "Opens the day" : "Opens the workout")
         .accessibilityAction { open() }
         .accessibilityAction(named: "Change session") { if canChange { changing = true } }
+        .accessibilityAction(named: "Add another session") { if canChange { adding = true } }
     }
 
     private var rowContent: some View {

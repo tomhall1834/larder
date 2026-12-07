@@ -298,6 +298,16 @@ final class WeekDraftModel {
         return item
     }
 
+    /// The larder the draft was made from, plus anything added with "I've got this".
+    var pantry: [PantryItem] { context.pantry }
+
+    /// "Use … instead" (LARD-100): the meal uses a larder item in place of something to buy.
+    func useInstead(_ name: String, item: PantryItem, for key: DraftKey) {
+        guard let recipe = days.first(where: { $0.id == key })?.recipe else { return }
+        let changed = GotIt.substitute(name, with: item, in: recipe)
+        for index in days.indices where days[index].recipe?.id == recipe.id { days[index].recipe = changed }
+    }
+
     /// The dinner is cooked double for a leftover lunch.
     func isCookedDouble(_ key: DraftKey) -> Bool { days.contains { $0.leftoverOf == key && !$0.removed } }
 
@@ -352,10 +362,10 @@ final class WeekDraftModel {
     }
 
     /// Up to 3 meals to swap in, from what's already known. No Claude call.
-    func alternatives(for key: DraftKey, now: Date = .now) -> [(recipe: Recipe, reason: DraftReason)] {
+    func alternatives(for key: DraftKey, limit: Int = 3, now: Date = .now) -> [(recipe: Recipe, reason: DraftReason)] {
         WeekDrafter.alternatives(for: key, in: days, favourites: context.favourites,
                                  ideas: context.ideas + context.spare, book: context.book, pantry: context.pantry,
-                                 exclude: context.exclude, guide: context.guide, now: now)
+                                 exclude: context.exclude, guide: context.guide, limit: limit, now: now)
     }
 
     /// Three new ideas from Claude for a swap, when nothing known is left, or for what the person

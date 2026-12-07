@@ -24,6 +24,8 @@ struct TodayPlanCard: View {
                 if let exercise {
                     ExerciseRow(day: exercise.day, state: exercise.state) { openExercise(exercise.day) }
                         .padding(.horizontal, -6)
+                    DayExtras(date: exercise.day.date, main: exercise.day)
+                        .padding(.horizontal, -6)
                 }
             }
             .padding(.horizontal, 14)
