@@ -97,3 +97,42 @@ import Testing
         for text in texts { #expect(GuardrailWording.avoidedWords(in: text).isEmpty, "\(text)") }
     }
 }
+
+/// Today's sum under the ring, line by line (Tommy, 07/12).
+@Suite struct TargetBreakdownTests {
+    private let tommy = BodyProfile(weightKg: 120, heightCm: 198, age: 34, sex: .male)
+
+    @Test func tommysDay() {
+        let goal = TodayGoal(profile: tommy, kgPerWeek: 0.5, isMaintaining: false, savedTargetKcal: 2720, maintenanceKcal: 3270)
+        let breakdown = TargetBreakdown(CalorieTarget.today(goal, activeKcal: 900), eaten: 1530)
+        #expect(breakdown.lines.map(\.label) == ["Resting burn", "Burned today (Watch)", "To lose 0.5 kg a week",
+                                                 "Today's target", "Eaten", "Left"])
+        #expect(breakdown.lines.map(\.kcal) == [2500, 900, -550, 2850, -1530, 1320])
+        let texts = breakdown.lines.enumerated().map { TargetBreakdown.text($1, isFirst: $0 == 0) }
+        #expect(texts == ["2,500", "+900", "−550", "2,850", "−1,530", "1,320"])
+    }
+
+    @Test func noWatchDataStartsFromAUsualDay() {
+        let goal = TodayGoal(profile: tommy, kgPerWeek: 0.5, isMaintaining: false, savedTargetKcal: 2720, maintenanceKcal: 3270)
+        let breakdown = TargetBreakdown(CalorieTarget.today(goal, activeKcal: nil), eaten: 3000)
+        #expect(breakdown.lines.map(\.label) == ["A usual day (no Watch data yet)", "To lose 0.5 kg a week",
+                                                 "Today's target", "Eaten", "Above target"])
+        #expect(breakdown.lines.map(\.kcal) == [3270, -550, 2720, -3000, 280])
+    }
+
+    @Test func theSafeMinimumShowsAsItsOwnLine() {
+        let small = BodyProfile(weightKg: 60, heightCm: 160, age: 60, sex: .female)
+        let goal = TodayGoal(profile: small, kgPerWeek: 0.75, isMaintaining: false, savedTargetKcal: 1200, maintenanceKcal: 1700)
+        let breakdown = TargetBreakdown(CalorieTarget.today(goal, activeKcal: 100), eaten: 0)
+        #expect(breakdown.lines.contains { $0.label == "Up to the safe minimum" && $0.kcal > 0 })
+        #expect(breakdown.lines.first { $0.label == "Today's target" }?.kcal == 1200)
+        for line in breakdown.lines { #expect(GuardrailWording.avoidedWords(in: line.label).isEmpty) }
+    }
+
+    @Test func keepingSteadyHasNoLossLine() {
+        let goal = TodayGoal(profile: tommy, kgPerWeek: 0.5, isMaintaining: true, savedTargetKcal: 3270, maintenanceKcal: 3270)
+        let breakdown = TargetBreakdown(CalorieTarget.today(goal, activeKcal: 600), eaten: 0)
+        #expect(!breakdown.lines.contains { $0.label.hasPrefix("To lose") })
+        #expect(breakdown.lines.first { $0.isTotal }?.kcal == 3100)
+    }
+}

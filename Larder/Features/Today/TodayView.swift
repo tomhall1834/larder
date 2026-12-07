@@ -235,15 +235,8 @@ private struct TodayDayView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(balance.spokenLabel)
 
-                VStack(alignment: .leading, spacing: 14) {
-                    stat("Eaten", "\(eaten.formatted()) kcal")
-                    stat("Today's target", "\(balance.target.formatted()) kcal")
-                    Text(GoalText.targetLine(target))
-                        .font(.caption)
-                        .foregroundStyle(.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                breakdown(TargetBreakdown(target, eaten: eaten))
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(18)
             .background(Color.surface, in: .rect(cornerRadius: 20))
@@ -270,16 +263,24 @@ private struct TodayDayView: View {
         }
     }
 
-    private func stat(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.muted)
-            Text(value)
-                .font(.headline.monospacedDigit())
-                .foregroundStyle(.ink)
+    /// The sum behind the ring, so the numbers can be followed (Tommy, 07/12).
+    private func breakdown(_ breakdown: TargetBreakdown) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+            ForEach(Array(breakdown.lines.enumerated()), id: \.offset) { index, line in
+                if line.isTotal { Divider().overlay(Color.linesoft) }
+                GridRow {
+                    Text(line.label)
+                        .font(line.isTotal ? .subheadline.weight(.semibold) : .caption)
+                        .foregroundStyle(line.isTotal ? Color.ink : Color.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(TargetBreakdown.text(line, isFirst: index == 0))
+                        .font((line.isTotal ? Font.subheadline.weight(.semibold) : .caption).monospacedDigit())
+                        .foregroundStyle(line.isTotal ? Color.ink : Color.ink2)
+                        .gridColumnAlignment(.trailing)
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
-        .accessibilityElement(children: .combine)
     }
 
     // MARK: Activity

@@ -43,7 +43,7 @@ final class GoalRecord {
     var todayGoal: TodayGoal {
         TodayGoal(profile: BodyProfile(weightKg: startWeightKg, heightCm: heightCm, age: age, sex: sex),
                   kgPerWeek: rateKgPerWeek, isMaintaining: goalWeightKg >= startWeightKg - 0.1,
-                  savedTargetKcal: targetKcal)
+                  savedTargetKcal: targetKcal, maintenanceKcal: maintenanceKcal)
     }
 }
 

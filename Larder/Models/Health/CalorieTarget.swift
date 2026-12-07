@@ -153,15 +153,19 @@ enum CalorieTarget {
     /// the 4-week average) is used. Never below the floor, never faster than 1 kg a week.
     static func today(_ goal: TodayGoal, activeKcal: Double?) -> TodayTarget {
         let floor = floor(for: goal.profile.sex)
+        let deficit = goal.isMaintaining ? 0 : min(goal.kgPerWeek, maximumKgPerWeek) * kcalPerKg / 7
+        let loss = roundTo10(deficit)
+        let kg = goal.isMaintaining ? 0 : min(goal.kgPerWeek, maximumKgPerWeek)
         guard let active = activeKcal, active > 0 else {
-            return TodayTarget(kcal: max(goal.savedTargetKcal, floor), restingKcal: nil, activeKcal: nil, floorApplied: goal.savedTargetKcal < floor)
+            return TodayTarget(kcal: max(goal.savedTargetKcal, floor), restingKcal: nil, activeKcal: nil,
+                               floorApplied: goal.savedTargetKcal < floor, lossKcal: loss, kgPerWeek: kg,
+                               usualKcal: goal.maintenanceKcal > 0 ? goal.maintenanceKcal : nil)
         }
         let resting = bmr(goal.profile) * 1.1
-        let deficit = goal.isMaintaining ? 0 : min(goal.kgPerWeek, maximumKgPerWeek) * kcalPerKg / 7
         let raw = resting + active - deficit
         let kcal = max(roundTo10(raw), floor)
         return TodayTarget(kcal: kcal, restingKcal: roundTo10(resting), activeKcal: Int(active.rounded()),
-                           floorApplied: roundTo10(raw) < floor)
+                           floorApplied: roundTo10(raw) < floor, lossKcal: loss, kgPerWeek: kg)
     }
 
     /// Daily macro targets in grams: 27% of calories from protein, 42% carbs, 31% fat
@@ -187,6 +191,8 @@ struct TodayGoal: Equatable, Sendable {
     var kgPerWeek: Double
     var isMaintaining: Bool
     var savedTargetKcal: Int
+    /// The saved "usual day", built on the 4-week average activity.
+    var maintenanceKcal: Int = 0
 }
 
 /// Today's target, and what it's made of, for the Today screen.
@@ -197,8 +203,54 @@ struct TodayTarget: Equatable, Sendable {
     /// Active energy recorded today, added to the target.
     var activeKcal: Int?
     var floorApplied: Bool
+    /// Taken off for the chosen rate of loss; 0 when keeping weight steady.
+    var lossKcal: Int = 0
+    var kgPerWeek: Double = 0
+    /// With no Watch data today: the saved usual day it starts from.
+    var usualKcal: Int? = nil
 
     var usesToday: Bool { activeKcal != nil }
+}
+
+/// Today's sum, line by line, under the ring (Tommy, 07/12): how the target is made, then what's
+/// eaten and what's left. Pure, so it's tested.
+struct TargetBreakdown: Equatable, Sendable {
+    struct Line: Equatable, Sendable {
+        var label: String
+        /// Signed: what the line adds or takes off.
+        var kcal: Int
+        var isTotal = false
+    }
+
+    var lines: [Line]
+
+    init(_ target: TodayTarget, eaten: Int) {
+        var lines: [Line] = []
+        if let resting = target.restingKcal, let active = target.activeKcal {
+            lines.append(Line(label: "Resting burn", kcal: resting))
+            lines.append(Line(label: "Burned today (Watch)", kcal: active))
+        } else if let usual = target.usualKcal {
+            lines.append(Line(label: "A usual day (no Watch data yet)", kcal: usual))
+        }
+        if target.lossKcal > 0, !lines.isEmpty {
+            lines.append(Line(label: "To lose \(target.kgPerWeek.formatted()) kg a week", kcal: -target.lossKcal))
+        }
+        let sum = lines.reduce(0) { $0 + $1.kcal }
+        if !lines.isEmpty, target.kcal > sum {
+            lines.append(Line(label: "Up to the safe minimum", kcal: target.kcal - sum))
+        }
+        lines.append(Line(label: "Today's target", kcal: target.kcal, isTotal: true))
+        lines.append(Line(label: "Eaten", kcal: -eaten))
+        let left = target.kcal - eaten
+        lines.append(Line(label: left < 0 ? "Above target" : "Left", kcal: abs(left), isTotal: true))
+        self.lines = lines
+    }
+
+    /// "+900", "−550", "2,850".
+    static func text(_ line: Line, isFirst: Bool) -> String {
+        if line.isTotal || isFirst { return line.kcal.formatted() }
+        return (line.kcal < 0 ? "−" : "+") + abs(line.kcal).formatted()
+    }
 }
 
 /// A weigh-in from Apple Health.
