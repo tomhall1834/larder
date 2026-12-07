@@ -15,6 +15,7 @@ struct UsualsView: View {
     @State private var logged: String?
     @State private var problem: String?
     @State private var deleting: Usual?
+    @State private var showingQuiz = false
 
     init(meal: Meal = .likely()) {
         _meal = State(initialValue: meal)
@@ -74,6 +75,7 @@ struct UsualsView: View {
                     Picker("Log as", selection: $meal) {
                         ForEach(Meal.allCases) { Text($0.title).tag($0) }
                     }
+                    Button("Quick add quiz", systemImage: "checklist") { showingQuiz = true }
                 } label: {
                     Label("Log as \(meal.title)", systemImage: "fork.knife")
                 }
@@ -104,6 +106,7 @@ struct UsualsView: View {
             }
         }
         .animation(.default, value: logged)
+        .sheet(isPresented: $showingQuiz) { QuickAddQuizView() }
         .sheet(item: $editing) { target in
             switch target {
             case .new: UsualEditorView(usual: nil)

@@ -313,3 +313,10 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - On Tommy's phone, the Watch's Resting Energy averaged about 2,720 a day over 4 weeks (median 2,800). The Mifflin–St Jeor formula gives 2,270 (120 kg, 198 cm, 34, male), or 2,500 with 10% for digestion.
 - Tommy chose to keep the formula, as the Watch may overestimate. The Body Hub data (LARD-108, on hold) may measure resting metabolism; if it does, use it to set this figure.
 - Health had no weigh-ins in the last 9 weeks, so the two-weekly Progress review has nothing to compare against until Tommy logs some.
+
+## 32. Workout breakdown and quick add (LARD-113, LARD-114, 7 Dec 2026)
+- Tapping a workout from Apple Health (the Watch, Fitness+ or another app) opens its breakdown: time, active and total energy, distance and pace, average and highest heart rate, climb, a minute-by-minute heart-rate chart and time in five zones. The training day screen lists the day's Health workouts that counted for the plan under "Recorded in Apple Health"; the Today Exercise tile opens that screen.
+- This needs four more Health read types: heart rate, and walking/running, cycling and swimming distance. CLAUDE.md's list predates Tommy's request. Health asks for them once, on Today's Connect button; if refused, the breakdown shows what the workout list already had and says where to allow them.
+- Zones use an estimated maximum of 208 − 0.7 × age (Tanaka, Monahan & Seals 2001), split at 50/60/70/80/90%.
+- Quick add: a one-screen quiz (how you take tea and coffee, then tick drinks and snacks you have most weeks) saves each as a snack usual. Calories come from the bundled CoFID table for an approximate everyday portion, so nothing new is bundled. There's no oat drink in CoFID, so the quiz points to brand search for it.
+- Today has a Snacks & drinks card: one-tap buttons for the 8 most-used snack usuals (long press logs to another meal), Undo for 8 seconds, and search, barcode or photo for anything else.

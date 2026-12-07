@@ -93,7 +93,7 @@ private struct TodayDayView: View {
                     if sizeClass == .regular {
                         HStack(alignment: .top, spacing: 20) {
                             VStack(alignment: .leading, spacing: 14) { ringCard; tiles; WaterCard(day: day); macros; progressLink }
-                            VStack(alignment: .leading, spacing: 14) { todayPlan; loggedList; note }
+                            VStack(alignment: .leading, spacing: 14) { todayPlan; snackCard; loggedList; note }
                         }
                     } else {
                         ringCard
@@ -101,6 +101,7 @@ private struct TodayDayView: View {
                         WaterCard(day: day)
                         macros
                         todayPlan
+                        snackCard
                         loggedList
                         progressLink
                         note
@@ -203,6 +204,10 @@ private struct TodayDayView: View {
         }
     }
 
+    private var snackCard: some View {
+        SnackCard(snacks: logged.filter { $0.meal == Meal.snack.rawValue })
+    }
+
     // MARK: Ring
 
     @ViewBuilder
@@ -273,9 +278,15 @@ private struct TodayDayView: View {
             tile("Active (Watch)",
                  value: health.snapshot.todayActiveKcal.map { "\(Int($0.rounded()).formatted()) kcal" } ?? "–",
                  detail: GoalText.activeTileDetail(target))
-            tile("Exercise",
-                 value: health.snapshot.todayWorkout.map { "\($0.minutes) min" } ?? "–",
-                 detail: health.snapshot.todayWorkout?.name ?? "No workouts yet")
+            // Opens the day's training, where each Health workout opens its breakdown (LARD-113).
+            Button { exerciseDate = day } label: {
+                tile("Exercise",
+                     value: health.snapshot.todayWorkout.map { "\($0.minutes) min" } ?? "–",
+                     detail: health.snapshot.todayWorkout?.name ?? "No workouts yet")
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows today's training")
         }
         .overlay {
             if health.status == .notAsked {

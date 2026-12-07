@@ -55,6 +55,14 @@ private struct TrainingDayList: View {
                              marked: schedule.marked, decisions: decisions, calendar: calendar)
     }
 
+    /// The day's other Health workouts: the ones that counted for a planned session (LARD-113).
+    private var counted: [WorkoutRecord] {
+        let shown = Set((unplanned + duplicates.map(\.workout)).map(WorkoutMatch.key))
+        return health.snapshot.workouts
+            .filter { calendar.isDate($0.start, inSameDayAs: date) && !shown.contains(WorkoutMatch.key($0)) }
+            .sorted { $0.start < $1.start }
+    }
+
     /// The workout's own numbers under a planned session it replaced (LARD-111).
     private func replacedLine(_ target: PlannedTarget) -> String? {
         decisions.workout(for: target, in: health.snapshot.workouts).map(DuplicateText.replacedLine)
@@ -113,6 +121,18 @@ private struct TrainingDayList: View {
                     Text("Workouts from Apple Health that weren't in the plan still count.")
                 } else if canChange {
                     Text("Tap a session to start it. Workouts from your Apple Watch show here too.")
+                }
+            }
+            if !counted.isEmpty {
+                Section {
+                    ForEach(Array(counted.enumerated()), id: \.offset) { _, workout in
+                        UnplannedWorkoutRow(workout: workout, label: "COUNTED FOR YOUR PLAN")
+                            .listRowInsets(EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10))
+                    }
+                } header: {
+                    Text("Recorded in Apple Health")
+                } footer: {
+                    Text("Tap a workout to see its heart rate, pace and time in each zone.")
                 }
             }
         }

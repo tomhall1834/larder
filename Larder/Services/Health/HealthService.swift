@@ -43,11 +43,14 @@ protocol HealthSource: Sendable {
     /// Dietary water (LARD-109). False if Health refused.
     func saveWater(id: String, ml: Int, date: Date) async -> Bool
     func deleteWater(id: String) async
+    /// One workout's breakdown (LARD-113). Nil if Health doesn't have it.
+    func workoutDetail(id: UUID) async -> WorkoutDetail?
 }
 
 extension HealthSource {
     func saveWater(id: String, ml: Int, date: Date) async -> Bool { false }
     func deleteWater(id: String) async {}
+    func workoutDetail(id: UUID) async -> WorkoutDetail? { nil }
 }
 
 /// Apple Health, asking only for the types CLAUDE.md lists.
@@ -66,6 +69,11 @@ struct AppleHealth: HealthSource {
         HKQuantityType(.basalEnergyBurned),
         HKQuantityType(.stepCount),
         HKObjectType.workoutType(),
+        // A workout's breakdown (LARD-113, Tommy's request 07/12): heart rate and distance.
+        HKQuantityType(.heartRate),
+        HKQuantityType(.distanceWalkingRunning),
+        HKQuantityType(.distanceCycling),
+        HKQuantityType(.distanceSwimming),
     ]
 
     /// Food logging (slice 2b) writes these.
@@ -188,6 +196,42 @@ struct AppleHealth: HealthSource {
 
     // MARK: Reads
 
+    /// What the Watch recorded for one workout (LARD-113): energy, distance, heart rate minute by
+    /// minute, climb, indoor or out, and the device. Anything Health won't share reads as nil.
+    func workoutDetail(id: UUID) async -> WorkoutDetail? {
+        guard isAvailable else { return nil }
+        let query = HKSampleQueryDescriptor(predicates: [.workout(HKQuery.predicateForObject(with: id))],
+                                            sortDescriptors: [], limit: 1)
+        guard let workout = try? await query.result(for: store).first else { return nil }
+        func sum(_ type: HKQuantityTypeIdentifier, _ unit: HKUnit) -> Double? {
+            workout.statistics(for: HKQuantityType(type))?.sumQuantity()?.doubleValue(for: unit)
+        }
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        let heartStats = workout.statistics(for: HKQuantityType(.heartRate))
+        let distance = [HKQuantityTypeIdentifier.distanceWalkingRunning, .distanceCycling, .distanceSwimming]
+            .lazy.compactMap { sum($0, .meterUnit(with: .kilo)) }.first { $0 > 0 }
+        let heartQuery = HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: HKQuantityType(.heartRate),
+                                         predicate: HKQuery.predicateForSamples(withStart: workout.startDate, end: workout.endDate,
+                                                                                options: .strictStartDate))],
+            sortDescriptors: [SortDescriptor(\.startDate)])
+        let samples = (try? await heartQuery.result(for: store)) ?? []
+        let heart = WorkoutBreakdown.perMinute(samples.map { ($0.startDate, $0.quantity.doubleValue(for: bpm)) },
+                                               start: workout.startDate)
+        let elevation = (workout.metadata?[HKMetadataKeyElevationAscended] as? HKQuantity)?.doubleValue(for: .meter())
+        return WorkoutDetail(
+            start: workout.startDate, end: workout.endDate,
+            activeKcal: sum(.activeEnergyBurned, .kilocalorie()).map { Int($0.rounded()) },
+            restingKcal: sum(.basalEnergyBurned, .kilocalorie()).map { Int($0.rounded()) },
+            distanceKm: distance,
+            averageBPM: (heartStats?.averageQuantity()?.doubleValue(for: bpm)).map { Int($0.rounded()) },
+            maxBPM: (heartStats?.maximumQuantity()?.doubleValue(for: bpm)).map { Int($0.rounded()) },
+            heart: heart,
+            elevationM: elevation.map { Int($0.rounded()) },
+            isIndoor: (workout.metadata?[HKMetadataKeyIndoorWorkout] as? NSNumber)?.boolValue,
+            device: workout.device?.name ?? workout.sourceRevision.source.name)
+    }
+
     /// The last 9 weeks of weigh-ins, enough for 8 weekly averages.
     private func weights() async -> [WeightSample] {
         let start = Calendar.current.date(byAdding: .day, value: -63, to: .now)
@@ -257,7 +301,8 @@ struct AppleHealth: HealthSource {
                 .doubleValue(for: .kilocalorie())
             return WorkoutRecord(start: workout.startDate, minutes: Int((workout.duration / 60).rounded()),
                                  activity: Self.activity(workout.workoutActivityType), isFitnessPlus: fitnessPlus,
-                                 name: Self.name(workout.workoutActivityType), kcal: kcal.map { Int($0.rounded()) })
+                                 name: Self.name(workout.workoutActivityType), kcal: kcal.map { Int($0.rounded()) },
+                                 healthID: workout.uuid)
         }
     }
 
@@ -350,6 +395,9 @@ struct FixtureHealth: HealthSource {
     func snapshot() async -> HealthSnapshot { snapshotValue }
     func saveFood(id: String, name: String, nutrition: Nutrition, date: Date) async -> Bool { true }
     func deleteFood(id: String) async {}
+    func workoutDetail(id: UUID) async -> WorkoutDetail? {
+        snapshotValue.workouts.first { $0.healthID == id }.map(WorkoutDetail.sample)
+    }
 }
 
 extension HealthSnapshot {
@@ -376,7 +424,8 @@ extension HealthSnapshot {
                 // A few missed ones, so it isn't perfect.
                 if (week + offset) % 6 == 5 { continue }
                 guard let day = calendar.date(byAdding: .day, value: offset, to: start), day <= now else { continue }
-                workouts.append(WorkoutRecord(start: day.addingTimeInterval(7 * 3600), minutes: minutes, activity: activity, isFitnessPlus: plus))
+                workouts.append(WorkoutRecord(start: day.addingTimeInterval(7 * 3600), minutes: minutes, activity: activity,
+                                              isFitnessPlus: plus, kcal: minutes * 8, healthID: UUID()))
             }
         }
         let daily: [DayValue] = (0..<56).map { back in
@@ -447,6 +496,11 @@ final class HealthModel {
 
     func removeWater(healthID: String) async {
         await source.deleteWater(id: healthID)
+    }
+
+    func detail(for workout: WorkoutRecord) async -> WorkoutDetail? {
+        guard let id = workout.healthID else { return nil }
+        return await source.workoutDetail(id: id)
     }
 
     static func preview(_ snapshot: HealthSnapshot = .sample) -> HealthModel {

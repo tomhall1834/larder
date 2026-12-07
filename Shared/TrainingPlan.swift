@@ -16,6 +16,8 @@ struct WorkoutRecord: Equatable, Sendable {
     var name: String? = nil
     /// Active energy burned, if Health has it.
     var kcal: Int? = nil
+    /// The workout's id in Apple Health, to open its breakdown (LARD-113).
+    var healthID: UUID? = nil
 
     var title: String { name ?? activity.title }
 }

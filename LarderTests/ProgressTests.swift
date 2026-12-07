@@ -138,6 +138,6 @@ struct StepsTextTests {
 
     @Test func stepsAreRequestedFromHealth() {
         #expect(AppleHealth.readTypes.contains(HKQuantityType(.stepCount)))
-        #expect(AppleHealth.readTypes.count == 8)
+        #expect(AppleHealth.readTypes.count == 12)
     }
 }

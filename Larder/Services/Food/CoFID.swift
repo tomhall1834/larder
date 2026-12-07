@@ -56,6 +56,11 @@ actor CoFIDDatabase {
     static let shared = CoFIDDatabase()
     private var foods: [CoFIDFood]?
 
+    func all() -> [CoFIDFood] {
+        if foods == nil { foods = Self.load() }
+        return foods ?? []
+    }
+
     func search(_ query: String, limit: Int = 40) -> [CoFIDFood] {
         if foods == nil { foods = Self.load() }
         return CoFIDSearch.search(query, in: foods ?? [], limit: limit)

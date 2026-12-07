@@ -79,39 +79,52 @@ struct DayExtras: View {
     }
 }
 
-/// A workout from Apple Health that nothing in the plan used (LARD-106), e.g. a run on a rest day.
+/// A workout from Apple Health (LARD-106): one that nothing in the plan used, e.g. a run on a rest
+/// day, or one that counted for a planned session. Tapping it opens its breakdown (LARD-113).
 struct UnplannedWorkoutRow: View {
     let workout: WorkoutRecord
+    var label = "FROM APPLE HEALTH"
+    @State private var showing = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: workout.activity.symbol)
-                .font(.subheadline)
-                .foregroundStyle(.accenttext)
-                .frame(width: 36, height: 36)
-                .background(Color.accenttint, in: .rect(cornerRadius: 9))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("FROM APPLE HEALTH")
-                    .font(.caption2.weight(.semibold))
+        Button { showing = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: workout.activity.symbol)
+                    .font(.subheadline)
+                    .foregroundStyle(.accenttext)
+                    .frame(width: 36, height: 36)
+                    .background(Color.accenttint, in: .rect(cornerRadius: 9))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.muted)
+                    Text(workout.title)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.ink)
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.muted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.accenttext)
+                    .accessibilityHidden(true)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.muted)
-                Text(workout.title)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.ink)
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.muted)
+                    .accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.accenttext)
-                .accessibilityHidden(true)
+            .frame(minHeight: 52)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 6)
+            .contentShape(.rect)
         }
-        .frame(minHeight: 52)
-        .padding(.vertical, 6)
-        .padding(.horizontal, 6)
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(workout.title), done. \(detail). From Apple Health")
+        .accessibilityHint("Shows the workout's breakdown")
+        .sheet(isPresented: $showing) { HealthWorkoutSheet(workout: workout) }
     }
 
     private var detail: String {
