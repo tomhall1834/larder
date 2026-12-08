@@ -335,7 +335,7 @@ struct PantryView: View {
             Text("Scan your fridge, freezer or cupboard, or add things by hand.")
         } actions: {
             Button("Scan fridge") { sheetRaw = "scan" }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.styleCFilled)
             Button("Add by hand") { sheetRaw = "add" }
         }
     }

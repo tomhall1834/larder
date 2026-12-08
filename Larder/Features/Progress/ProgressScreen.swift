@@ -257,12 +257,12 @@ struct ProgressScreen: View {
                     AdaptiveStack(spacing: 10) {
                         if review.isChange {
                             Button("Use \(review.suggestedKcal.formatted()) kcal") { apply(review.suggestedKcal, to: goal) }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.styleCFilled)
                             Button("Keep \(goal.dailyTargetKcal.formatted())") { postpone(goal) }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.styleCOutline)
                         } else {
                             Button("OK") { postpone(goal) }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.styleCOutline)
                         }
                     }
                     .font(.dm(.subheadline).weight(.semibold))

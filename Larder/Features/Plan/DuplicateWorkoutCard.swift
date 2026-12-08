@@ -50,9 +50,9 @@ struct DuplicateWorkoutCards: View {
     @ViewBuilder
     private func buttons(_ suggestion: DuplicateSuggestion) -> some View {
         Button("Replace") { replace(suggestion) }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.styleCFilled)
         Button("Keep both") { keep(suggestion) }
-            .buttonStyle(.bordered)
+            .buttonStyle(.styleCOutline)
         Button("Not now") { later.insert(WorkoutMatch.key(suggestion.workout)) }
             .buttonStyle(.borderless)
     }

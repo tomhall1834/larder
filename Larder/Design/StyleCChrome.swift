@@ -27,7 +27,7 @@ struct TitleBand: View {
         .padding(.horizontal, 16)
         .padding(.top, 10)
         .padding(.bottom, 12)
-        .background(Color.band.ignoresSafeArea(edges: .top))
+        .background(Color.band.ignoresSafeArea(edges: [.top, .horizontal]))
         // The band never takes over the screen at the largest text sizes.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
@@ -181,7 +181,8 @@ struct QuickActionBar: View {
         .padding(.horizontal, 16)
         .padding(.top, 10)
         .padding(.bottom, 8)
-        .background(Color.bg)
+        // Fills the side strip the folded Duo keeps for its camera and status bar.
+        .background(Color.bg.ignoresSafeArea(edges: .horizontal))
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
@@ -221,7 +222,7 @@ struct StyleCTabBar: View {
         .background {
             Color.surface
                 .overlay(alignment: .top) { Rectangle().fill(Color.linestrong).frame(height: StyleC.border) }
-                .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea(edges: [.bottom, .horizontal])
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .sensoryFeedback(.selection, trigger: selection)
@@ -322,4 +323,46 @@ struct StyleCSwitch<Value: Hashable>: View {
         .overlay(RoundedRectangle(cornerRadius: StyleC.radius).strokeBorder(Color.linestrong, lineWidth: StyleC.border))
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
+}
+
+// MARK: Buttons
+
+/// Style C's secondary button: ink-on-tint with the 1.5 pt ink border (replaces `.bordered`).
+struct StyleCOutlineButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.dm(.subheadline).weight(.bold))
+            .foregroundStyle(isEnabled ? Color.accenttext : Color.muted)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(Color.accenttint.opacity(configuration.isPressed ? 0.6 : 1), in: .rect(cornerRadius: StyleC.radius))
+            .overlay(RoundedRectangle(cornerRadius: StyleC.radius).strokeBorder(Color.linestrong, lineWidth: StyleC.border))
+            .contentShape(.rect)
+    }
+}
+
+/// Style C's main button: white on the accent red (replaces `.borderedProminent`).
+struct StyleCFilledButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.dm(.subheadline).weight(.bold))
+            .foregroundStyle(isEnabled ? Color.onaccent : Color.muted)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background((isEnabled ? Color.accent : Color.linesoft).opacity(configuration.isPressed ? 0.8 : 1),
+                        in: .rect(cornerRadius: StyleC.radius))
+            .contentShape(.rect)
+    }
+}
+
+extension ButtonStyle where Self == StyleCOutlineButtonStyle {
+    static var styleCOutline: StyleCOutlineButtonStyle { StyleCOutlineButtonStyle() }
+}
+
+extension ButtonStyle where Self == StyleCFilledButtonStyle {
+    static var styleCFilled: StyleCFilledButtonStyle { StyleCFilledButtonStyle() }
 }

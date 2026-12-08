@@ -168,14 +168,14 @@ struct ScanView: View {
                     Label("Camera", systemImage: "camera")
                         .frame(maxWidth: .infinity, minHeight: 50)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.styleCFilled)
                 .disabled(!cameraAvailable)
 
                 PhotosPicker(selection: $pickedPhotos, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images) {
                     Label("Choose photos", systemImage: "photo.on.rectangle")
                         .frame(maxWidth: .infinity, minHeight: 50)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.styleCOutline)
             }
             if !cameraAvailable {
                 Text("No camera here, so choose a photo instead.")
@@ -298,7 +298,7 @@ struct ScanView: View {
                         .font(.dm(.body).weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 50)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.styleCFilled)
                 .disabled(model.items.isEmpty || model.reading > 0)
                 .layoutPriority(1)
             }
@@ -313,11 +313,11 @@ struct ScanView: View {
             HStack(spacing: 10) {
                 if !model.failed.isEmpty {
                     Button("Try again") { model.retryFailed() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.styleCFilled)
                         .frame(minHeight: 44)
                 }
                 Button("Start again") { model.retake() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.styleCOutline)
                     .frame(minHeight: 44)
             }
             Spacer()
@@ -365,7 +365,7 @@ struct ScanView: View {
                 .frame(maxWidth: prominent ? .infinity : nil, minHeight: 50)
                 .padding(.horizontal, 8)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.styleCOutline)
         .tint(.ink)
         .fixedSize()
     }

@@ -133,14 +133,14 @@ struct WaterCard: View {
     private var buttons: some View {
         ForEach(WaterPlan.quickAmounts, id: \.self) { ml in
             Button("+\(ml) ml") { add(ml) }
-                .buttonStyle(.bordered)
+                .buttonStyle(.styleCOutline)
                 .accessibilityLabel("Add \(ml) millilitres")
         }
         Button("Other…") {
             customText = ""
             custom = true
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.styleCOutline)
         if let last = entries.last {
             Button("Undo", systemImage: "arrow.uturn.backward") { undo(last) }
                 .buttonStyle(.borderless)

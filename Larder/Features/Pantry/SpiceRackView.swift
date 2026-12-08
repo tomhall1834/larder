@@ -54,7 +54,7 @@ struct SpiceRackView: View {
                     Text("Add salt, oils, herbs and spices to keep track of them.")
                 } actions: {
                     Button("Pick from the usual staples") { picking = true }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.styleCFilled)
                         .tint(.accent)
                         .foregroundStyle(Color.onaccent)
                 }
