@@ -4,7 +4,6 @@ import SwiftUI
 /// already made and sitting in the larder, which can be dropped into a meal.
 struct PrepBakeCard: View {
     @Environment(HouseholdStore.self) private var store
-    @State private var planning = false
     @State private var opened: Batch?
     @State private var planningMeal: PantryItem?
     /// Just made, for a few seconds' Undo.
@@ -21,7 +20,7 @@ struct PrepBakeCard: View {
                 .foregroundStyle(.muted)
             VStack(alignment: .leading, spacing: 0) {
                 if upcoming.isEmpty && inLarder.isEmpty {
-                    Text("Plan a loaf, a pot of soup or a tray bake. What it needs goes on the shopping list, and once it's made it's in the larder for your meals.")
+                    Text("Nothing planned. Use Plan a batch at the top for a loaf, a pot of soup or a tray bake. What it needs goes on the shopping list, and once it's made it's in the larder for your meals.")
                         .font(.subheadline)
                         .foregroundStyle(.ink2)
                         .padding(.vertical, 12)
@@ -41,19 +40,10 @@ struct PrepBakeCard: View {
                     }
                 }
                 if let made { undoLine(made) }
-                Button { planning = true } label: {
-                    Label("Plan a batch", systemImage: "plus")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.accenttext)
-                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
             }
             .padding(.horizontal, 14)
             .background(Color.surface, in: .rect(cornerRadius: 16))
         }
-        .sheet(isPresented: $planning) { PlanBatchSheet() }
         .sheet(item: $opened) { batch in
             BatchView(batchID: batch.id) { result in withLarderAnimation { made = result } }
         }

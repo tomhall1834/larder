@@ -29,6 +29,7 @@ struct PlanView: View {
     /// "Plan my week" (LARD-74). Kept here so the draft survives folding and unfolding.
     @State private var weekDraft = WeekDraftModel()
     @State private var planningWeek = false
+    @State private var planningBatch = false
     @State private var acceptedCount: Int?
     /// "Clear the week" (LARD-99): asking first, then what was cleared, for Undo.
     @State private var confirmingClear = false
@@ -169,6 +170,7 @@ struct PlanView: View {
         } }
         .scrollContentBackground(.hidden)
         .safeAreaInset(edge: .bottom) { shoppingButton }
+        .sheet(isPresented: $planningBatch) { PlanBatchSheet() }
         .sheet(item: $swapping) { target in
             MealSwapSheet(target: target, current: PlanMoves.entry(store.plan, day: target.day, slot: target.slot))
         }
@@ -217,33 +219,67 @@ struct PlanView: View {
                 .accessibilityLabel("Progress")
                 trainingMenu
             }
-            HStack(spacing: 8) {
-                Button { planningWeek = true } label: {
-                    Label("Plan my week", systemImage: "wand.and.stars")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.onaccent)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Color.hero, in: .rect(cornerRadius: 12))
-                        .contentShape(.rect)
-                }
-                .accessibilityHint("Drafts the week's meals for you to check before they go in the plan")
-                if !WeekPlan.clearable(store.plan, days: days).isEmpty {
-                    Button { confirmingClear = true } label: {
-                        Label("Clear", systemImage: "trash")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.ink)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 44)
-                            .background(Color.surface, in: .rect(cornerRadius: 12))
-                            .contentShape(.rect)
-                    }
-                    .accessibilityLabel("Clear the week")
-                    .accessibilityHint("Takes this week's meals out of the plan, so you can start again")
-                }
+            // Plan a batch sits beside Plan my week (Tommy, 08/12). If the three don't fit, Clear drops its word.
+            ViewThatFits(in: .horizontal) {
+                planButtons(days, squeeze: 0)
+                planButtons(days, squeeze: 1)
+                planButtons(days, squeeze: 2)
             }
             .buttonStyle(.plain)
             if !cleared.isEmpty { clearedBar }
         }
+    }
+
+    /// squeeze 0: every label. 1: Clear is just its icon. 2: and Plan a batch says "Batch".
+    /// Plan my week never shortens.
+    private func planButtons(_ days: [Date], squeeze: Int) -> some View {
+        HStack(spacing: 8) {
+            Button { planningWeek = true } label: {
+                Label("Plan my week", systemImage: "wand.and.stars")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.onaccent)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color.hero, in: .rect(cornerRadius: 12))
+                    .contentShape(.rect)
+            }
+            .accessibilityHint("Drafts the week's meals for you to check before they go in the plan")
+            Button { planningBatch = true } label: {
+                Label(squeeze >= 2 ? "Batch" : "Plan a batch", systemImage: "frying.pan")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.ink)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background(Color.surface, in: .rect(cornerRadius: 12))
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel("Plan a batch")
+            .accessibilityHint("Plan a loaf, a pot of soup or a tray bake to make ahead")
+            if !WeekPlan.clearable(store.plan, days: days).isEmpty {
+                Button { confirmingClear = true } label: {
+                    Group {
+                        if squeeze >= 1 {
+                            Image(systemName: "trash")
+                        } else {
+                            Label("Clear", systemImage: "trash").fixedSize()
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.ink)
+                    .padding(.horizontal, 14)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .background(Color.surface, in: .rect(cornerRadius: 12))
+                    .contentShape(.rect)
+                }
+                .accessibilityLabel("Clear the week")
+                .accessibilityHint("Takes this week's meals out of the plan, so you can start again")
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     /// "Cleared 9 meals · Undo", for a few seconds after clearing.
