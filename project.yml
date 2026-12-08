@@ -42,7 +42,7 @@ targets:
     info:
       path: Larder/Info.plist
       properties:
-        CFBundleDisplayName: Larder
+        CFBundleDisplayName: Stockfit
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false # HTTPS only
@@ -56,7 +56,7 @@ targets:
         NSPhotoLibraryUsageDescription: Choose a photo of your fridge or a meal. The photo you choose is sent to Claude to recognise the food.
         NSHealthShareUsageDescription: Read your weight, height, age, sex, activity, steps and workouts to set a safe daily calorie target and track your training.
         NSHealthUpdateUsageDescription: Save the calories, protein, carbs and fat you log to Apple Health.
-        NSRemindersFullAccessUsageDescription: Add your shopping list to the Reminders list you choose. Larder never deletes reminders you made.
+        NSRemindersFullAccessUsageDescription: Add your shopping list to the Reminders list you choose. Stockfit never deletes reminders you made.
     settings:
       groups: [signing]
       base:
@@ -88,7 +88,7 @@ targets:
     info:
       path: LarderWatch/Info.plist
       properties:
-        CFBundleDisplayName: Larder
+        CFBundleDisplayName: Stockfit
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
@@ -116,7 +116,7 @@ targets:
     info:
       path: LarderWatchWidgets/Info.plist
       properties:
-        CFBundleDisplayName: Larder
+        CFBundleDisplayName: Stockfit
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:

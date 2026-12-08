@@ -361,3 +361,9 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - All local notifications, planned by a pure `NotificationPlanner` for today and tomorrow, and planned again each time the app comes to the front or goes to the back. Nothing between 21:00 and 07:00; at most 5 a day, meals first, water last.
 - +250 ml, +500 ml and Log it run without opening the app. Cooked it, Plan it, Plan my week and Start open the app on the right tab. Plan it opens Plan my week, because planning needs the screen.
 - If Health refuses a write while the phone is locked, the entry is saved in the app and its Health write is retried once on the next open (`HealthSync`). Logging never depends on Health.
+
+## 40. The app is called Stockfit (LARD-134, 08/12/2026)
+- The name people see is Stockfit, on the phone, Watch and widgets and in every sentence that names the app. "Larder" stays as the tab and the word for the food you keep, so "the Larder tab" and "Nothing in the larder" are unchanged.
+- The repo, targets, bundle ids, App Group, logs and stored keys keep "Larder" until the paid account, so nothing on the phones moves or resets.
+- Reminders made earlier are marked "Added by Larder", and the app finds its own reminders by that marker. The marker stays, so it never mistakes those reminders for ones the person made.
+- The icon (option A, a serif S on navy with a red bar) waits for Design's art.

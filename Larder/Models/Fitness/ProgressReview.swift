@@ -66,7 +66,7 @@ enum Recalibration {
         if actual > CalorieTarget.maximumKgPerWeek || actual > planned + tolerance {
             let raised = current + stepKcal
             return CheckIn(outcome: .raise, suggestedKcal: raised, actualKgPerWeek: actual, plannedKgPerWeek: planned,
-                           message: "Two-week check-in: you're losing faster than planned (\(comparison)). A slower pace is easier to keep up, so Larder suggests \(raised.formatted()) kcal, \(stepKcal) more.")
+                           message: "Two-week check-in: you're losing faster than planned (\(comparison)). A slower pace is easier to keep up, so Stockfit suggests \(raised.formatted()) kcal, \(stepKcal) more.")
         }
         if actual < planned - tolerance {
             let lowered = current - stepKcal
@@ -74,10 +74,10 @@ enum Recalibration {
             // but never below the floor or to a paper rate over 1 kg a week (guardrails 1 and 2).
             if lowered < floor || plannedKgPerWeek(targetKcal: lowered, maintenanceKcal: maintenanceKcal) > CalorieTarget.maximumKgPerWeek {
                 return CheckIn(outcome: .keep, suggestedKcal: current, actualKgPerWeek: actual, plannedKgPerWeek: planned,
-                               message: "Two-week check-in: progress is slower than planned (\(comparison)). Your target is already as low as Larder sets it, so it stays the same. Weekly averages can take a while to move.")
+                               message: "Two-week check-in: progress is slower than planned (\(comparison)). Your target is already as low as Stockfit sets it, so it stays the same. Weekly averages can take a while to move.")
             }
             return CheckIn(outcome: .lower, suggestedKcal: lowered, actualKgPerWeek: actual, plannedKgPerWeek: planned,
-                           message: "Two-week check-in: progress is a little slower than planned (\(comparison)). Larder suggests \(lowered.formatted()) kcal, \(stepKcal) less.")
+                           message: "Two-week check-in: progress is a little slower than planned (\(comparison)). Stockfit suggests \(lowered.formatted()) kcal, \(stepKcal) less.")
         }
         return CheckIn(outcome: .keep, suggestedKcal: current, actualKgPerWeek: actual, plannedKgPerWeek: planned,
                        message: "Two-week check-in: your target stays the same. Progress matches the plan.")

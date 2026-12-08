@@ -205,7 +205,7 @@ struct HealthWorkoutView: View {
     }
 
     private var missing: some View {
-        Text("Apple Health didn't share more for this workout. To see heart rate and distance, let Larder read them in Settings › Health › Data Access & Devices › Larder.")
+        Text("Apple Health didn't share more for this workout. To see heart rate and distance, let Stockfit read them in Settings › Health › Data Access & Devices › Stockfit.")
             .font(.dm(.footnote))
             .foregroundStyle(.muted)
     }
@@ -228,7 +228,7 @@ struct HealthWorkoutSheet: View {
                             withLarderAnimation { health.hide(workout) }
                             dismiss()
                         }
-                        .accessibilityHint("Hides this workout in Larder. It stays in Apple Health.")
+                        .accessibilityHint("Hides this workout in Stockfit. It stays in Apple Health.")
                     }
                 }
         }

@@ -127,7 +127,7 @@ struct WelcomeView: View {
 
     private var title: String {
         switch step {
-        case .hello: "Welcome to Larder"
+        case .hello: "Welcome to Stockfit"
         case .health: "Apple Health"
         case .goal: "Your goal"
         case .larder: "What's in your kitchen?"
@@ -137,11 +137,11 @@ struct WelcomeView: View {
     private var lead: String {
         switch step {
         case .hello:
-            "Larder plans your meals from what's already in your kitchen, builds the shopping list, and keeps track of your food and training. Your household shares the larder, the week and the shopping; your food log, goal and weight stay yours."
+            "Stockfit plans your meals from what's already in your kitchen, builds the shopping list, and keeps track of your food and training. Your household shares the larder, the week and the shopping; your food log, goal and weight stay yours."
         case .health:
-            "Larder reads your weight, height, age, activity and workouts so your calorie target fits you, and writes what you eat back to Health. You choose exactly what to share, and you can change it any time in the Health app."
+            "Stockfit reads your weight, height, age, activity and workouts so your calorie target fits you, and writes what you eat back to Health. You choose exactly what to share, and you can change it any time in the Health app."
         case .goal:
-            "Set a target weight and a steady pace. Larder never plans losing more than about 0.75 kg a week, and never sets a daily target below a safe minimum."
+            "Set a target weight and a steady pace. Stockfit never plans losing more than about 0.75 kg a week, and never sets a daily target below a safe minimum."
         case .larder:
             "Take a photo of the fridge or a cupboard and Claude lists what's there, ready to check. Or start with the drinks and snacks you have most weeks, so logging them is one tap."
         }

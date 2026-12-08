@@ -469,7 +469,7 @@ extension RecipeView {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint(selected ? "Clears your rating" : rating == .up ? "Plan my week will suggest it first" : "Larder won't suggest it again")
+        .accessibilityHint(selected ? "Clears your rating" : rating == .up ? "Plan my week will suggest it first" : "Stockfit won't suggest it again")
     }
 
     fileprivate func undoRecord(for entry: PlanEntry) -> CookedRecord? {

@@ -34,7 +34,7 @@ struct GlanceView: View {
                 .font(.title2)
                 .foregroundStyle(Color.accent)
                 .accessibilityHidden(true)
-            Text("Open Larder on your iPhone")
+            Text("Open Stockfit on your iPhone")
                 .font(.headline)
             Text("Today's calories and workout appear here once it has updated.")
                 .font(.footnote)

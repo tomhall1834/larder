@@ -22,7 +22,7 @@ struct OpenFoodFacts: Sendable {
     }
 
     /// Open Food Facts asks every app to identify itself. Deliberately no personal contact details.
-    static let userAgent = "Larder/0.1 (iOS; personal use)"
+    static let userAgent = "Stockfit/0.1 (iOS; personal use)"
     static let fields = "code,product_name,product_name_en,generic_name,brands,quantity,product_quantity,product_quantity_unit"
     static let nutritionFields = "code,product_name,product_name_en,generic_name,brands,serving_size,serving_quantity,nutriments"
 

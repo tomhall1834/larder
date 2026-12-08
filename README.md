@@ -1,4 +1,4 @@
-# Larder
+# Stockfit (repo: larder)
 
 A personal iPhone app for the kitchen and your health: scan the fridge and freezer, plan meals for two, build the shopping list, track what you eat against Apple Health, and follow a fitness plan.
 

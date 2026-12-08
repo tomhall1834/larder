@@ -64,7 +64,7 @@ final class HouseholdStore {
         }
         if !errors.isEmpty {
             Self.log.error("Couldn't open the household store: \(errors.joined(separator: "; "), privacy: .public)")
-            loadError = "Couldn't open your larder. Try restarting Larder."
+            loadError = "Couldn't open your larder. Try restarting Stockfit."
         }
 
         let coordinator = container.persistentStoreCoordinator

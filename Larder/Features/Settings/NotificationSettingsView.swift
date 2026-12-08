@@ -25,8 +25,8 @@ struct NotificationSettingsView: View {
                     .listRowBackground(Color.clear)
                 } footer: {
                     Text(status == .denied
-                         ? "Notifications are off for Larder in iPhone Settings."
-                         : "Larder asks once. You can change your mind in iPhone Settings.")
+                         ? "Notifications are off for Stockfit in iPhone Settings."
+                         : "Stockfit asks once. You can change your mind in iPhone Settings.")
                 }
             }
             Section {
@@ -40,7 +40,7 @@ struct NotificationSettingsView: View {
                     .frame(minHeight: 44)
                 }
             } footer: {
-                Text("Quiet from 9 pm to 7 am, and never more than \(NotificationPlanner.dailyLimit) a day. Buttons like +250 ml and Log it work without opening Larder.")
+                Text("Quiet from 9 pm to 7 am, and never more than \(NotificationPlanner.dailyLimit) a day. Buttons like +250 ml and Log it work without opening Stockfit.")
             }
             .listRowBackground(Color.surface)
         }

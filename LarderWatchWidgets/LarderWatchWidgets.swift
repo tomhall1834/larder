@@ -59,7 +59,7 @@ struct GlanceComplicationView: View {
         }
         .gaugeStyle(.accessoryCircularCapacity)
         .tint(Color.accent)
-        .accessibilityLabel(entry.current?.calorieText ?? "Open Larder on your iPhone")
+        .accessibilityLabel(entry.current?.calorieText ?? "Open Stockfit on your iPhone")
     }
 
     private var rectangular: some View {
@@ -75,7 +75,7 @@ struct GlanceComplicationView: View {
                 }
             } else {
                 Text("Larder").font(.headline).widgetAccentable()
-                Text("Open Larder on your iPhone")
+                Text("Open Stockfit on your iPhone")
                     .foregroundStyle(.secondary)
             }
         }
@@ -89,7 +89,7 @@ struct GlanceComplicationView: View {
                 Gauge(value: entry.current?.ringFraction ?? 0) { Text("kcal") }
                     .tint(Color.accent)
             }
-            .accessibilityLabel(entry.current?.calorieText ?? "Open Larder on your iPhone")
+            .accessibilityLabel(entry.current?.calorieText ?? "Open Stockfit on your iPhone")
     }
 
     /// Inline slots are narrow, so it falls back to shorter text: "860 left · Brisk walk", then "860 kcal left".
@@ -104,7 +104,7 @@ struct GlanceComplicationView: View {
                 Text(glance.calorieText ?? session ?? "Larder")
             }
         } else {
-            Text("Larder: open on iPhone")
+            Text("Stockfit: open on iPhone")
         }
     }
 

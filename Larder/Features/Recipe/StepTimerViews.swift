@@ -62,7 +62,7 @@ struct TimerTray: View {
                     rows
                 }
                 if timers.notificationsOff {
-                    Text("Notifications are off, so keep Larder open to hear the timer.")
+                    Text("Notifications are off, so keep Stockfit open to hear the timer.")
                         .font(.dm(.caption))
                         .foregroundStyle(.warntext)
                 }

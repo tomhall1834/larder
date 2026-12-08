@@ -87,7 +87,7 @@ final class ShoppingReminders {
         guard !isSyncing else { return }
         if permission == .notAsked { await requestAccess() }
         guard permission == .granted else {
-            lastMessage = "Larder can't see your reminders. Turn on Reminders for Larder in Settings."
+            lastMessage = "Stockfit can't see your reminders. Turn on Reminders for Stockfit in Settings."
             return
         }
         isSyncing = true

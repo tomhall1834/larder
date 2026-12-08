@@ -278,7 +278,7 @@ struct SessionPickerSheet: View {
     }
 
     private func askFooter(_ preferences: TrainingPreferences) -> String {
-        var text = "Search Larder's exercise library, like “kettlebell” or “core”, or tap Ask Claude for anything else, like a class at David Lloyd or a workout from another app."
+        var text = "Search Stockfit's exercise library, like “kettlebell” or “core”, or tap Ask Claude for anything else, like a class at David Lloyd or a workout from another app."
         let goal = preferences.goal.trimmingCharacters(in: .whitespacesAndNewlines)
         if !goal.isEmpty { text += " Claude also knows your goal: \(goal)." }
         return text

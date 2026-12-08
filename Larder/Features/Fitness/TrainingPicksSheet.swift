@@ -38,7 +38,7 @@ struct TrainingPicksSheet: View {
                     if let ideas {
                         Section {
                             Text(fromClaude ? "Chosen by Claude for your goal and kit."
-                                 : "From Larder's exercise library, for your goal and kit. No Claude call.")
+                                 : "From Stockfit's exercise library, for your goal and kit. No Claude call.")
                                 .font(.dm(.footnote))
                                 .foregroundStyle(.muted)
                             if !fromClaude, !loading {

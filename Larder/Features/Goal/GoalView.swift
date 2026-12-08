@@ -392,9 +392,9 @@ enum GoalText {
     static func problem(_ problem: CaloriePlan.Problem) -> String {
         switch problem {
         case .goalBelowHealthyWeight(let minimumKg):
-            "That goal is below a healthy weight for your height. Larder can plan down to \(GoalDraft.text(minimumKg)) kg."
+            "That goal is below a healthy weight for your height. Stockfit can plan down to \(GoalDraft.text(minimumKg)) kg."
         case .under18:
-            "Larder's targets are for adults. If you're under 18, talk to your GP about weight."
+            "Stockfit's targets are for adults. If you're under 18, talk to your GP about weight."
         case .outOfRange:
             "Check your numbers. Weights need to be between 30 and 300 kg, and height between 120 and 230 cm."
         }
