@@ -49,6 +49,8 @@ enum QuickAction: String, Sendable {
     case scan, addItem, cook
     case sendToReminders, addToList
     case startSession, rebuild
+    /// Not in the bar: opens the goal in Settings, its one home (LARD-137).
+    case editGoal
 
     var title: String {
         switch self {
@@ -64,6 +66,7 @@ enum QuickAction: String, Sendable {
         case .addToList: "Add item"
         case .startSession: "Start session"
         case .rebuild: "Rebuild"
+        case .editGoal: "Your goal"
         }
     }
 
@@ -79,6 +82,7 @@ enum QuickAction: String, Sendable {
         case .sendToReminders: "checklist"
         case .startSession: "figure.run"
         case .rebuild: "arrow.triangle.2.circlepath"
+        case .editGoal: "target"
         }
     }
 
@@ -96,6 +100,7 @@ enum QuickAction: String, Sendable {
         case .addToList: "Adds something to the shopping list"
         case .startSession: "Opens today's training session"
         case .rebuild: "Builds the training plan again"
+        case .editGoal: "Opens your goal in Settings"
         }
     }
 }
@@ -112,6 +117,14 @@ final class QuickActions {
     private(set) var request: Request?
 
     func send(_ action: QuickAction) { request = Request(action: action) }
+
+    /// Hands the waiting action to the screen that handles it, once. A screen that wasn't built yet
+    /// (a tab opened for the first time) takes it when it appears.
+    func take(_ actions: Set<QuickAction>) -> QuickAction? {
+        guard let request, actions.contains(request.action) else { return nil }
+        self.request = nil
+        return request.action
+    }
 }
 
 extension View {
@@ -127,9 +140,13 @@ private struct QuickActionReceiver: ViewModifier {
     let perform: (QuickAction) -> Void
 
     func body(content: Content) -> some View {
-        content.onChange(of: quick.request) { _, request in
-            if let request, actions.contains(request.action) { perform(request.action) }
-        }
+        content
+            .onChange(of: quick.request) { _, _ in
+                if let action = quick.take(actions) { perform(action) }
+            }
+            .onAppear {
+                if let action = quick.take(actions) { perform(action) }
+            }
     }
 }
 

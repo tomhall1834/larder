@@ -63,7 +63,13 @@ struct RecipeView: View {
                 if !recipe.isOutline { cookedBar.dynamicTypeSize(...DynamicTypeSize.accessibility1) }
             }
         }
-        .task { await loadFullRecipe() }
+        .task {
+            await loadFullRecipe()
+            // "Cooked it" on Today's dinner card lands here with the sheet up (LARD-137).
+            if route.startCooking, entry?.cookedAt == nil, !recipe.isOutline, cooking == nil {
+                cooking = CookingSheetItem(changes: PantryDeduction.changes(for: ingredients, pantry: store.pantry))
+            }
+        }
         .background(Color.bg)
         .navigationTitle(entry.map { "\($0.day.formatted(.dateTime.weekday(.wide))) \($0.slot.singular)" } ?? "")
         .navigationBarTitleDisplayMode(.inline)

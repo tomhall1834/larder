@@ -51,7 +51,6 @@ struct PantryView: View {
                 }
             }
             .toolbar {
-                addMenu
                 selectButton
             }
             .environment(\.editMode, .constant(selecting ? .active : .inactive))
@@ -99,11 +98,9 @@ struct PantryView: View {
                     save { try store.add(item) }
                 }
             }
+            // One Scan sheet: shelf, barcode or meal (LARD-137).
             .fullScreenCover(isPresented: sheetBinding("scan")) {
-                ScanView(location: filter ?? .fridge)
-            }
-            .sheet(isPresented: sheetBinding("barcode")) {
-                BarcodeView(location: filter ?? .cupboard)
+                ScanSheet(location: filter)
             }
             .alert("Couldn't save", isPresented: .constant(actionError != nil)) {
                 Button("OK") { actionError = nil }
@@ -313,18 +310,6 @@ struct PantryView: View {
     private func performUndo(_ note: PantryUndo) {
         save { try store.restore(note.before) }
         withAnimation { undo = nil }
-    }
-
-    private var addMenu: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
-            Menu {
-                Button("Scan fridge or cupboard", systemImage: "camera.viewfinder") { sheetRaw = "scan" }
-                Button("Scan a barcode", systemImage: "barcode.viewfinder") { sheetRaw = "barcode" }
-                Button("Add by hand", systemImage: "square.and.pencil") { sheetRaw = "add" }
-            } label: {
-                Label("Add to larder", systemImage: "plus")
-            }
-        }
     }
 
     private var emptyState: some View {

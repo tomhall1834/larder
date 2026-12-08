@@ -11,6 +11,8 @@ struct TodayPlanCard: View {
     var logged: [MealSlot: [FoodLogEntry]] = [:]
     var open: (PlanEntry) -> Void
     var swap: (MealSlot) -> Void
+    /// "Cooked it" on the dinner row (LARD-137): opens the recipe with its Cooked it sheet.
+    var cook: ((PlanEntry) -> Void)? = nil
     var openExercise: (PlannedDay) -> Void
 
     var body: some View {
@@ -72,6 +74,22 @@ struct TodayPlanCard: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            if let entry, let cook, canCook(slot, entry) {
+                Button { cook(entry) } label: {
+                    Text("Cooked it")
+                        .font(.dm(.caption).weight(.heavy))
+                        .foregroundStyle(.accenttext)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 44)
+                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentline, lineWidth: StyleC.border)
+                            .padding(.vertical, 8))
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHidden(true)
+            }
             if entry?.cookedAt == nil {
                 Button { swap(slot) } label: {
                     Image(systemName: entry == nil ? "plus" : "arrow.triangle.2.circlepath")
@@ -90,6 +108,11 @@ struct TodayPlanCard: View {
         .accessibilityHint(entry?.recipe != nil ? "Opens the recipe" : "Plans a meal")
         .accessibilityAction { if let entry, entry.recipe != nil { open(entry) } else { swap(slot) } }
         .accessibilityAction(named: entry == nil ? "Plan" : "Swap") { swap(slot) }
+        .accessibilityAction(named: "Cooked it") { if let entry, let cook, canCook(slot, entry) { cook(entry) } }
+    }
+
+    private func canCook(_ slot: MealSlot, _ entry: PlanEntry) -> Bool {
+        slot == .dinner && entry.cookedAt == nil && entry.recipe.map { !$0.isOutline } == true
     }
 
     private func loggedTitle(_ slot: MealSlot) -> String? {

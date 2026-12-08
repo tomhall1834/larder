@@ -172,7 +172,7 @@ struct FitnessView: View {
 
     private var goalCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("YOUR GOAL")
+            Text("YOUR GOAL AND PLAN")
                 .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             VStack(alignment: .leading, spacing: 12) {

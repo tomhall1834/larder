@@ -11,6 +11,8 @@ struct PlanTarget: Hashable, Identifiable {
 struct RecipeRoute: Hashable {
     var recipe: Recipe
     var planEntry: PlanEntry.ID?
+    /// Opens with the Cooked it sheet up, from Today's dinner card (LARD-137).
+    var startCooking = false
 }
 
 /// "What can I cook?": meal ideas from the pantry, for 2, oldest items first.

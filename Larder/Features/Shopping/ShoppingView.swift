@@ -152,15 +152,13 @@ struct ShoppingView: View {
                 .font(.dm(.subheadline))
                 .foregroundStyle(.muted)
             Spacer(minLength: 0)
-            optionsMenu
+            // Which Reminders list to use; the list updates from the plan by itself (LARD-137).
+            if reminders.permission == .granted, !reminders.lists.isEmpty { optionsMenu }
         }
     }
 
     private var optionsMenu: some View {
         Menu {
-            Button("Update from the plan", systemImage: "arrow.clockwise") {
-                change { try store.updateShoppingFromPlan() }
-            }
             if reminders.permission == .granted, !reminders.lists.isEmpty {
                 Picker("Reminders list", selection: Binding(
                     get: { reminders.selectedList?.id ?? "" },

@@ -65,7 +65,8 @@ private struct TodayDayView: View {
     @Query private var logged: [FoodLogEntry]
     /// Just deleted, for a few seconds' Undo (LARD-105).
     @State private var deleted: FoodLogEntry?
-    @SceneStorage("today.showingGoal") private var showingGoal = false
+    @Environment(\.openTab) private var openTab
+    @Environment(QuickActions.self) private var quickActions
     @SceneStorage("today.showingLog") private var showingLog = false
     /// Snack from the quick actions: the log sheet set to snacks (LARD-135).
     @State private var showingSnack = false
@@ -92,7 +93,7 @@ private struct TodayDayView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if sizeClass == .regular {
                         HStack(alignment: .top, spacing: 20) {
-                            VStack(alignment: .leading, spacing: 14) { ringCard; tiles; WaterCard(day: day); macros; progressLink }
+                            VStack(alignment: .leading, spacing: 14) { ringCard; tiles; WaterCard(day: day); macros }
                             VStack(alignment: .leading, spacing: 14) { todayPlan; snackCard; loggedList; note }
                         }
                     } else {
@@ -103,7 +104,6 @@ private struct TodayDayView: View {
                         todayPlan
                         snackCard
                         loggedList
-                        progressLink
                         note
                     }
                 }
@@ -121,7 +121,6 @@ private struct TodayDayView: View {
             }
             .sheet(isPresented: $showingSnack) { LogFoodView(method: .search, meal: .snack) }
             .refreshable { await health.refresh() }
-            .sheet(isPresented: $showingGoal) { GoalView() }
             .sheet(isPresented: $showingLog) { LogFoodView() }
             .sheet(item: $swapping) { target in
                 MealSwapSheet(target: target, current: PlanMoves.entry(store.plan, day: target.day, slot: target.slot))
@@ -155,6 +154,9 @@ private struct TodayDayView: View {
                               MealSlot(rawValue: entry.meal).map { ($0, entry) } }, by: \.0).mapValues { $0.map(\.1) },
                           open: { entry in if let recipe = entry.recipe { route = RecipeRoute(recipe: recipe, planEntry: entry.id) } },
                           swap: { swapping = PlanTarget(day: today, slot: $0) },
+                          cook: { entry in
+                              if let recipe = entry.recipe { route = RecipeRoute(recipe: recipe, planEntry: entry.id, startCooking: true) }
+                          },
                           openExercise: { exerciseDate = $0.date })
         }
     }
@@ -204,7 +206,7 @@ private struct TodayDayView: View {
             .padding(18)
             .styleCCard(padding: 0)
         } else {
-            Button { showingGoal = true } label: {
+            Button { openTab("settings"); quickActions.send(.editGoal) } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("SET YOUR GOAL")
                         .font(.dm(.caption).weight(.semibold))
@@ -432,38 +434,6 @@ private struct TodayDayView: View {
     }
 
     /// Progress is also on the Week tab; the design reaches it from Today too.
-    private var progressLink: some View {
-        NavigationLink {
-            ProgressScreen()
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "chart.line.uptrend.xyaxis")
-                    .font(.dm(.body).weight(.semibold))
-                    .foregroundStyle(.accenttext)
-                    .frame(width: 24)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Progress")
-                        .font(.dm(.subheadline).weight(.semibold))
-                        .foregroundStyle(.ink)
-                    Text("Weekly averages and check-ins")
-                        .font(.dm(.caption))
-                        .foregroundStyle(.muted)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.dm(.footnote).weight(.semibold))
-                    .foregroundStyle(.muted)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .styleCCard(padding: 0)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens your weekly averages")
-    }
-
     private var note: some View {
         Text(GoalText.todayNote)
             .font(.dm(.footnote))

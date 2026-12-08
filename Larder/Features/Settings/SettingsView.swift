@@ -45,6 +45,7 @@ struct SettingsView: View {
             }
             .modifier(SettingsBand(isTab: isTab))
             .sheet(isPresented: $showingGoal) { GoalView() }
+            .onQuickAction([.editGoal]) { _ in showingGoal = true }
         }
         .tint(.accent)
         .task { model.load() }
