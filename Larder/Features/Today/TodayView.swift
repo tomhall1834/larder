@@ -63,8 +63,6 @@ private struct TodayDayView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \GoalRecord.createdAt, order: .reverse) private var goals: [GoalRecord]
     @Query private var logged: [FoodLogEntry]
-    /// Just deleted, for a few seconds' Undo (LARD-105).
-    @State private var deleted: FoodLogEntry?
     @Environment(\.openTab) private var openTab
     @Environment(QuickActions.self) private var quickActions
     @SceneStorage("today.showingLog") private var showingLog = false
@@ -96,26 +94,22 @@ private struct TodayDayView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if sizeClass == .regular {
                         HStack(alignment: .top, spacing: 20) {
-                            VStack(alignment: .leading, spacing: 14) { ringCard; mealCards; snackCard }
-                            VStack(alignment: .leading, spacing: 14) { todayPlan; WaterCard(day: day); loggedList; note }
+                            VStack(alignment: .leading, spacing: 14) { ringCard; mealCards }
+                            VStack(alignment: .leading, spacing: 14) { todayPlan; WaterCard(day: day); note }
                         }
                     } else {
                         ringCard
                         mealCards
-                        snackCard
                         todayPlan
                         WaterCard(day: day)
-                        loggedList
                         note
                     }
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 8)
             }
+            .clearOfTabBars()
             .background(Color.bg)
-            .safeAreaInset(edge: .bottom) {
-                if let deleted { deletedBar(deleted).padding(.vertical, 8).background(Color.bg) }
-            }
             .titleBand("Today", subtitle: "\(day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "en_GB")))) · \(healthLine)")
             .toolbar(.hidden, for: .navigationBar)
             .onQuickAction([.logFood, .snack, .cookedIt]) { action in
@@ -174,10 +168,6 @@ private struct TodayDayView: View {
                           openExercise: { exerciseDate = $0.date },
                           showsMeals: false)
         }
-    }
-
-    private var snackCard: some View {
-        SnackCard(snacks: logged.filter { $0.meal == Meal.snack.rawValue })
     }
 
     // MARK: Ring
@@ -361,7 +351,9 @@ private struct TodayDayView: View {
                 if let recipe = entry.recipe { route = RecipeRoute(recipe: recipe, planEntry: entry.id, startCooking: true) }
             },
             log: { loggingMeal = Meal(rawValue: $0.rawValue) },
-            plan: { swapping = PlanTarget(day: today, slot: $0) })
+            plan: { swapping = PlanTarget(day: today, slot: $0) },
+            snacks: logged.filter { $0.meal == Meal.snack.rawValue },
+            logSnack: { showingSnack = true })
     }
 
     /// "Log it" on a planned meal: one portion, at the time it's tapped, written to Health too.
@@ -397,118 +389,6 @@ private struct TodayDayView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name): \(Int(eaten.rounded())) of \(target) grams")
-    }
-
-    // MARK: Logged
-
-    private var loggedList: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("LOGGED")
-                .font(.dm(.caption).weight(.semibold))
-                .foregroundStyle(.muted)
-            VStack(spacing: 0) {
-                if logged.isEmpty {
-                    Text("Nothing logged yet today. Tap Log food to add something.")
-                        .font(.dm(.subheadline))
-                        .foregroundStyle(.muted)
-                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                }
-                ForEach(logged) { entry in
-                    AdaptiveStack(spacing: 12) {
-                        if let photo = entry.photoJPEG {
-                            MealThumbnail(data: photo)
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(entry.name)
-                                .font(.dm(.subheadline).weight(.medium))
-                                .foregroundStyle(.ink)
-                            Text(entry.detail)
-                                .font(.dm(.caption))
-                                .foregroundStyle(.muted)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        // Stacked under the name at large sizes, so it needs its unit.
-                        HStack(spacing: 0) {
-                            Text(typeSize.isAccessibilitySize ? "\(entry.kcal.formatted()) kcal" : entry.kcal.formatted())
-                                .font(.dm(.subheadline).monospacedDigit().weight(.semibold))
-                                .foregroundStyle(.ink)
-                            // In sight, not only on a long press (LARD-105).
-                            Menu {
-                                entryActions(entry)
-                            } label: {
-                                Image(systemName: "ellipsis")
-                                    .font(.dm(.subheadline).weight(.semibold))
-                                    .foregroundStyle(.muted)
-                                    .frame(width: 44, height: 44)
-                                    .contentShape(.rect)
-                            }
-                            .accessibilityHidden(true)
-                        }
-                    }
-                    .frame(minHeight: 52)
-                    .padding(.vertical, typeSize.isAccessibilitySize ? 10 : 0)
-                    .contentShape(.rect)
-                    .accessibilityElement(children: .combine)
-                    .contextMenu { entryActions(entry) }
-                    .accessibilityAction(named: "Delete") { delete(entry) }
-                    if entry.id != logged.last?.id { Divider().overlay(Color.linesoft) }
-                }
-            }
-            .padding(.horizontal, 14)
-            .styleCCard(padding: 0)
-        }
-    }
-
-    @ViewBuilder
-    private func entryActions(_ entry: FoodLogEntry) -> some View {
-        if entry.source != UsualBook.logSource {
-            Button("Save as a usual", systemImage: "star") { saveAsUsual(entry) }
-        }
-        Button("Delete", systemImage: "trash", role: .destructive) { delete(entry) }
-    }
-
-    /// "Deleted Weetabix · Undo", for a few seconds after a delete.
-    private func deletedBar(_ entry: FoodLogEntry) -> some View {
-        HStack {
-            Text("Deleted \(entry.name).")
-                .font(.dm(.subheadline))
-                .foregroundStyle(.ink)
-                .lineLimit(2)
-            Spacer()
-            Button("Undo") { undoDelete() }
-                .font(.dm(.subheadline).weight(.semibold))
-                .frame(minHeight: 44)
-        }
-        .padding(.horizontal, 14)
-        .background(Color.accenttint, in: .rect(cornerRadius: StyleC.radius))
-        .padding(.horizontal, 20)
-        .task(id: ObjectIdentifier(entry)) {
-            try? await Task.sleep(for: .seconds(8))
-            if deleted === entry { deleted = nil }
-        }
-    }
-
-    private func undoDelete() {
-        guard let entry = deleted else { return }
-        deleted = nil
-        context.insert(entry)
-        do { try context.save() } catch { context.rollback(); return }
-        Task { _ = await health.save(entry) }
-    }
-
-    private func saveAsUsual(_ entry: FoodLogEntry) {
-        let usuals = (try? context.fetch(FetchDescriptor<Usual>())) ?? []
-        if let usual = UsualBook.save(entry: entry, into: usuals) { context.insert(usual) }
-        try? context.save()
-    }
-
-    private func delete(_ entry: FoodLogEntry) {
-        let healthID = entry.healthID
-        let copy = entry.copy()
-        withLarderAnimation { context.delete(entry) }
-        do { try context.save() } catch { context.rollback(); return }
-        deleted = copy
-        Task { await health.remove(healthID: healthID) }
     }
 
     /// Progress is also on the Week tab; the design reaches it from Today too.
@@ -549,7 +429,7 @@ private struct TodayDayView: View {
 }
 
 /// The meal photo on a logged row (LA-6), decoded small and off the main thread.
-private struct MealThumbnail: View {
+struct MealThumbnail: View {
     let data: Data
     @State private var image: UIImage?
 

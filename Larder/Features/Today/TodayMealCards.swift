@@ -31,10 +31,14 @@ struct TodayMealCards: View {
     var cook: (PlanEntry) -> Void
     var log: (MealSlot) -> Void
     var plan: (MealSlot) -> Void
+    /// Today's snacks and drinks, as a fourth card (Tommy, 08/12).
+    var snacks: [FoodLogEntry] = []
+    var logSnack: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 8) {
             ForEach(MealSlot.allCases) { slot in card(slot) }
+            snackCard
         }
     }
 
@@ -44,7 +48,8 @@ struct TodayMealCards: View {
         let action = MealCardAction.choose(slot: slot, entry: entry, loggedCount: eaten.count)
         return HStack(spacing: 12) {
             Button {
-                if let entry, entry.recipe != nil { open(entry) } else if eaten.isEmpty { plan(slot) } else { log(slot) }
+                // Something logged: tap to add another (Tommy, 08/12).
+                if !eaten.isEmpty { log(slot) } else if let entry, entry.recipe != nil { open(entry) } else { plan(slot) }
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: slot.symbol)
@@ -91,10 +96,7 @@ struct TodayMealCards: View {
     private func actionView(_ action: MealCardAction, slot: MealSlot, entry: PlanEntry?) -> some View {
         switch action {
         case .logged:
-            Label("Logged", systemImage: "checkmark")
-                .font(.dm(.caption).weight(.bold))
-                .foregroundStyle(.accenttext)
-                .labelStyle(.titleAndIcon)
+            loggedButton { log(slot) }
         case .cookedIt, .logIt, .log:
             Button { perform(action, slot: slot, entry: entry) } label: {
                 Text(actionName(action))
@@ -110,6 +112,75 @@ struct TodayMealCards: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    private func loggedButton(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label("Logged", systemImage: "checkmark")
+                .font(.dm(.caption).weight(.bold))
+                .foregroundStyle(.accenttext)
+                .labelStyle(.titleAndIcon)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Snacks and drinks: what's logged today, and Log for anything else. The one-tap usuals
+    /// are in Log food.
+    private var snackCard: some View {
+        HStack(spacing: 12) {
+            Button(action: logSnack) {
+                HStack(spacing: 12) {
+                    Image(systemName: "cup.and.saucer")
+                        .font(.dm(.body))
+                        .foregroundStyle(.accenttext)
+                        .frame(width: 40, height: 40)
+                        .background(Color.accenttint, in: .rect(cornerRadius: 6))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("SNACKS & DRINKS")
+                            .font(.dm(.caption).weight(.bold))
+                            .foregroundStyle(.muted)
+                        Text(snacks.isEmpty ? "Nothing yet" : UsualBook.comboName(snacks.map(\.name)))
+                            .font(.dm(.subheadline).weight(.semibold))
+                            .foregroundStyle(snacks.isEmpty ? Color.muted : Color.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(snacks.map(\.loggedAt).max().map { "Logged \($0.formatted(date: .omitted, time: .shortened)) · tap to add more" }
+                             ?? "Coffees, fruit, a biscuit")
+                            .font(.dm(.caption))
+                            .foregroundStyle(.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            VStack(alignment: .trailing, spacing: 4) {
+                if !snacks.isEmpty {
+                    Text(snacks.reduce(0) { $0 + $1.kcal }.formatted())
+                        .font(.dm(.subheadline).weight(.bold).monospacedDigit())
+                        .foregroundStyle(.ink)
+                    loggedButton(logSnack)
+                } else {
+                    Button(action: logSnack) {
+                        Text("Log")
+                            .font(.dm(.caption).weight(.heavy))
+                            .foregroundStyle(.accenttext)
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 30)
+                            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentline, lineWidth: StyleC.border))
+                            .frame(minHeight: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(12)
+        .styleCCard(padding: 0)
+        .accessibilityElement(children: .combine)
+        .accessibilityAction(named: snacks.isEmpty ? "Log" : "Log more", logSnack)
     }
 
     private func actionName(_ action: MealCardAction) -> String {
@@ -135,7 +206,7 @@ struct TodayMealCards: View {
 
     private func detail(_ entry: PlanEntry?, _ eaten: [FoodLogEntry]) -> String? {
         if let last = eaten.map(\.loggedAt).max() {
-            return "Logged \(last.formatted(date: .omitted, time: .shortened))"
+            return "Logged \(last.formatted(date: .omitted, time: .shortened)) · tap to add more"
         }
         guard let entry, let recipe = entry.recipe else { return "Tap to plan, or log what you had" }
         if recipe.isOutline { return writing.contains(recipe.id) ? "Writing the recipe…" : recipe.timeAndKcal }

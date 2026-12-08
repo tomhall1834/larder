@@ -60,3 +60,59 @@ import Testing
         #expect(LoggedFoodLarder.items(usual).isEmpty)
     }
 }
+
+/// Logged today groups the same thing logged more than once (Tommy, 08/12).
+@Suite struct LoggedGroupsTests {
+    private func entry(_ name: String, _ kcal: Int, minutes: Double, amount: String? = nil) -> FoodLogEntry {
+        let entry = FoodLogEntry(name: name, kcal: kcal, loggedAt: Date(timeIntervalSince1970: minutes * 60))
+        entry.amount = amount
+        return entry
+    }
+
+    @Test func theSameThingIsOneGroupInTheOrderFirstLogged() {
+        let groups = LoggedGroups.group([entry("Flat white", 110, minutes: 30), entry("Banana", 105, minutes: 10),
+                                         entry("flat white", 110, minutes: 5)])
+        #expect(groups.map(\.count) == [2, 1])
+        #expect(groups.first?.first?.name == "flat white")
+    }
+
+    @Test func aDifferentAmountOrPhotoEstimateStaysApart() {
+        let photo = entry("Flat white", 110, minutes: 3)
+        photo.confidence = "high"
+        let groups = LoggedGroups.group([entry("Flat white", 110, minutes: 1, amount: "1 portion"),
+                                         entry("Flat white", 110, minutes: 2, amount: "2 portions"), photo])
+        #expect(groups.count == 3)
+    }
+}
+
+/// + and − in Log food change the larder only when the thing is in it (Tommy, 08/12).
+@Suite struct LoggedPlusMinusLarderTests {
+    private let yoghurt = PantryItem(name: "Greek yoghurt", location: .fridge, quantity: 500, unit: .g)
+    private let bananas = PantryItem(name: "Bananas", location: .cupboard, quantity: 4)
+
+    private func entry(_ name: String, amount: String, source: String = UsualBook.logSource) -> FoodLogEntry {
+        let entry = FoodLogEntry(name: name, kcal: 100, source: source)
+        entry.amount = amount
+        return entry
+    }
+
+    @Test func oneMoreTakesItOnlyWhenItsIn() throws {
+        let item = try #require(LoggedFoodLarder.item(entry("Greek yoghurt", amount: "150 g")))
+        #expect(LoggedFoodLarder.oneMore(item, pantry: [yoghurt, bananas]).first?.action == .reduce(to: 350))
+        let crisps = try #require(LoggedFoodLarder.item(entry("Crisps", amount: "25 g")))
+        #expect(LoggedFoodLarder.oneMore(crisps, pantry: [yoghurt, bananas]).isEmpty)
+    }
+
+    @Test func oneFewerPutsItBack() throws {
+        let item = try #require(LoggedFoodLarder.item(entry("Banana", amount: "1 portion")))
+        #expect(LoggedFoodLarder.putBack(item, pantry: [bananas])?.quantity == 5)
+        #expect(LoggedFoodLarder.putBack(item, pantry: [yoghurt]) == nil)
+    }
+
+    @Test func mealsAndEstimatesAreLeftAlone() {
+        #expect(LoggedFoodLarder.item(entry("Chicken pie", amount: "1 portion", source: "Recipe")) == nil)
+        let estimate = entry("Greek yoghurt", amount: "150 g", source: "Search")
+        estimate.confidence = "high"
+        #expect(LoggedFoodLarder.item(estimate) == nil)
+    }
+}

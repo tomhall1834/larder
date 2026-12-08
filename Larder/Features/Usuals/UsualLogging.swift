@@ -8,8 +8,9 @@ enum UsualLogging {
 
     @discardableResult
     static func log(_ usual: Usual, meal: Meal, context: ModelContext, health: HealthModel,
-                    at date: Date = .now) throws(Failure) -> [FoodLogEntry] {
-        let entries = UsualBook.entries(for: usual, meal: meal, at: date)
+                    at date: Date = .now, count: Int = 1) throws(Failure) -> [FoodLogEntry] {
+        // One entry each, so Log food can group them and take one back (Tommy, 08/12).
+        let entries = (0..<max(1, count)).flatMap { _ in UsualBook.entries(for: usual, meal: meal, at: date) }
         entries.forEach(context.insert)
         UsualBook.markLogged(usual, at: date)
         do {
@@ -27,8 +28,13 @@ enum UsualLogging {
     /// Takes what a usual used out of the larder, where the amounts compare (a 150 g pot from a
     /// 500 g tub). Returns the items as they were, for Undo. Nothing changes if nothing matches.
     @discardableResult
-    static func takeFromLarder(_ usual: Usual, store: HouseholdStore) -> [PantryItem] {
-        let changes = LoggedFoodLarder.changes(for: LoggedFoodLarder.items(usual), pantry: store.pantry)
+    static func takeFromLarder(_ usual: Usual, store: HouseholdStore, count: Int = 1) -> [PantryItem] {
+        let items = LoggedFoodLarder.items(usual).map { item in
+            var item = item
+            item.quantity *= Double(max(1, count))
+            return item
+        }
+        let changes = LoggedFoodLarder.changes(for: items, pantry: store.pantry)
             .filter { !$0.needsCheck && $0.action != .keep }
         guard !changes.isEmpty, (try? store.cooked(changes: changes, planEntry: nil)) != nil else { return [] }
         return changes.map(\.item)

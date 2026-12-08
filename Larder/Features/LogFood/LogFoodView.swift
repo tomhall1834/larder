@@ -24,6 +24,8 @@ struct LogFoodView: View {
     @State private var saveAsUsual = false
     /// What this takes out of the larder, if it's in there (Tommy, 08/12).
     @State private var larderChanges: [PantryChange] = []
+    /// The usual tapped, while asking how many.
+    @State private var askingCount: Usual?
     @Query private var usuals: [Usual]
     @FocusState private var focus: Field?
 
@@ -46,6 +48,7 @@ struct LogFoodView: View {
                 Group {
                     if sizeClass == .regular {
                         VStack(alignment: .leading, spacing: 16) {
+                            LoggedMealSection(meal: meal)
                             usualChips
                             HStack(alignment: .top, spacing: 24) {
                                 VStack(alignment: .leading, spacing: 16) { methods; panel }
@@ -60,7 +63,10 @@ struct LogFoodView: View {
                         }
                     } else {
                         VStack(alignment: .leading, spacing: 16) {
-                            if model.draft == nil { usualChips }
+                            if model.draft == nil {
+                                LoggedMealSection(meal: meal)
+                                usualChips
+                            }
                             methods
                             basketList
                             if model.draft == nil { panel }
@@ -123,6 +129,9 @@ struct LogFoodView: View {
             CameraPicker { image in model.estimate(image) }
                 .ignoresSafeArea()
         }
+        .sheet(item: $askingCount) { usual in
+            UsualQuantitySheet(usual: usual, meal: meal) { count in log(usual, count: count) }
+        }
         .alert("Couldn't log that", isPresented: .constant(saveError != nil)) {
             Button("OK") { saveError = nil }
         } message: {
@@ -134,11 +143,12 @@ struct LogFoodView: View {
 
     @ViewBuilder
     private var usualChips: some View {
-        let chips = UsualBook.chips(usuals)
+        // Every usual, most used first (Tommy, 08/12: four wasn't enough).
+        let chips = UsualBook.chips(usuals, limit: .max)
         if !chips.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 AdaptiveStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text("YOUR USUALS · ONE TAP")
+                    Text("YOUR USUALS")
                         .font(.dm(.caption).weight(.semibold))
                         .tracking(0.5)
                         .foregroundStyle(.muted)
@@ -153,7 +163,7 @@ struct LogFoodView: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(FlowLayout(spacing: 8))
                 layout {
                     ForEach(chips) { usual in
-                        UsualChip(usual: usual) { log(usual) }
+                        UsualChip(usual: usual) { askingCount = usual }
                     }
                 }
             }
@@ -770,11 +780,12 @@ struct LogFoodView: View {
         onLogged?()
     }
 
-    private func log(_ usual: Usual) {
+    /// Stays open, so the new line shows under Logged today.
+    private func log(_ usual: Usual, count: Int) {
         do throws(UsualLogging.Failure) {
-            try UsualLogging.log(usual, meal: meal, context: context, health: health)
-            UsualLogging.takeFromLarder(usual, store: store)
-            dismiss()
+            try UsualLogging.log(usual, meal: meal, context: context, health: health, count: count)
+            UsualLogging.takeFromLarder(usual, store: store, count: count)
+            Feedback.play(.tick)
         } catch {
             saveError = "It wasn't saved. Please try again."
         }

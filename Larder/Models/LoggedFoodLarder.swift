@@ -55,6 +55,32 @@ enum LoggedFoodLarder {
         }
     }
 
+    /// Sources whose entries are a thing from the cupboard, not a cooked or planned meal.
+    static let itemSources: Set<String> = [UsualBook.logSource, "Search", "Barcode"]
+
+    /// A logged entry as an item, for + and − in Log food. Nil for meals, photos and estimates.
+    static func item(_ entry: FoodLogEntry) -> Item? {
+        guard itemSources.contains(entry.source), entry.confidence == nil, entry.photoJPEG == nil,
+              let (quantity, unit) = amount(entry.amount ?? "1 portion") else { return nil }
+        return Item(name: entry.name, quantity: quantity, unit: unit)
+    }
+
+    /// What one more takes from the larder: only if it's in, and only amounts that compare.
+    /// Snacks are often bought out, so nothing found means nothing changes.
+    static func oneMore(_ item: Item, pantry: [PantryItem]) -> [PantryChange] {
+        changes(for: [item], pantry: pantry).filter { !$0.needsCheck && $0.action != .keep }
+    }
+
+    /// One fewer puts the amount back on what it matches, if that's still in the larder.
+    static func putBack(_ item: Item, pantry: [PantryItem]) -> PantryItem? {
+        guard let match = match(item, in: pantry.filter { !$0.isStaple }) else { return nil }
+        let unit = item.unit == "portion" && match.unit == .count ? "count" : item.unit
+        guard let amount = PantryUnits.convert(item.quantity, from: unit, to: match.unit) else { return nil }
+        var updated = match
+        updated.quantity += amount
+        return updated
+    }
+
     static func amount(_ text: String) -> (Double, String)? {
         let fractions: [Character: Double] = ["½": 0.5, "¼": 0.25, "¾": 0.75]
         let words = text.lowercased().split(separator: " ")

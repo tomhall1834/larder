@@ -58,6 +58,7 @@ struct FitnessView: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 8)
             }
+            .clearOfTabBars()
             .background(Color.bg)
             .scrollDismissesKeyboard(.interactively)
             .titleBand("Fitness", subtitle: "Week \(TrainingPlanner.weekNumber(planStart: record?.startDate ?? .now, on: .now)) · \(saved.sessions) sessions a week")
