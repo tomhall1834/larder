@@ -98,6 +98,44 @@ final class LarderNotifications: NSObject {
         }
     }
 
+    /// For trying the buttons (Settings, Notifications, DEBUG): one of each kind, ten seconds apart,
+    /// using today's plan and the larder where it can. Ignores quiet hours and the daily limit, and
+    /// uses its own identifiers, so rescheduling when the phone locks doesn't remove them.
+    func sendTests(now: Date = .now) async -> Int {
+        guard let household else { return 0 }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        var notes: [(NotificationKind, NotificationCategory, String, String, [String: String])] = [
+            (.water, .water, "Water", "You're 750 ml behind. A glass now?", [:]),
+        ]
+        let meal = household.plan.filter { $0.recipe != nil && $0.cookedAt == nil && $0.day >= today }
+            .min { ($0.day, MealSlot.allCases.firstIndex(of: $0.slot) ?? 0) < ($1.day, MealSlot.allCases.firstIndex(of: $1.slot) ?? 0) }
+        if let meal, let recipe = meal.recipe {
+            notes.append((.meal, recipe.isOutline ? .meal : .dinner, "\(meal.slot.singular.capitalized): \(recipe.title)",
+                          "Planned and not logged yet.", ["entry": meal.id.uuidString, "slot": meal.slot.rawValue]))
+        } else {
+            notes.append((.meal, .mealNoLog, "Dinner: nothing planned", "Plan a meal to try Log it.", [:]))
+        }
+        let useUp = PantrySorting.sorted(household.pantry.filter { !$0.isStaple }).first?.name ?? "Chicken thighs"
+        notes.append((.useBy, .useBy, "Use by tomorrow", "\(useUp). Plan it into a meal?", [:]))
+        notes.append((.planWeek, .planWeek, "Plan next week", "Plan my week drafts the meals for you to check.", [:]))
+        notes.append((.training, .training, "Today: a 30 minute walk", "Test notification.", [:]))
+
+        let center = UNUserNotificationCenter.current()
+        for (index, note) in notes.enumerated() {
+            let content = UNMutableNotificationContent()
+            content.title = note.2
+            content.body = note.3
+            content.categoryIdentifier = note.1.rawValue
+            content.userInfo = note.4.merging(["kind": note.0.rawValue]) { a, _ in a }
+            content.sound = .default
+            let request = UNNotificationRequest(identifier: "stockfit-test.\(index)", content: content,
+                                                trigger: UNTimeIntervalNotificationTrigger(timeInterval: Double(10 + index * 10), repeats: false))
+            try? await center.add(request)
+        }
+        return notes.count
+    }
+
     /// Asks once, from Settings or a toggle. True if notifications can be shown.
     @discardableResult
     func requestPermission() async -> Bool {

@@ -6,6 +6,7 @@ import UserNotifications
 struct NotificationSettingsView: View {
     @State private var status: UNAuthorizationStatus = .notDetermined
     @State private var enabled = NotificationKind.enabled()
+    @State private var testsSent: Int?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
 
@@ -40,9 +41,25 @@ struct NotificationSettingsView: View {
                     .frame(minHeight: 44)
                 }
             } footer: {
-                Text("Quiet from 9 pm to 7 am, and never more than \(NotificationPlanner.dailyLimit) a day. Buttons like +250 ml and Log it work without opening Stockfit.")
+                Text("Quiet from 9 pm to 7 am, and never more than \(NotificationPlanner.dailyLimit) a day. +250 ml works without opening Stockfit; Log it opens the meal so the larder is updated too.")
             }
             .listRowBackground(Color.surface)
+            #if DEBUG
+            Section {
+                Button(testsSent.map { "\($0) on the way. Lock your phone now." } ?? "Send one of each now") {
+                    Task {
+                        if status != .authorized { await LarderNotifications.shared.requestPermission(); await load() }
+                        testsSent = await LarderNotifications.shared.sendTests()
+                    }
+                }
+                .frame(minHeight: 44)
+            } header: {
+                Text("Try them")
+            } footer: {
+                Text("The first arrives in 10 seconds, then one every 10 seconds. Lock the phone and press and hold each one to try its buttons.")
+            }
+            .listRowBackground(Color.surface)
+            #endif
         }
         .scrollContentBackground(.hidden)
         .background(Color.bg)
