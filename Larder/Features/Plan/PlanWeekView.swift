@@ -571,8 +571,8 @@ private struct DraftDayCard: View {
         VStack(alignment: .leading, spacing: 4) {
             FlowLayout(spacing: 6) {
                 Text("Buy:")
-                    .font(.dm(.subheadline))
-                    .foregroundStyle(Color.dangertext)
+                    .font(.dm(.subheadline).weight(.bold))
+                    .foregroundStyle(Color.accenttext)
                     .frame(minHeight: 36)
                 ForEach(names, id: \.self) { name in
                     Menu {
