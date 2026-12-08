@@ -33,7 +33,7 @@ struct RecipeBookView: View {
                 Text(RecipeBookText.summary(total: all.count, added: store.bookAdded.count))
             }
             if let message {
-                Section { Label(message, systemImage: "sparkles").font(.subheadline).foregroundStyle(.ink2) }
+                Section { Label(message, systemImage: "sparkles").font(.dm(.subheadline)).foregroundStyle(.ink2) }
             }
             Section {
                 ForEach(shown) { recipe in
@@ -91,11 +91,11 @@ struct RecipeBookView: View {
 
     private func row(_ recipe: Recipe) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(recipe.title).font(.headline).foregroundStyle(.ink)
-            if let pitch = recipe.pitch { Text(pitch).font(.subheadline).foregroundStyle(.ink2) }
+            Text(recipe.title).font(.dm(.headline)).foregroundStyle(.ink)
+            if let pitch = recipe.pitch { Text(pitch).font(.dm(.subheadline)).foregroundStyle(.ink2) }
             Text([recipe.timeAndKcal, recipe.isOutline ? "Recipe written when you plan it" : nil]
                 .compactMap { $0 }.joined(separator: " · "))
-                .font(.caption)
+                .font(.dm(.caption))
                 .foregroundStyle(.muted)
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

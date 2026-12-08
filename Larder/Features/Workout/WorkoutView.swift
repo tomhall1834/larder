@@ -52,11 +52,11 @@ struct WorkoutView: View {
                 .font(.larderTitle)
                 .foregroundStyle(.ink)
             Text(detailLine)
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.muted)
             if let note = day.custom?.note {
                 Label(note, systemImage: "sparkles")
-                    .font(.footnote)
+                    .font(.dm(.footnote))
                     .foregroundStyle(.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
@@ -94,35 +94,35 @@ struct WorkoutView: View {
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
                 .frame(height: 170)
-                .background(Color.seg, in: .rect(cornerRadius: 12))
+                .background(Color.seg, in: .rect(cornerRadius: StyleC.radius))
                 .overlay(alignment: .bottomTrailing) {
                     Text(exercise.move == .other ? "No diagram for this one" : reduceMotion ? "Still · Reduce Motion is on" : "Animated · loops")
-                        .font(.caption2)
+                        .font(.dm(.caption2))
                         .foregroundStyle(.muted)
                         .padding(8)
                 }
                 .id(exercise.id)
             HStack(alignment: .firstTextBaseline) {
                 Text(exercise.name)
-                    .font(.system(.title3, design: .rounded, weight: .heavy))
+                    .font(.serif(.title3))
                     .foregroundStyle(.ink)
                 Spacer()
                 Text(exercise.dose)
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .font(.dm(.subheadline).weight(.semibold).monospacedDigit())
                     .foregroundStyle(.ink)
             }
             Text(exercise.howTo)
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.ink2)
                 .fixedSize(horizontal: false, vertical: true)
             if exercises.count > 1 {
                 Text("Rest about \(SessionContent.restBetweenSets) seconds between sets.")
-                    .font(.caption)
+                    .font(.dm(.caption))
                     .foregroundStyle(.muted)
             }
         }
         .padding(14)
-        .background(Color.surface, in: .rect(cornerRadius: 18))
+        .styleCCard(padding: 0)
     }
 
     private var list: some View {
@@ -131,13 +131,13 @@ struct WorkoutView: View {
                 Button { withAnimation(.snappy) { current = index } } label: {
                     HStack(spacing: 10) {
                         Text("\(index + 1)")
-                            .font(.caption.weight(.semibold))
+                            .font(.dm(.caption).weight(.semibold))
                             .foregroundStyle(Color.onaccent)
                             .frame(width: 22, height: 22)
                             .background(index == current ? Color.accent : Color.linestrong, in: .circle)
-                        Text(item.name).font(.subheadline).foregroundStyle(.ink)
+                        Text(item.name).font(.dm(.subheadline)).foregroundStyle(.ink)
                         Spacer()
-                        Text(item.dose).font(.subheadline.monospacedDigit()).foregroundStyle(.muted)
+                        Text(item.dose).font(.dm(.subheadline).monospacedDigit()).foregroundStyle(.muted)
                     }
                     .frame(minHeight: 44)
                     .contentShape(.rect)
@@ -148,7 +148,7 @@ struct WorkoutView: View {
             }
         }
         .padding(.horizontal, 14)
-        .background(Color.surface, in: .rect(cornerRadius: 14))
+        .styleCCard(padding: 0)
     }
 
     @ViewBuilder
@@ -156,13 +156,13 @@ struct WorkoutView: View {
         if !day.kind.isRest {
             if isDone && !isMarked {
                 Label("Recorded in Apple Health", systemImage: "checkmark.circle.fill")
-                    .font(.subheadline.weight(.medium))
+                    .font(.dm(.subheadline).weight(.medium))
                     .foregroundStyle(.accenttext)
             } else {
                 Button { setMarked(!isMarked) } label: {
                     Label(isMarked ? "Marked as done" : "Mark as done",
                           systemImage: isMarked ? "checkmark.circle.fill" : "circle")
-                        .font(.subheadline.weight(.medium))
+                        .font(.dm(.subheadline).weight(.medium))
                         .foregroundStyle(.accenttext)
                         .frame(minHeight: 44)
                 }
@@ -178,12 +178,12 @@ struct WorkoutView: View {
             HStack(spacing: 10) {
                 Button(action: openFitness) {
                     Text("Open Fitness+")
-                        .font(.body.weight(.semibold))
+                        .font(.dm(.body).weight(.semibold))
                         .foregroundStyle(watchPlan == nil ? Color.onaccent : Color.ink)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(watchPlan == nil ? Color.accent : Color.clear, in: .rect(cornerRadius: 14))
+                        .background(watchPlan == nil ? Color.accent : Color.clear, in: .rect(cornerRadius: StyleC.radius))
                         .overlay {
-                            if watchPlan != nil { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.ink) }
+                            if watchPlan != nil { RoundedRectangle(cornerRadius: StyleC.radius).strokeBorder(Color.ink) }
                         }
                 }
                 .buttonStyle(.plain)
@@ -191,10 +191,10 @@ struct WorkoutView: View {
                 if watchPlan != nil {
                     Button { showingWatch = true } label: {
                         Text("Start on Watch")
-                            .font(.body.weight(.semibold))
+                            .font(.dm(.body).weight(.semibold))
                             .foregroundStyle(Color.onaccent)
                             .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(Color.accent, in: .rect(cornerRadius: 14))
+                            .background(Color.accent, in: .rect(cornerRadius: StyleC.radius))
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("Sends this workout to the Workout app on your Apple Watch")

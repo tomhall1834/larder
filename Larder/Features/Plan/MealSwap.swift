@@ -128,7 +128,7 @@ struct MealSwapSheet: View {
                     Section {
                         Button { logging = true } label: {
                             Label("Log what you're having", systemImage: "magnifyingglass")
-                                .font(.body.weight(.semibold))
+                                .font(.dm(.body).weight(.semibold))
                                 .foregroundStyle(.accenttext)
                                 .frame(minHeight: 44)
                         }
@@ -147,7 +147,7 @@ struct MealSwapSheet: View {
                             Button("Meals with \(picked.count == 1 ? picked[0].lowercased() : "these")", systemImage: "fork.knife") {
                                 usePicked()
                             }
-                            .font(.body.weight(.semibold))
+                            .font(.dm(.body).weight(.semibold))
                             .foregroundStyle(.accenttext)
                             .frame(minHeight: 44)
                             .disabled(loading)
@@ -181,7 +181,7 @@ struct MealSwapSheet: View {
                         }
                     }
                     if let error {
-                        Text(error).font(.subheadline).foregroundStyle(.dangertext)
+                        Text(error).font(.dm(.subheadline)).foregroundStyle(.dangertext)
                     }
                 } header: {
                     if let asked { Text("For “\(asked)”") } else if !fresh.isEmpty { Text("New ideas") }
@@ -234,7 +234,7 @@ struct MealSwapSheet: View {
                 .accessibilityLabel("What do you fancy?")
             if !wish.trimmingCharacters(in: .whitespaces).isEmpty {
                 Button("Ask", action: ask)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     .foregroundStyle(.accenttext)
                     .buttonStyle(.borderless)
                     .frame(minWidth: 44, minHeight: 44)
@@ -284,13 +284,13 @@ struct MealSwapSheet: View {
         Button { pick(recipe) } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(recipe.title)
-                    .font(.headline)
+                    .font(.dm(.headline))
                     .foregroundStyle(.ink)
                 if let pitch = recipe.pitch {
-                    Text(pitch).font(.subheadline).foregroundStyle(.ink2)
+                    Text(pitch).font(.dm(.subheadline)).foregroundStyle(.ink2)
                 }
                 Text(reason + (recipe.timeAndKcal.map { " · " + $0 } ?? ""))
-                    .font(.caption)
+                    .font(.dm(.caption))
                     .foregroundStyle(.muted)
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

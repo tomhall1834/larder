@@ -123,7 +123,9 @@ import Testing
         #expect(RootView.tab(for: "kitchen") == "today")
         #expect(RootView.tab(for: "plan") == "week")
         #expect(RootView.tab(for: "train") == "fitness")
-        #expect(RootView.tab(for: "shop") == "shop")
+        // Shop lives inside Larder since LARD-135.
+        #expect(RootView.tab(for: "shop") == "larder")
+        #expect(RootView.tab(for: "settings") == "settings")
         #expect(RootView.tab(for: "nonsense") == "today")
     }
 }

@@ -39,7 +39,7 @@ struct TrainingPicksSheet: View {
                         Section {
                             Text(fromClaude ? "Chosen by Claude for your goal and kit."
                                  : "From Larder's exercise library, for your goal and kit. No Claude call.")
-                                .font(.footnote)
+                                .font(.dm(.footnote))
                                 .foregroundStyle(.muted)
                             if !fromClaude, !loading {
                                 Button("Ask Claude instead", systemImage: "sparkles") { load(schedule) }
@@ -47,7 +47,7 @@ struct TrainingPicksSheet: View {
                             }
                         }
                         if let note = ideas.note {
-                            Section { Label(note, systemImage: "sparkles").font(.subheadline).foregroundStyle(.ink2) }
+                            Section { Label(note, systemImage: "sparkles").font(.dm(.subheadline)).foregroundStyle(.ink2) }
                         }
                         ForEach(days, id: \.date) { day in
                             if let session = ideas.sessions(on: day.date).first {
@@ -65,10 +65,10 @@ struct TrainingPicksSheet: View {
                     if let ideas {
                         Button { use(ideas) } label: {
                             Text("Use these")
-                                .font(.body.weight(.semibold))
+                                .font(.dm(.body).weight(.semibold))
                                 .foregroundStyle(Color.onaccent)
                                 .frame(maxWidth: .infinity, minHeight: 50)
-                                .background(Color.accent, in: .rect(cornerRadius: 14))
+                                .background(Color.accent, in: .rect(cornerRadius: StyleC.radius))
                                 .contentShape(.rect)
                         }
                         .buttonStyle(.plain)

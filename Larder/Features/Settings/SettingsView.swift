@@ -9,9 +9,13 @@ struct SettingsView: View {
     @AppStorage(Feedback.soundsKey) private var soundsOn = true
     private let spendLedger: ClaudeSpendLedger
     @Environment(\.dismiss) private var dismiss
+    @State private var showingGoal = false
+    /// In the Settings tab (LARD-135) there's no Done button, and the title is on the band.
+    private let isTab: Bool
 
     init(model: SettingsModel = SettingsModel(), household: HouseholdModel = HouseholdModel(),
-         spendLedger: ClaudeSpendLedger = .shared) {
+         spendLedger: ClaudeSpendLedger = .shared, isTab: Bool = false) {
+        self.isTab = isTab
         _model = State(initialValue: model)
         _household = State(initialValue: household)
         self.spendLedger = spendLedger
@@ -20,6 +24,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                goalSection
                 apiKeySection
                 spendSection
                 householdSection
@@ -30,14 +35,35 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(Color.bg)
             .navigationTitle("Settings")
+            .toolbar(isTab ? .hidden : .automatic, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                if !isTab {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
                 }
             }
+            .modifier(SettingsBand(isTab: isTab))
+            .sheet(isPresented: $showingGoal) { GoalView() }
         }
         .tint(.accent)
         .task { model.load() }
+    }
+
+    // MARK: Goal
+
+    /// The goal used to open from Today's header (LARD-135).
+    private var goalSection: some View {
+        Section {
+            Button { showingGoal = true } label: {
+                Label("Your goal and body", systemImage: "target")
+                    .frame(minHeight: 44)
+            }
+        } header: {
+            Text("Goal")
+        } footer: {
+            Text("Goal weight, how fast, and the numbers your daily target comes from.")
+        }
     }
 
     // MARK: Claude API key
@@ -89,7 +115,7 @@ struct SettingsView: View {
 
             if let error = model.errorMessage {
                 Text(error)
-                    .font(.footnote)
+                    .font(.dm(.footnote))
                     .foregroundStyle(.dangertext)
             }
         } header: {
@@ -126,7 +152,7 @@ struct SettingsView: View {
 
             ForEach(ClaudeSpend.Kind.allCases, id: \.self) { kind in
                 LabeledContent(kind.title, value: ClaudeSpend.format(byKind[kind] ?? 0))
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.muted)
             }
 
@@ -136,7 +162,7 @@ struct SettingsView: View {
                                value: reused.dollars > 0
                                 ? "\(reused.count)× · about \(ClaudeSpend.format(reused.dollars)) saved"
                                 : "\(reused.count)×")
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.muted)
             }
 
@@ -144,12 +170,12 @@ struct SettingsView: View {
             case .ok: EmptyView()
             case .warning:
                 Label("You've used over 80% of this month's limit.", systemImage: "exclamationmark.triangle")
-                    .font(.footnote)
+                    .font(.dm(.footnote))
                     .foregroundStyle(.warntext)
             case .reached:
                 Label("Limit reached. Scans, meal photos and meal ideas are paused until the 1st, or until you raise the limit.",
                       systemImage: "pause.circle")
-                    .font(.footnote)
+                    .font(.dm(.footnote))
                     .foregroundStyle(.dangertext)
             }
         } header: {
@@ -172,7 +198,7 @@ struct SettingsView: View {
             ForEach(household.members) { member in
                 HStack(spacing: 12) {
                     Image(systemName: "person.crop.circle.fill")
-                        .font(.title2)
+                        .font(.dm(.title2))
                         .foregroundStyle(.accenttext)
                         .accessibilityHidden(true)
                     Text(member.name)
@@ -180,7 +206,7 @@ struct SettingsView: View {
                     Spacer()
                     if member.isOwner {
                         Text("Owner")
-                            .font(.footnote.weight(.semibold))
+                            .font(.dm(.footnote).weight(.semibold))
                             .foregroundStyle(.accenttext)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -273,7 +299,7 @@ struct SettingsView: View {
             Text(title)
                 .foregroundStyle(.ink)
             Text(detail)
-                .font(.footnote)
+                .font(.dm(.footnote))
                 .foregroundStyle(.muted)
         }
         .padding(.vertical, 4)
@@ -340,4 +366,12 @@ private extension ClaudeSpendLedger {
 #Preview("Spend near limit · dark") {
     SettingsView(model: .preview(saved: true), spendLedger: .nearLimitPreview)
         .preferredColorScheme(.dark)
+}
+
+/// The title band when Settings is a tab.
+private struct SettingsBand: ViewModifier {
+    let isTab: Bool
+    func body(content: Content) -> some View {
+        if isTab { content.titleBand("Settings") } else { content }
+    }
 }

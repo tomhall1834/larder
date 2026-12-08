@@ -53,7 +53,6 @@ private struct TodayDayView: View {
     @Environment(HealthModel.self) private var health
     @Environment(HouseholdStore.self) private var store
     @Environment(MealSwapModel.self) private var swap
-    @SceneStorage("today.showingSettings") private var showingSettings = false
     @State private var route: RecipeRoute?
     @State private var swapping: PlanTarget?
     @State private var exerciseDate: Date?
@@ -68,6 +67,8 @@ private struct TodayDayView: View {
     @State private var deleted: FoodLogEntry?
     @SceneStorage("today.showingGoal") private var showingGoal = false
     @SceneStorage("today.showingLog") private var showingLog = false
+    /// Snack from the quick actions: the log sheet set to snacks (LARD-135).
+    @State private var showingSnack = false
     @Environment(\.modelContext) private var context
 
     init(day: Date) {
@@ -89,7 +90,6 @@ private struct TodayDayView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    header
                     if sizeClass == .regular {
                         HStack(alignment: .top, spacing: 20) {
                             VStack(alignment: .leading, spacing: 14) { ringCard; tiles; WaterCard(day: day); macros; progressLink }
@@ -112,17 +112,17 @@ private struct TodayDayView: View {
             }
             .background(Color.bg)
             .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 0) {
-                    if let deleted { deletedBar(deleted).padding(.top, 8) }
-                    logButton
-                }
-                .background(Color.bg)
+                if let deleted { deletedBar(deleted).padding(.vertical, 8).background(Color.bg) }
             }
+            .titleBand("Today", subtitle: "\(day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "en_GB")))) · \(healthLine)")
             .toolbar(.hidden, for: .navigationBar)
+            .onQuickAction([.logFood, .snack]) { action in
+                if action == .logFood { showingLog = true } else { showingSnack = true }
+            }
+            .sheet(isPresented: $showingSnack) { LogFoodView(method: .search, meal: .snack) }
             .refreshable { await health.refresh() }
             .sheet(isPresented: $showingGoal) { GoalView() }
             .sheet(isPresented: $showingLog) { LogFoodView() }
-            .sheet(isPresented: $showingSettings) { SettingsView() }
             .sheet(item: $swapping) { target in
                 MealSwapSheet(target: target, current: PlanMoves.entry(store.plan, day: target.day, slot: target.slot))
             }
@@ -133,51 +133,6 @@ private struct TodayDayView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await health.refresh() } }
         }
-    }
-
-    // MARK: Header
-
-    private var header: some View {
-        ScreenHeader {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Today")
-                    .font(.larderTitle)
-                    .foregroundStyle(.ink)
-                Text("\(day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(Locale(identifier: "en_GB")))) · \(healthLine)")
-                    .font(.subheadline)
-                    .foregroundStyle(.muted)
-            }
-        } actions: {
-            Button { showingGoal = true } label: {
-                HeaderIcon(systemName: "target")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(goal == nil ? "Set your goal" : "Edit your goal")
-            Button { showingSettings = true } label: {
-                HeaderIcon(systemName: "gearshape")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Settings")
-        }
-    }
-
-    /// The tab's main action, pinned above the tab bar within thumb reach, like Week's shopping
-    /// button (LARD-91).
-    private var logButton: some View {
-        Button { showingLog = true } label: {
-            Label("Log food", systemImage: "plus")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Color.onaccent)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(Color.accent, in: .rect(cornerRadius: 14))
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
-        .background(Color.bg)
-        // Capped so it can't cover the day at the largest text sizes.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private var healthLine: String {
@@ -227,11 +182,11 @@ private struct TodayDayView: View {
                             .animation(.snappy, value: eaten)
                         VStack(spacing: 0) {
                             Text(balance.amount.formatted())
-                                .font(.system(.title, design: .rounded, weight: .heavy))
+                                .font(.serif(.title))
                                 .foregroundStyle(.ink)
                                 .contentTransition(.numericText())
                             Text(balance.label)
-                                .font(.caption)
+                                .font(.dm(.caption))
                                 .foregroundStyle(.muted)
                         }
                         .lineLimit(1)
@@ -247,24 +202,24 @@ private struct TodayDayView: View {
                 EnergyBalanceView(balance: energy, day: day)
             }
             .padding(18)
-            .background(Color.surface, in: .rect(cornerRadius: 20))
+            .styleCCard(padding: 0)
         } else {
             Button { showingGoal = true } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("SET YOUR GOAL")
-                        .font(.caption.weight(.semibold))
+                        .font(.dm(.caption).weight(.semibold))
                         .foregroundStyle(Color.onaccent.opacity(0.7))
                     Text("Get a daily calorie target")
-                        .font(.system(.title2, design: .rounded, weight: .heavy))
+                        .font(.serif(.title2))
                         .foregroundStyle(Color.onaccent)
                     Text("Worked out from Apple Health and your usual activity, at a pace you choose.")
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(Color.onaccent.opacity(0.85))
                         .multilineTextAlignment(.leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(18)
-                .background(Color.hero, in: .rect(cornerRadius: 20))
+                .background(Color.hero, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -292,10 +247,10 @@ private struct TodayDayView: View {
             if health.status == .notAsked {
                 Button { Task { await health.connect() } } label: {
                     Label("Connect Apple Health", systemImage: "heart.text.square")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.dm(.subheadline).weight(.semibold))
                         .foregroundStyle(.accenttext)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color.surface.opacity(0.94), in: .rect(cornerRadius: 14))
+                        .background(Color.surface.opacity(0.94), in: .rect(cornerRadius: StyleC.radius))
                 }
                 .buttonStyle(.plain)
             }
@@ -305,19 +260,19 @@ private struct TodayDayView: View {
     private func tile(_ title: String, value: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
-                .font(.caption)
+                .font(.dm(.caption))
                 .foregroundStyle(.muted)
             Text(value)
-                .font(.headline.monospacedDigit())
+                .font(.dm(.headline).monospacedDigit())
                 .foregroundStyle(.ink)
             Text(detail)
-                .font(.caption)
+                .font(.dm(.caption))
                 .foregroundStyle(.muted)
                 .lineLimit(typeSize.isAccessibilitySize ? 8 : 2, reservesSpace: !typeSize.isAccessibilitySize)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(Color.surface, in: .rect(cornerRadius: 14))
+        .styleCCard(padding: 0)
         .accessibilityElement(children: .combine)
     }
 
@@ -336,7 +291,7 @@ private struct TodayDayView: View {
                 macroBar("Fat", eaten: fat, target: targets.fat)
             }
             .padding(16)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .styleCCard(padding: 0)
         }
     }
 
@@ -344,11 +299,11 @@ private struct TodayDayView: View {
         VStack(alignment: .leading, spacing: 6) {
             AdaptiveStack(spacing: 0) {
                 Text(name)
-                    .font(.subheadline.weight(.medium))
+                    .font(.dm(.subheadline).weight(.medium))
                     .foregroundStyle(.ink)
                 Spacer(minLength: 8)
                 Text("\(Int(eaten.rounded())) / \(target) g")
-                    .font(.subheadline.monospacedDigit())
+                    .font(.dm(.subheadline).monospacedDigit())
                     .foregroundStyle(.muted)
             }
             GeometryReader { proxy in
@@ -369,12 +324,12 @@ private struct TodayDayView: View {
     private var loggedList: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("LOGGED")
-                .font(.caption.weight(.semibold))
+                .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             VStack(spacing: 0) {
                 if logged.isEmpty {
                     Text("Nothing logged yet today. Tap Log food to add something.")
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.muted)
                         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                 }
@@ -385,24 +340,24 @@ private struct TodayDayView: View {
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.name)
-                                .font(.subheadline.weight(.medium))
+                                .font(.dm(.subheadline).weight(.medium))
                                 .foregroundStyle(.ink)
                             Text(entry.detail)
-                                .font(.caption)
+                                .font(.dm(.caption))
                                 .foregroundStyle(.muted)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         // Stacked under the name at large sizes, so it needs its unit.
                         HStack(spacing: 0) {
                             Text(typeSize.isAccessibilitySize ? "\(entry.kcal.formatted()) kcal" : entry.kcal.formatted())
-                                .font(.subheadline.monospacedDigit().weight(.semibold))
+                                .font(.dm(.subheadline).monospacedDigit().weight(.semibold))
                                 .foregroundStyle(.ink)
                             // In sight, not only on a long press (LARD-105).
                             Menu {
                                 entryActions(entry)
                             } label: {
                                 Image(systemName: "ellipsis")
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(.dm(.subheadline).weight(.semibold))
                                     .foregroundStyle(.muted)
                                     .frame(width: 44, height: 44)
                                     .contentShape(.rect)
@@ -420,7 +375,7 @@ private struct TodayDayView: View {
                 }
             }
             .padding(.horizontal, 14)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .styleCCard(padding: 0)
         }
     }
 
@@ -436,16 +391,16 @@ private struct TodayDayView: View {
     private func deletedBar(_ entry: FoodLogEntry) -> some View {
         HStack {
             Text("Deleted \(entry.name).")
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.ink)
                 .lineLimit(2)
             Spacer()
             Button("Undo") { undoDelete() }
-                .font(.subheadline.weight(.semibold))
+                .font(.dm(.subheadline).weight(.semibold))
                 .frame(minHeight: 44)
         }
         .padding(.horizontal, 14)
-        .background(Color.accenttint, in: .rect(cornerRadius: 12))
+        .background(Color.accenttint, in: .rect(cornerRadius: StyleC.radius))
         .padding(.horizontal, 20)
         .task(id: ObjectIdentifier(entry)) {
             try? await Task.sleep(for: .seconds(8))
@@ -483,26 +438,26 @@ private struct TodayDayView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "chart.line.uptrend.xyaxis")
-                    .font(.body.weight(.semibold))
+                    .font(.dm(.body).weight(.semibold))
                     .foregroundStyle(.accenttext)
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Progress")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.dm(.subheadline).weight(.semibold))
                         .foregroundStyle(.ink)
                     Text("Weekly averages and check-ins")
-                        .font(.caption)
+                        .font(.dm(.caption))
                         .foregroundStyle(.muted)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
+                    .font(.dm(.footnote).weight(.semibold))
                     .foregroundStyle(.muted)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .styleCCard(padding: 0)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -511,7 +466,7 @@ private struct TodayDayView: View {
 
     private var note: some View {
         Text(GoalText.todayNote)
-            .font(.footnote)
+            .font(.dm(.footnote))
             .foregroundStyle(.muted)
             .fixedSize(horizontal: false, vertical: true)
     }

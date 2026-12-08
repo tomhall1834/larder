@@ -110,7 +110,7 @@ private struct TrainingDayList: View {
                 if canChange {
                     Button { adding = true } label: {
                         Label("Add another session", systemImage: "plus")
-                            .font(.body.weight(.semibold))
+                            .font(.dm(.body).weight(.semibold))
                             .foregroundStyle(.accenttext)
                             .frame(minHeight: 44)
                     }
@@ -141,13 +141,13 @@ private struct TrainingDayList: View {
                     ForEach(Array(hidden.enumerated()), id: \.offset) { _, workout in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(workout.title).font(.subheadline.weight(.medium)).foregroundStyle(.ink)
+                                Text(workout.title).font(.dm(.subheadline).weight(.medium)).foregroundStyle(.ink)
                                 Text("\(workout.start.formatted(date: .omitted, time: .shortened)) · \(workout.minutes) min")
-                                    .font(.caption).foregroundStyle(.muted)
+                                    .font(.dm(.caption)).foregroundStyle(.muted)
                             }
                             Spacer()
                             Button("Show again") { withLarderAnimation { health.unhide(workout) } }
-                                .font(.subheadline.weight(.semibold))
+                                .font(.dm(.subheadline).weight(.semibold))
                                 .foregroundStyle(.accenttext)
                                 .frame(minHeight: 44)
                                 .buttonStyle(.plain)
@@ -183,26 +183,26 @@ private struct TrainingDayList: View {
             Button { open?() } label: {
                 HStack(spacing: 12) {
                     Image(systemName: day.kind.symbol)
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(day.kind.isRest ? Color.muted : Color.info)
                         .frame(width: 36, height: 36)
                         .background(day.kind.isRest ? Color.bg : Color.infotint, in: .rect(cornerRadius: 9))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         if let label {
-                            Text(label).font(.caption2.weight(.semibold)).foregroundStyle(.muted)
+                            Text(label).font(.dm(.caption2).weight(.semibold)).foregroundStyle(.muted)
                         }
                         Text(state.title)
-                            .font(.subheadline.weight(.medium))
+                            .font(.dm(.subheadline).weight(.medium))
                             .foregroundStyle(day.kind.isRest ? Color.muted : Color.ink)
                         if !state.subtitle.isEmpty {
-                            Text(state.subtitle).font(.caption).foregroundStyle(.muted)
+                            Text(state.subtitle).font(.dm(.caption)).foregroundStyle(.muted)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if !day.kind.isRest {
                         Text(state.tag)
-                            .font(.caption2.weight(.semibold))
+                            .font(.dm(.caption2).weight(.semibold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .foregroundStyle(state.tagForeground)
@@ -210,7 +210,7 @@ private struct TrainingDayList: View {
                     }
                     if open != nil {
                         Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
+                            .font(.dm(.caption).weight(.semibold))
                             .foregroundStyle(.muted)
                             .accessibilityHidden(true)
                     }
@@ -224,7 +224,7 @@ private struct TrainingDayList: View {
                 actions()
             } label: {
                 Image(systemName: "ellipsis.circle")
-                    .font(.body)
+                    .font(.dm(.body))
                     .foregroundStyle(.accenttext)
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)

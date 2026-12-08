@@ -48,7 +48,7 @@ struct WeekQuestionView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Question \(question.rawValue + 1) of \(WeekQuestion.allCases.count)")
-                    .font(.caption.weight(.semibold))
+                    .font(.dm(.caption).weight(.semibold))
                     .foregroundStyle(.muted)
                 ProgressView(value: Double(question.rawValue + 1), total: Double(WeekQuestion.allCases.count))
                     .tint(.accent)
@@ -58,7 +58,7 @@ struct WeekQuestionView: View {
                     .foregroundStyle(.ink)
                     .accessibilityAddTraits(.isHeader)
                 Text(question.detail)
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.muted)
                 answers
             }
@@ -163,7 +163,7 @@ struct WeekQuestionView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
                 .frame(minHeight: 48)
-                .background(Color.surface, in: .rect(cornerRadius: 14))
+                .styleCCard(padding: 0)
                 .foregroundStyle(.ink)
         }
     }
@@ -183,7 +183,7 @@ struct WeekQuestionView: View {
 
     private func heading(_ text: String) -> some View {
         Text(text)
-            .font(.subheadline.weight(.semibold))
+            .font(.dm(.subheadline).weight(.semibold))
             .foregroundStyle(.ink)
             .padding(.top, 4)
     }
@@ -201,7 +201,7 @@ struct WeekQuestionView: View {
                 } label: {
                     HStack(spacing: 12) {
                         Text(answer?.title ?? none)
-                            .font(.body.weight(on ? .semibold : .regular))
+                            .font(.dm(.body).weight(on ? .semibold : .regular))
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 8)
                         Image(systemName: on ? "checkmark.circle.fill" : "circle")
@@ -212,8 +212,8 @@ struct WeekQuestionView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(on ? Color.accenttint : Color.surface, in: .rect(cornerRadius: 14))
-                    .overlay { if on { RoundedRectangle(cornerRadius: 14).stroke(Color.accentline, lineWidth: 1.5) } }
+                    .background(on ? Color.accenttint : Color.surface, in: .rect(cornerRadius: StyleC.radius))
+                    .overlay { if on { RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.accentline, lineWidth: 1.5) } }
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -240,7 +240,7 @@ struct WeekQuestionView: View {
             .buttonStyle(.plain)
             if question.next != nil {
                 Button("Draft now", action: draft)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     .frame(minHeight: 44)
             }
         }
@@ -257,14 +257,14 @@ struct WeekQuestionView: View {
                 .foregroundStyle(.ink)
             if !text.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty {
                 Button("Add") { add(text.wrappedValue); text.wrappedValue = "" }
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     .frame(minWidth: 44, minHeight: 44)
             }
         }
         .padding(.leading, 14)
         .padding(.trailing, 6)
         .frame(minHeight: 48)
-        .background(Color.surface, in: .rect(cornerRadius: 14))
+        .styleCCard(padding: 0)
     }
 }
 
@@ -276,11 +276,11 @@ struct WeekButtonLabel: View {
 
     var body: some View {
         Text(title)
-            .font(.body.weight(.semibold))
+            .font(.dm(.body).weight(.semibold))
             .foregroundStyle(filled ? Color.onaccent : Color.ink)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .background(filled ? (enabled ? Color.accent : Color.muted) : Color.clear, in: .rect(cornerRadius: 14))
-            .overlay { if !filled { RoundedRectangle(cornerRadius: 14).stroke(Color.ink, lineWidth: 1) } }
+            .background(filled ? (enabled ? Color.accent : Color.muted) : Color.clear, in: .rect(cornerRadius: StyleC.radius))
+            .overlay { if !filled { RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.ink, lineWidth: 1) } }
             .contentShape(.rect)
     }
 }
@@ -295,10 +295,10 @@ struct WeekChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                if danger { Image(systemName: "xmark").font(.caption.weight(.bold)) }
+                if danger { Image(systemName: "xmark").font(.dm(.caption).weight(.bold)) }
                 Text(title)
             }
-            .font(.subheadline.weight(selected ? .semibold : .regular))
+            .font(.dm(.subheadline).weight(selected ? .semibold : .regular))
             .foregroundStyle(danger ? Color.dangertext : (selected ? Color.onaccent : Color.ink))
             .padding(.horizontal, 14)
             .frame(minHeight: 36)

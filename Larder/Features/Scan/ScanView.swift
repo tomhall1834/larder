@@ -83,7 +83,7 @@ struct ScanView: View {
             HStack(spacing: 10) {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark")
-                        .font(.body.weight(.semibold))
+                        .font(.dm(.body).weight(.semibold))
                         .frame(width: 44, height: 44)
                         .background(.white.opacity(0.12), in: .circle)
                 }
@@ -99,7 +99,7 @@ struct ScanView: View {
             .foregroundStyle(Color.onaccent)
 
             ZStack {
-                RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.08))
+                RoundedRectangle(cornerRadius: StyleC.radius).fill(Color.white.opacity(0.08))
                 if let photo = model.photo {
                     Image(uiImage: photo)
                         .resizable()
@@ -107,14 +107,14 @@ struct ScanView: View {
                         .clipShape(.rect(cornerRadius: 14))
                         .accessibilityLabel("Photo being scanned")
                     if model.reading > 0 {
-                        RoundedRectangle(cornerRadius: 14).fill(.black.opacity(0.4))
+                        RoundedRectangle(cornerRadius: StyleC.radius).fill(.black.opacity(0.4))
                         ProgressView(model.reading == 1 ? "Looking for food…" : "Reading \(model.reading) photos…")
                             .tint(.white)
                             .foregroundStyle(.white)
                     }
                     if model.photos.count > 1 {
                         Text("\(model.photos.count) photos")
-                            .font(.caption.weight(.semibold))
+                            .font(.dm(.caption).weight(.semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
@@ -125,9 +125,9 @@ struct ScanView: View {
                 } else {
                     VStack(spacing: 8) {
                         Image(systemName: "refrigerator")
-                            .font(.largeTitle)
+                            .font(.dm(.largeTitle))
                         Text("Take a photo of each shelf of the \(model.location.title.lowercased()), or of your shopping. They're added up into one list.")
-                            .font(.subheadline)
+                            .font(.dm(.subheadline))
                             .multilineTextAlignment(.center)
                     }
                     .foregroundStyle(.white.opacity(0.75))
@@ -161,7 +161,7 @@ struct ScanView: View {
                 .font(.larderSection)
                 .foregroundStyle(.ink)
             Text("Take as many photos as you need. Claude lists what it can see and adds it all up; you check the list before anything is added.")
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.muted)
             HStack(spacing: 10) {
                 Button { showingCamera = true } label: {
@@ -179,7 +179,7 @@ struct ScanView: View {
             }
             if !cameraAvailable {
                 Text("No camera here, so choose a photo instead.")
-                    .font(.footnote)
+                    .font(.dm(.footnote))
                     .foregroundStyle(.muted)
             }
             Spacer()
@@ -195,7 +195,7 @@ struct ScanView: View {
                 .font(.larderSection)
                 .foregroundStyle(.ink)
             Text("This usually takes a few seconds.")
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.muted)
             Button("Cancel") { model.retake() }
                 .frame(minHeight: 44)
@@ -214,13 +214,13 @@ struct ScanView: View {
                             .foregroundStyle(.ink)
                         Spacer()
                         Text("Tap to change")
-                            .font(.footnote)
+                            .font(.dm(.footnote))
                             .foregroundStyle(.muted)
                     }
                     ForEach(StorageLocation.allCases.filter(model.locations.contains)) { place in
                         if model.locations.count > 1 {
                             Text(place.title.uppercased())
-                                .font(.caption.weight(.semibold))
+                                .font(.dm(.caption).weight(.semibold))
                                 .foregroundStyle(.muted)
                                 .padding(.top, 4)
                         }
@@ -229,18 +229,18 @@ struct ScanView: View {
                     if model.reading > 0 {
                         Label { Text(model.reading == 1 ? "Reading 1 more photo…" : "Reading \(model.reading) more photos…") }
                             icon: { ProgressView().controlSize(.small) }
-                            .font(.subheadline)
+                            .font(.dm(.subheadline))
                             .foregroundStyle(.muted)
                             .frame(minHeight: 44)
                     }
                     if !model.failed.isEmpty, model.reading == 0 {
                         HStack {
                             Text(model.failed.count == 1 ? "1 photo couldn't be read." : "\(model.failed.count) photos couldn't be read.")
-                                .font(.footnote)
+                                .font(.dm(.footnote))
                                 .foregroundStyle(.dangertext)
                             Spacer()
                             Button("Try again") { model.retryFailed() }
-                                .font(.subheadline.weight(.semibold))
+                                .font(.dm(.subheadline).weight(.semibold))
                                 .frame(minHeight: 44)
                         }
                     }
@@ -248,7 +248,7 @@ struct ScanView: View {
                         Button("Move all to the \(model.location.title.lowercased())", systemImage: "arrow.right.circle") {
                             model.moveAll(to: model.location)
                         }
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .frame(minHeight: 44)
                     }
 
@@ -273,12 +273,12 @@ struct ScanView: View {
                                 .frame(minHeight: 44)
                         }
                     }
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     Text("Each photo adds to this list, and the same thing in two photos is added up. Take each shelf once.")
-                        .font(.footnote)
+                        .font(.dm(.footnote))
                         .foregroundStyle(.muted)
                     Button("Start again", systemImage: "arrow.counterclockwise") { model.retake() }
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .frame(minHeight: 44)
                 }
                 .padding(.horizontal, 20)
@@ -295,7 +295,7 @@ struct ScanView: View {
                     }
                 } label: {
                     Text(model.items.isEmpty ? "Nothing to add" : "Add \(model.items.count) to larder")
-                        .font(.body.weight(.semibold))
+                        .font(.dm(.body).weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.borderedProminent)
@@ -332,7 +332,7 @@ struct ScanView: View {
             ForEach(items) { item in
                 Button { editing = item } label: {
                     Text(item.chipLabel)
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.ink)
                         .padding(.horizontal, 12)
                         .frame(minHeight: 44)
@@ -350,18 +350,18 @@ struct ScanView: View {
 
     private func notice(_ text: String, foreground: Color, background: Color) -> some View {
         Text(text)
-            .font(.footnote)
+            .font(.dm(.footnote))
             .foregroundStyle(foreground)
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(background, in: .rect(cornerRadius: 12))
+            .background(background, in: .rect(cornerRadius: StyleC.radius))
     }
 
     private func barcodeButton(prominent: Bool) -> some View {
         Button { showingBarcode = true } label: {
             Label("Barcode", systemImage: "barcode.viewfinder")
-                .font(.body.weight(.semibold))
+                .font(.dm(.body).weight(.semibold))
                 .frame(maxWidth: prominent ? .infinity : nil, minHeight: 50)
                 .padding(.horizontal, 8)
         }

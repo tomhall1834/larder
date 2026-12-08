@@ -48,6 +48,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false # HTTPS only
         UILaunchScreen:
           UIColorName: bg
+        UIAppFonts: [DMSans.ttf, DMSerifDisplay-Regular.ttf] # style C (LARD-135), SIL OFL, licences beside them
         CKSharingSupported: true
         UIBackgroundModes: [remote-notification] # CloudKit change pushes
         NSCameraUsageDescription: Take photos of your fridge, freezer or a meal, and scan barcodes. Fridge and meal photos are sent to Claude to recognise the food.

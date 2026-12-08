@@ -295,7 +295,7 @@ struct SessionPickerSheet: View {
                 .foregroundStyle(.ink)
             if !ask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Button("Ask Claude") { send(schedule: schedule, before: before, after: after) }
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     .foregroundStyle(.accenttext)
                     .buttonStyle(.borderless)
                     .frame(minWidth: 44, minHeight: 44)
@@ -315,7 +315,7 @@ struct SessionPickerSheet: View {
                                               week: schedule.weekNumber(on: date), library: library)
         Section {
             if let note = ExerciseLibrary.spotNote(goal: ask.isEmpty ? schedule.setup.preferences.goal : ask) {
-                Label(note, systemImage: "info.circle").font(.footnote).foregroundStyle(.ink2)
+                Label(note, systemImage: "info.circle").font(.dm(.footnote)).foregroundStyle(.ink2)
             }
             ForEach(Array(options.enumerated()), id: \.offset) { _, session in
                 Button { pick(session, fromClaude: false) } label: {
@@ -328,7 +328,7 @@ struct SessionPickerSheet: View {
             }
             if options.isEmpty {
                 Text("Nothing in the library for that. Tap Ask Claude.")
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.muted)
             }
         } header: {
@@ -346,7 +346,7 @@ struct SessionPickerSheet: View {
                         .frame(minHeight: 44)
                 }
                 if let note = ideas?.note {
-                    Label(note, systemImage: "sparkles").font(.footnote).foregroundStyle(.ink2)
+                    Label(note, systemImage: "sparkles").font(.dm(.footnote)).foregroundStyle(.ink2)
                 }
                 ForEach(Array((ideas?.sessions(on: date) ?? []).enumerated()), id: \.offset) { _, session in
                     Button { pick(session, fromClaude: true) } label: {
@@ -358,7 +358,7 @@ struct SessionPickerSheet: View {
                     .accessibilityHint("Puts this session on the day")
                 }
                 if let error {
-                    Text(error).font(.subheadline).foregroundStyle(.dangertext)
+                    Text(error).font(.dm(.subheadline)).foregroundStyle(.dangertext)
                 }
             } header: {
                 if let asked { Text("From Claude: “\(asked)”") }
@@ -370,11 +370,11 @@ struct SessionPickerSheet: View {
         Button { choose(kind) } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(kind.title).font(.body.weight(.medium)).foregroundStyle(.ink)
-                    Text(kind.subtitle).font(.caption).foregroundStyle(.muted)
+                    Text(kind.title).font(.dm(.body).weight(.medium)).foregroundStyle(.ink)
+                    Text(kind.subtitle).font(.dm(.caption)).foregroundStyle(.muted)
                     if SessionChoice.isBackToBack(kind, before: before, after: after) {
                         Text("Next to another hard day. Fine if you feel up to it.")
-                            .font(.caption)
+                            .font(.dm(.caption))
                             .foregroundStyle(Color.warntext)
                     }
                 }
@@ -445,14 +445,14 @@ struct CustomSessionSummary: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(session.title).font(.headline).foregroundStyle(.ink)
-            Text("\(session.minutes) min · \(session.focus)").font(.caption).foregroundStyle(.muted)
+            Text(session.title).font(.dm(.headline)).foregroundStyle(.ink)
+            Text("\(session.minutes) min · \(session.focus)").font(.dm(.caption)).foregroundStyle(.muted)
             Text(session.exercises.map(\.name).joined(separator: " · "))
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.ink2)
                 .fixedSize(horizontal: false, vertical: true)
             if let warning {
-                Text(warning).font(.caption).foregroundStyle(Color.warntext)
+                Text(warning).font(.dm(.caption)).foregroundStyle(Color.warntext)
             }
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -493,7 +493,7 @@ struct ExerciseRow: View {
             if canChange {
                 Button { changing = true } label: {
                     Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.dm(.subheadline).weight(.semibold))
                         .foregroundStyle(.accenttext)
                         .frame(width: 44, height: 44)
                         .contentShape(.rect)
@@ -525,7 +525,7 @@ struct ExerciseRow: View {
     private var rowContent: some View {
             AdaptiveStack(spacing: 12) {
                 Image(systemName: symbol)
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(day.kind.isRest ? Color.muted : Color.info)
                     .frame(width: 36, height: 36)
                     .background(day.kind.isRest ? Color.bg : Color.infotint, in: .rect(cornerRadius: 9))
@@ -533,20 +533,20 @@ struct ExerciseRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if let label {
                         Text(label)
-                            .font(.caption2.weight(.semibold))
+                            .font(.dm(.caption2).weight(.semibold))
                             .foregroundStyle(.muted)
                     }
                     Text(state.title)
-                        .font(.subheadline.weight(.medium))
+                        .font(.dm(.subheadline).weight(.medium))
                         .foregroundStyle(state.isMovedAway || day.kind.isRest ? Color.muted : Color.ink)
                     if !state.subtitle.isEmpty {
-                        Text(state.subtitle).font(.caption).foregroundStyle(.muted)
+                        Text(state.subtitle).font(.dm(.caption)).foregroundStyle(.muted)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if !day.kind.isRest {
                     Text(state.tag)
-                        .font(.caption2.weight(.semibold))
+                        .font(.dm(.caption2).weight(.semibold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .foregroundStyle(state.tagForeground)

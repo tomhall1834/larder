@@ -43,7 +43,7 @@ struct FitnessView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    header
+                    progressCard
                     if sizeClass == .regular {
                         HStack(alignment: .top, spacing: 20) {
                             VStack(alignment: .leading, spacing: 14) { weeks }
@@ -60,7 +60,11 @@ struct FitnessView: View {
             }
             .background(Color.bg)
             .scrollDismissesKeyboard(.interactively)
+            .titleBand("Fitness", subtitle: "Week \(TrainingPlanner.weekNumber(planStart: record?.startDate ?? .now, on: .now)) · \(saved.sessions) sessions a week")
             .toolbar(.hidden, for: .navigationBar)
+            .onQuickAction([.startSession, .rebuild]) { action in
+                if action == .startSession { openDate = calendar.startOfDay(for: .now) } else { confirmingRebuild = true }
+            }
             .refreshable { await health.refresh() }
             .navigationDestination(item: $openDate) { TrainingDayScreen(date: $0) }
             .navigationDestination(item: $showingProgress) { _ in ProgressScreen() }
@@ -73,25 +77,44 @@ struct FitnessView: View {
         (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
     }
 
-    // MARK: Header
+    // MARK: Progress
 
-    private var header: some View {
-        ScreenHeader {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Fitness")
-                    .font(.larderTitle)
-                    .foregroundStyle(.ink)
-                Text("Week \(TrainingPlanner.weekNumber(planStart: record?.startDate ?? .now, on: .now)) · \(saved.sessions) sessions a week")
-                    .font(.subheadline)
-                    .foregroundStyle(.muted)
+    /// Progress opens from here (LARD-135): weight as a weekly average, never daily swings.
+    private var progressCard: some View {
+        Button { showingProgress = ProgressRoute() } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("PROGRESS")
+                        .font(.dm(.caption).weight(.semibold))
+                        .foregroundStyle(.muted)
+                    if let kg = health.snapshot.averageWeightKg {
+                        Text("\(kg.formatted(.number.precision(.fractionLength(1)))) kg")
+                            .font(.serif(.title))
+                            .foregroundStyle(.ink)
+                        Text("This week's average")
+                            .font(.dm(.caption))
+                            .foregroundStyle(.muted)
+                    } else {
+                        Text("Weight, workouts and your target")
+                            .font(.dm(.subheadline).weight(.medium))
+                            .foregroundStyle(.ink)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Label("Progress", systemImage: "chart.line.uptrend.xyaxis")
+                    .font(.dm(.subheadline).weight(.bold))
+                    .foregroundStyle(.accenttext)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .background(Color.accenttint, in: .rect(cornerRadius: StyleC.radius))
+                    .overlay(RoundedRectangle(cornerRadius: StyleC.radius).strokeBorder(Color.linestrong, lineWidth: StyleC.border))
             }
-        } actions: {
-            Button { showingProgress = ProgressRoute() } label: {
-                HeaderIcon(systemName: "chart.line.uptrend.xyaxis")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Progress")
+            .styleCCard()
+            .contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens Progress")
     }
 
     // MARK: Weeks
@@ -102,7 +125,7 @@ struct FitnessView: View {
                 weekCard("THIS WEEK", dates: thisWeek, schedule: schedule)
                 weekCard("NEXT WEEK", dates: nextWeek, schedule: schedule)
                 Text("Tap the swap button on a day to change its session. Only that day changes.")
-                    .font(.caption)
+                    .font(.dm(.caption))
                     .foregroundStyle(.muted)
             }
         }
@@ -111,7 +134,7 @@ struct FitnessView: View {
     private func weekCard(_ title: String, dates: [Date], schedule: TrainingSchedule) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(title) · \(WeekPlan.rangeText(dates))")
-                .font(.caption.weight(.semibold))
+                .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             VStack(spacing: 0) {
                 ForEach(Array(dates.enumerated()), id: \.element) { index, date in
@@ -128,7 +151,7 @@ struct FitnessView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .styleCCard(padding: 0)
         }
     }
 
@@ -136,9 +159,9 @@ struct FitnessView: View {
         let isToday = calendar.isDateInToday(date)
         return VStack(spacing: 0) {
             Text(date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "en_GB"))))
-                .font(.caption2.weight(.semibold))
+                .font(.dm(.caption2).weight(.semibold))
             Text(date.formatted(.dateTime.day()))
-                .font(.subheadline.weight(.semibold))
+                .font(.dm(.subheadline).weight(.semibold))
         }
         .foregroundStyle(isToday ? Color.accenttext : Color.muted)
         .frame(minWidth: 34)
@@ -150,7 +173,7 @@ struct FitnessView: View {
     private var goalCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("YOUR GOAL")
-                .font(.caption.weight(.semibold))
+                .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             VStack(alignment: .leading, spacing: 12) {
                 TextField("What do you want to work on?", text: Binding(get: { goalText ?? saved.goal }, set: { goalText = $0 }),
@@ -168,20 +191,20 @@ struct FitnessView: View {
                     .accessibilityLabel("Equipment and places you can use")
                 Button { pickExercises() } label: {
                     Label("Pick my exercises", systemImage: "sparkles")
-                        .font(.body.weight(.semibold))
+                        .font(.dm(.body).weight(.semibold))
                         .foregroundStyle(Color.onaccent)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Color.hero, in: .rect(cornerRadius: 14))
+                        .background(Color.hero, in: .rect(cornerRadius: StyleC.radius))
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Chooses exercises for your training days this week and next, for you to check first")
                 Text("Picks come from Larder's exercise library first, with Claude if you want more. Each day keeps its type, so hard days stay apart. To change one day, use its swap button.")
-                    .font(.caption)
+                    .font(.dm(.caption))
                     .foregroundStyle(.muted)
             }
             .padding(14)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .styleCCard(padding: 0)
         }
     }
 
@@ -202,40 +225,40 @@ struct FitnessView: View {
     private var settings: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("YOUR PLAN")
-                .font(.caption.weight(.semibold))
+                .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Sessions a week").font(.subheadline.weight(.medium)).foregroundStyle(.ink)
+                    Text("Sessions a week").font(.dm(.subheadline).weight(.medium)).foregroundStyle(.ink)
                     Picker("Sessions a week", selection: binding(\.sessions)) {
                         ForEach(TrainingPlanner.sessionChoices, id: \.self) { Text("\($0)").tag($0) }
                     }
                     .pickerStyle(.segmented)
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Days you can train").font(.subheadline.weight(.medium)).foregroundStyle(.ink)
+                    Text("Days you can train").font(.dm(.subheadline).weight(.medium)).foregroundStyle(.ink)
                     dayChips
                 }
                 Toggle(isOn: binding(\.includesHIIT)) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("HIIT with Fitness+").font(.subheadline.weight(.medium)).foregroundStyle(.ink)
-                        Text("Off swaps it for a brisk walk.").font(.caption).foregroundStyle(.muted)
+                        Text("HIIT with Fitness+").font(.dm(.subheadline).weight(.medium)).foregroundStyle(.ink)
+                        Text("Off swaps it for a brisk walk.").font(.dm(.caption)).foregroundStyle(.muted)
                     }
                 }
                 .tint(.accent)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("YOUR WEEK").font(.caption2.weight(.semibold)).foregroundStyle(.muted)
+                    Text("YOUR WEEK").font(.dm(.caption2).weight(.semibold)).foregroundStyle(.muted)
                     Text(FitnessText.weekLine(TrainingPlanner.template(editing)))
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 rebuildButton
             }
             .padding(14)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .styleCCard(padding: 0)
             Button("Start again from week 1", systemImage: "arrow.counterclockwise") { confirmingRestart = true }
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.accenttext)
                 .frame(minHeight: 44)
                 .confirmationDialog("Start the training plan again from week 1?", isPresented: $confirmingRestart,
@@ -262,10 +285,10 @@ struct FitnessView: View {
                     if !next.days.isEmpty { draft = next }
                 } label: {
                     Text(letters[index])
-                        .font(.subheadline.weight(.semibold))
+                        .font(.dm(.subheadline).weight(.semibold))
                         .foregroundStyle(on ? Color.onaccent : Color.ink2)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(on ? Color.accent : Color.seg, in: .rect(cornerRadius: 10))
+                        .background(on ? Color.accent : Color.seg, in: .rect(cornerRadius: StyleC.radius))
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -281,10 +304,10 @@ struct FitnessView: View {
         Button { confirmingRebuild = true } label: {
             Label(rebuilt && !canRebuild ? "Plan rebuilt" : "Rebuild my plan",
                   systemImage: rebuilt && !canRebuild ? "checkmark" : "arrow.triangle.2.circlepath")
-                .font(.body.weight(.semibold))
+                .font(.dm(.body).weight(.semibold))
                 .foregroundStyle(canRebuild ? Color.onaccent : Color.muted)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(canRebuild ? Color.accent : Color.seg, in: .rect(cornerRadius: 14))
+                .background(canRebuild ? Color.accent : Color.seg, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

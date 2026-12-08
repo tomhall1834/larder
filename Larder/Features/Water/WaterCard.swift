@@ -35,18 +35,18 @@ struct WaterCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("WATER")
-                .font(.caption.weight(.semibold))
+                .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 14) {
                     ring
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(total.formatted()) ml")
-                            .font(.headline.monospacedDigit())
+                            .font(.dm(.headline).monospacedDigit())
                             .foregroundStyle(.ink)
                             .contentTransition(.numericText())
                         Text("of \(target.formatted()) ml today")
-                            .font(.caption)
+                            .font(.dm(.caption))
                             .foregroundStyle(.muted)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -58,7 +58,7 @@ struct WaterCard: View {
                         Toggle("Reminders when behind", systemImage: "bell", isOn: $reminders)
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.dm(.subheadline).weight(.semibold))
                             .foregroundStyle(.muted)
                             .frame(width: 44, height: 44)
                             .contentShape(.rect)
@@ -74,7 +74,7 @@ struct WaterCard: View {
                 }
             }
             .padding(14)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .styleCCard(padding: 0)
         }
         .alert("Add water", isPresented: $custom) {
             TextField("ml", text: $customText).keyboardType(.numberPad)
@@ -90,6 +90,8 @@ struct WaterCard: View {
         } message: {
             Text("Between \(WaterPlan.targetRange.lowerBound.formatted()) and \(WaterPlan.targetRange.upperBound.formatted()) ml. The NHS suggests 6 to 8 glasses a day.")
         }
+        // Water above the tab bar adds a glass (LARD-135).
+        .onQuickAction([.water]) { _ in add(WaterPlan.quickAmounts[0]) }
         .task(id: day) {
             // Re-checks pace every 10 minutes while Today is open.
             while !Task.isCancelled {
@@ -119,7 +121,7 @@ struct WaterCard: View {
                 .rotationEffect(.degrees(-90))
                 .animation(.snappy, value: total)
             Image(systemName: "drop.fill")
-                .font(.caption)
+                .font(.dm(.caption))
                 .foregroundStyle(.info)
         }
         .frame(width: 44, height: 44)
@@ -149,13 +151,13 @@ struct WaterCard: View {
     private var nudge: some View {
         HStack(alignment: .top, spacing: 8) {
             Text(WaterPlan.nudgeText(total: total, target: target))
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button { dismissNudge() } label: {
                 Image(systemName: "xmark")
-                    .font(.caption.weight(.semibold))
+                    .font(.dm(.caption).weight(.semibold))
                     .foregroundStyle(.muted)
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
@@ -163,7 +165,7 @@ struct WaterCard: View {
             .accessibilityLabel("Dismiss")
         }
         .padding(.leading, 12)
-        .background(Color.infotint, in: .rect(cornerRadius: 12))
+        .background(Color.infotint, in: .rect(cornerRadius: StyleC.radius))
     }
 
     private func add(_ ml: Int) {

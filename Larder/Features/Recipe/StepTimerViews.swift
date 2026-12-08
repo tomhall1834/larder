@@ -25,7 +25,7 @@ struct StepTimerChips: View {
             withLarderAnimation { _ = timers.start(recipe: recipe, step: step, index: index, seconds: duration.seconds) }
         } label: {
             Label(running == nil ? duration.label : "Restart \(duration.label)", systemImage: "timer")
-                .font(.subheadline.weight(.semibold))
+                .font(.dm(.subheadline).weight(.semibold))
                 .foregroundStyle(.accenttext)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
@@ -63,7 +63,7 @@ struct TimerTray: View {
                 }
                 if timers.notificationsOff {
                     Text("Notifications are off, so keep Larder open to hear the timer.")
-                        .font(.caption)
+                        .font(.dm(.caption))
                         .foregroundStyle(.warntext)
                 }
             }
@@ -94,17 +94,17 @@ private struct TimerRow: View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(done ? "Done" : CookTimer.clock(timer.remaining(at: context.date)))
-                        .font(.title3.weight(.bold).monospacedDigit())
+                        .font(.dm(.title3).weight(.bold).monospacedDigit())
                         .foregroundStyle(done ? Color.accenttext : Color.ink)
                     Text(timer.isPaused ? "Paused · \(timer.title)" : timer.title)
-                        .font(.caption)
+                        .font(.dm(.caption))
                         .foregroundStyle(.muted)
                         .lineLimit(1)
                 }
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 4)
                 Button { Feedback.play(.tap); timers.addMinute(timer.id) } label: {
-                    Text("+1 min").font(.subheadline.weight(.semibold)).frame(minWidth: 56, minHeight: 44).contentShape(.rect)
+                    Text("+1 min").font(.dm(.subheadline).weight(.semibold)).frame(minWidth: 56, minHeight: 44).contentShape(.rect)
                 }
                 if !done {
                     icon(timer.isPaused ? "play.fill" : "pause.fill", label: timer.isPaused ? "Resume" : "Pause") {
@@ -118,13 +118,13 @@ private struct TimerRow: View {
             .padding(.leading, 12)
             .padding(.trailing, 4)
             .frame(minHeight: 58)
-            .background(done ? Color.accenttint : Color.surface, in: .rect(cornerRadius: 14))
+            .background(done ? Color.accenttint : Color.surface, in: .rect(cornerRadius: StyleC.radius))
         }
     }
 
     private func icon(_ name: String, label: String, action: @escaping () -> Void) -> some View {
         Button { Feedback.play(.tap); action() } label: {
-            Image(systemName: name).font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.rect)
+            Image(systemName: name).font(.dm(.body).weight(.semibold)).frame(width: 44, height: 44).contentShape(.rect)
         }
         .accessibilityLabel("\(label) timer, step \(timer.step)")
     }

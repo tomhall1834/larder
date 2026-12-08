@@ -14,9 +14,12 @@ struct LarderApp: App {
     @State private var health = HealthModel()
     // Sends today's private glance to the person's own Watch (LA-5).
     @State private var watchLink = WatchLink()
+    // The bar above the tab bar (LARD-135).
+    @State private var quickActions = QuickActions()
     private let privateStore: ModelContainer
 
     init() {
+        StyleC.applyBarAppearance()
         privateStore = PrivateStore.makeContainer()
         PrivateStore.tidy(privateStore)
         PrivateStore.seedUsualsIfAsked(in: privateStore)
@@ -34,45 +37,78 @@ struct LarderApp: App {
                 .environment(mealSwap)
                 .environment(health)
                 .environment(watchLink)
+                .environment(quickActions)
                 .modelContainer(privateStore)
                 .task { watchLink.start(container: privateStore) }
         }
     }
 }
 
-/// Five tabs (LARD-90, LARD-92): Today (home: tracking, health, today's meals and session), Week (meals
-/// and exercise for each day), Larder (what's in), Shop, and Fitness (the training plan and its settings).
+/// Five tabs in style C (LARD-135): Week, Larder (with the shopping list inside), Today in the
+/// centre, Fitness, and Settings. Each tab's quick actions sit above the tab bar.
 struct RootView: View {
-    static let tabs = ["today", "week", "larder", "shop", "fitness"]
+    static let tabs = ["week", "larder", "today", "fitness", "settings"]
 
     // SceneStorage keeps the selected tab across fold/unfold and relaunch.
     @SceneStorage("root.tab") private var tab = "today"
+    /// Larder or Shopping list, inside the Larder tab.
+    @SceneStorage("larder.mode") private var larderMode = LarderMode.larder.rawValue
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(HouseholdStore.self) private var store
     @Environment(MealSwapModel.self) private var mealSwap
+    @Environment(QuickActions.self) private var quickActions
     @Environment(\.modelContext) private var privateContext
     @AppStorage(Welcome.doneKey) private var welcomeDone = false
     @State private var showingWelcome = false
 
+    private var actions: [QuickAction] {
+        switch tab {
+        case "today": [.logFood, .snack, .water]
+        case "week": [.planWeek, .batch]
+        case "larder": LarderMode(rawValue: larderMode) == .shopping ? [.sendToReminders, .addToList] : [.scan, .addItem, .cook]
+        case "fitness": [.startSession, .rebuild]
+        default: []
+        }
+    }
+
     var body: some View {
-        // In regular width (the Duo unfolded) iOS moves the tab bar to the top. The tabs stay at the
-        // bottom, within thumb reach (LARD-81): the TabView sees compact width, and each tab gets the
-        // real size class back so its own two-column layouts still work.
+        // The system tab bar is hidden; ours stays at the bottom folded and unfolded (LARD-81), and
+        // each tab gets the real size class back so its own two-column layouts still work.
         TabView(selection: $tab) {
-            Tab("Today", systemImage: "sun.max", value: "today") { TodayView().modifier(RealWidth(sizeClass)) }
             Tab("Week", systemImage: "calendar", value: "week") { PlanView().modifier(RealWidth(sizeClass)) }
             Tab("Larder", systemImage: "refrigerator", value: "larder") {
-                NavigationStack { PantryView() }.modifier(RealWidth(sizeClass))
+                LarderTab(mode: $larderMode).modifier(RealWidth(sizeClass))
             }
-            Tab("Shop", systemImage: "cart", value: "shop") { ShoppingView().modifier(RealWidth(sizeClass)) }
+            Tab("Today", systemImage: "sun.max", value: "today") { TodayView().modifier(RealWidth(sizeClass)) }
             Tab("Fitness", systemImage: "figure.run", value: "fitness") { FitnessView().modifier(RealWidth(sizeClass)) }
+            Tab("Settings", systemImage: "gearshape", value: "settings") {
+                SettingsView(isTab: true).modifier(RealWidth(sizeClass))
+            }
+        }
+        .tabViewStyle(.tabBarOnly)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                if !actions.isEmpty {
+                    QuickActionBar(actions: actions) { quickActions.send($0) }
+                        .frame(maxWidth: 640)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.bg)
+                }
+                StyleCTabBar(selection: $tab)
+            }
         }
         .environment(\.horizontalSizeClass, .compact)
         .tint(.accent)
-        .sensoryFeedback(.selection, trigger: tab)
-        .environment(\.openTab, { tab = RootView.tab(for: $0) })
-        // A tab saved before LARD-90 (Kitchen, Plan, Train) opens its new home.
-        .onAppear { tab = RootView.tab(for: tab) }
+        .font(.dm(.body))
+        .environment(\.openTab, { name in
+            if name == "shop" { larderMode = LarderMode.shopping.rawValue }
+            tab = RootView.tab(for: name)
+        })
+        // A tab saved before LARD-90 (Kitchen, Plan, Train) or LARD-135 (Shop) opens its new home.
+        .onAppear {
+            if tab == "shop" { larderMode = LarderMode.shopping.rawValue }
+            tab = RootView.tab(for: tab)
+        }
         // Keeps the shopping list in step with the plan and pantry, as the Kitchen tab used to.
         .task(id: store.plan.map(\.id) + store.pantry.map(\.id)) { _ = try? store.updateShoppingFromPlan() }
         .task { TrainingRecords.ensurePlan(context: privateContext) }
@@ -108,7 +144,7 @@ struct RootView: View {
         case "plan": "week"
         case "train": "fitness"
         case "kitchen": "today"
-        case "pantry": "larder"
+        case "pantry", "shop": "larder"
         default: tabs.contains(name) ? name : "today"
         }
     }
@@ -122,6 +158,7 @@ struct RootView: View {
         .environment(ShoppingReminders())
         .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(HealthModel.preview())
+        .environment(QuickActions())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.light)
 }
@@ -133,6 +170,7 @@ struct RootView: View {
         .environment(ShoppingReminders())
         .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(HealthModel.preview())
+        .environment(QuickActions())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
 }
@@ -141,10 +179,49 @@ struct RootView: View {
 private struct RealWidth: ViewModifier {
     let sizeClass: UserInterfaceSizeClass?
     init(_ sizeClass: UserInterfaceSizeClass?) { self.sizeClass = sizeClass }
-    func body(content: Content) -> some View { content.environment(\.horizontalSizeClass, sizeClass) }
+    func body(content: Content) -> some View {
+        content
+            .environment(\.horizontalSizeClass, sizeClass)
+            // Style C draws its own tab bar (LARD-135).
+            .toolbarVisibility(.hidden, for: .tabBar)
+    }
 }
 
 extension EnvironmentValues {
-    /// Switches the root tab ("today", "week", "larder", "shop", "fitness"), e.g. "Build shopping list" on the Week tab.
+    /// Switches the root tab ("week", "larder", "today", "fitness", "settings"; "shop" opens the
+    /// Larder tab's shopping list), e.g. "Build shopping list" on the Week tab.
     @Entry var openTab: @MainActor (String) -> Void = { _ in }
+}
+
+/// The Larder tab (LARD-135): the larder, or the shopping list, under one switch.
+enum LarderMode: String {
+    case larder, shopping
+}
+
+struct LarderTab: View {
+    @Binding var mode: String
+    @Environment(HouseholdStore.self) private var store
+
+    private var current: LarderMode { LarderMode(rawValue: mode) ?? .larder }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("Show", selection: Binding(get: { current }, set: { mode = $0.rawValue })) {
+                Text("Larder").tag(LarderMode.larder)
+                Text("Shopping list").tag(LarderMode.shopping)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color.bg)
+            switch current {
+            case .larder: NavigationStack { PantryView() }
+            case .shopping: ShoppingView()
+            }
+        }
+        .background(Color.bg)
+        .titleBand("Larder", subtitle: current == .larder
+            ? "\(store.pantry.count) thing\(store.pantry.count == 1 ? "" : "s") in"
+            : "Shopping list · \(store.shopping.filter(\.isActive).count) to buy")
+    }
 }

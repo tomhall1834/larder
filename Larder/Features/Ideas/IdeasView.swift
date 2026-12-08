@@ -73,7 +73,7 @@ struct IdeasView: View {
                     .font(.larderSection)
                     .foregroundStyle(.ink)
                 Text(subtitle)
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.muted)
             }
             .accessibilityElement(children: .combine)
@@ -107,7 +107,7 @@ struct IdeasView: View {
                 .accessibilityLabel("Ask for a recipe")
             if !empty {
                 Button("Ask") { model.ask(pantry: store.pantry) }
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     .foregroundStyle(Color.accenttext)
                     .frame(minWidth: 44, minHeight: 44)
                     .disabled(model.isAsking)
@@ -116,7 +116,7 @@ struct IdeasView: View {
         .padding(.leading, 14)
         .padding(.trailing, 6)
         .frame(minHeight: 48)
-        .background(Color.surface, in: .rect(cornerRadius: 14))
+        .styleCCard(padding: 0)
     }
 
     @ViewBuilder
@@ -125,12 +125,12 @@ struct IdeasView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("For \u{201C}\(asked)\u{201D}")
-                        .font(.headline)
+                        .font(.dm(.headline))
                         .foregroundStyle(.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button { model.clearAsk() } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.title3)
+                            .font(.dm(.title3))
                             .foregroundStyle(.muted)
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(.rect)
@@ -153,7 +153,7 @@ struct IdeasView: View {
                 if case .failed(let message) = model.askPhase {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(message)
-                            .font(.subheadline)
+                            .font(.dm(.subheadline))
                             .foregroundStyle(.dangertext)
                         Button("Try again") {
                             if model.askOptions.isEmpty {
@@ -167,22 +167,22 @@ struct IdeasView: View {
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.dangertint, in: .rect(cornerRadius: 14))
+                    .background(Color.dangertint, in: .rect(cornerRadius: StyleC.radius))
                 }
                 if !model.askOptions.isEmpty {
                     Button { model.moreOptions(pantry: store.pantry) } label: {
                         Text("More options")
-                            .font(.body.weight(.semibold))
+                            .font(.dm(.body).weight(.semibold))
                             .foregroundStyle(.ink)
                             .frame(maxWidth: .infinity, minHeight: 50)
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.ink, lineWidth: 1))
+                            .overlay(RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.ink, lineWidth: 1))
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .disabled(model.isAsking)
                 }
                 Text("From your larder")
-                    .font(.headline)
+                    .font(.dm(.headline))
                     .foregroundStyle(.ink)
                     .padding(.top, 8)
             }
@@ -194,19 +194,19 @@ struct IdeasView: View {
         AdaptiveStack(spacing: 8) {
             Label(model.isLoading ? "Larder changed · updating ideas…" : "Larder changed since these ideas",
                   systemImage: "arrow.triangle.2.circlepath")
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !model.isLoading {
                 Button("Refresh") { model.refresh(pantry: store.pantry) }
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     .frame(minHeight: 44)
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
         .frame(minHeight: 44)
-        .background(Color.infotint, in: .rect(cornerRadius: 14))
+        .background(Color.infotint, in: .rect(cornerRadius: StyleC.radius))
     }
 
     private var subtitle: String {
@@ -225,7 +225,7 @@ struct IdeasView: View {
                         model.toggle(filter, pantry: store.pantry)
                     } label: {
                         Text(filter.title)
-                            .font(.subheadline.weight(selected ? .semibold : .regular))
+                            .font(.dm(.subheadline).weight(selected ? .semibold : .regular))
                             .foregroundStyle(selected ? Color.onaccent : Color.ink)
                             .padding(.horizontal, 14)
                             .frame(minHeight: 36)
@@ -263,24 +263,24 @@ struct IdeasView: View {
             if case .failed(let message) = model.phase {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(message)
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.dangertext)
                     Button("Try again") { model.refresh(pantry: store.pantry) }
                         .frame(minHeight: 44)
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.dangertint, in: .rect(cornerRadius: 14))
+                .background(Color.dangertint, in: .rect(cornerRadius: StyleC.radius))
             }
             if !model.ideas.isEmpty {
                 Button {
                     model.more(pantry: store.pantry)
                 } label: {
                     Text("More ideas")
-                        .font(.body.weight(.semibold))
+                        .font(.dm(.body).weight(.semibold))
                         .foregroundStyle(.ink)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.ink, lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.ink, lineWidth: 1))
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -364,7 +364,7 @@ private struct IdeaCard<AddButton: View>: View {
             Button(action: open) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(recipe.title)
-                        .font(.system(.headline, design: .rounded, weight: .heavy))
+                        .font(.serif(.headline))
                         .foregroundStyle(.ink)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -375,26 +375,26 @@ private struct IdeaCard<AddButton: View>: View {
 
             if let facts = [recipe.timeAndKcal, recipe.difficulty].compactMap({ $0 }).nonEmptyJoined {
                 Text(facts)
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.muted)
             }
 
             if let pitch = recipe.pitch {
                 Text(pitch)
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.ink)
             }
             if let uses = RecipeMatching.usesLine(for: recipe, in: pantry) {
                 Text(uses)
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.accenttext)
             }
             Text(need)
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(need == "Nothing to buy" ? Color.accenttext : Color.dangertext)
             if let addedOn {
                 Label("In the plan for \(addedOn.formatted(.dateTime.weekday(.wide)))", systemImage: "checkmark.circle.fill")
-                    .font(.footnote.weight(.semibold))
+                    .font(.dm(.footnote).weight(.semibold))
                     .foregroundStyle(.accenttext)
             }
             HStack(spacing: 8) {
@@ -408,7 +408,7 @@ private struct IdeaCard<AddButton: View>: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.surface, in: .rect(cornerRadius: 16))
+        .styleCCard(padding: 0)
     }
 }
 
@@ -422,12 +422,12 @@ private struct IdeaButtonLabel: View {
             if busy { ProgressView().controlSize(.small).tint(Color.accenttext) }
             Text(title)
         }
-            .font(.subheadline.weight(.semibold))
+            .font(.dm(.subheadline).weight(.semibold))
             .foregroundStyle(prominent ? Color.accenttext : Color.ink)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(prominent ? Color.accenttint : Color.clear, in: .rect(cornerRadius: 10))
+            .background(prominent ? Color.accenttint : Color.clear, in: .rect(cornerRadius: StyleC.radius))
             .overlay {
-                if !prominent { RoundedRectangle(cornerRadius: 10).stroke(Color.line, lineWidth: 1) }
+                if !prominent { RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.line, lineWidth: 1) }
             }
             .contentShape(.rect)
     }
@@ -440,11 +440,11 @@ private struct IdeaPlaceholder: View {
             RoundedRectangle(cornerRadius: 6).fill(Color.seg).frame(height: 20).padding(.trailing, 60)
             RoundedRectangle(cornerRadius: 6).fill(Color.seg).frame(height: 14).padding(.trailing, 20)
             RoundedRectangle(cornerRadius: 6).fill(Color.seg).frame(height: 14).padding(.trailing, 120)
-            RoundedRectangle(cornerRadius: 10).fill(Color.seg).frame(height: 44).padding(.top, 4)
+            RoundedRectangle(cornerRadius: StyleC.radius).fill(Color.seg).frame(height: 44).padding(.top, 4)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.surface, in: .rect(cornerRadius: 16))
+        .styleCCard(padding: 0)
         .accessibilityLabel("Thinking of ideas")
     }
 }

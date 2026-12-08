@@ -20,6 +20,8 @@ struct PantryView: View {
     @State private var confirmingRemoveSelected = false
     @State private var usingUp: PantryItem?
     @State private var undo: PantryUndo?
+    /// "Cook?" from the quick actions (LARD-135).
+    @State private var showingIdeas = false
     @AppStorage("pantry.useHintSeen") private var hintSeen = false
     @AppStorage(PlanFromStock.key) private var planFromStock = false
     @Environment(\.openTab) private var openTab
@@ -36,7 +38,18 @@ struct PantryView: View {
         content
             .background(Color.bg)
             .navigationTitle("Larder")
-            .searchable(text: $search, prompt: "Search \(store.pantry.count) items")
+            // The title band above shows "Larder"; the bar keeps search and Select.
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search \(store.pantry.count) items")
+            .navigationDestination(isPresented: $showingIdeas) { IdeasView() }
+            .onQuickAction([.scan, .addItem, .cook]) { action in
+                switch action {
+                case .scan: sheetRaw = "scan"
+                case .addItem: sheetRaw = "add"
+                default: showingIdeas = true
+                }
+            }
             .toolbar {
                 addMenu
                 selectButton
@@ -54,8 +67,6 @@ struct PantryView: View {
                     if let undo { undoBar(undo) }
                     if selecting {
                         removeSelectedBar
-                    } else if !store.pantry.isEmpty {
-                        cookButton
                     }
                 }
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -103,38 +114,6 @@ struct PantryView: View {
 
     /// The design's main action: ideas from what's here, oldest things first. Beside it (LARD-95),
     /// "Plan meals" opens Plan my week set to cook from what's in.
-    private var cookButton: some View {
-        HStack(spacing: 10) {
-            NavigationLink {
-                IdeasView()
-            } label: {
-                Text("What can I cook?")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Color.onaccent)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Color.accent, in: .rect(cornerRadius: 14))
-                    .contentShape(.rect)
-            }
-            Button {
-                planFromStock = true
-                openTab("week")
-            } label: {
-                Label("Plan meals", systemImage: "calendar")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.accenttext)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 50)
-                    .background(Color.accenttint, in: .rect(cornerRadius: 14))
-                    .contentShape(.rect)
-            }
-            .accessibilityHint("Plans this week's meals from what's in, counting how much you've got")
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
-        .background(Color.bg)
-    }
-
     @ViewBuilder
     private var content: some View {
         if let error = store.loadError {
@@ -173,7 +152,7 @@ struct PantryView: View {
                     }
                 } header: {
                     Text(group.location.title.uppercased())
-                        .font(.caption.weight(.semibold))
+                        .font(.dm(.caption).weight(.semibold))
                         .foregroundStyle(.muted)
                 }
                 .listRowBackground(Color.surface)
@@ -205,7 +184,7 @@ struct PantryView: View {
                       action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(count.map { "\(title) \($0)" } ?? title)
-                .font(.subheadline.weight(selected || urgent ? .semibold : .regular))
+                .font(.dm(.subheadline).weight(selected || urgent ? .semibold : .regular))
                 .foregroundStyle(selected ? Color.onaccent : urgent ? Color.warntext : Color.ink)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
@@ -235,10 +214,10 @@ struct PantryView: View {
             confirmingRemoveSelected = true
         } label: {
             Text(selection.isEmpty ? "Tick items to remove" : "Remove \(selection.count)")
-                .font(.body.weight(.semibold))
+                .font(.dm(.body).weight(.semibold))
                 .foregroundStyle(selection.isEmpty ? Color.muted : Color.onaccent)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(selection.isEmpty ? Color.surface : Color.danger, in: .rect(cornerRadius: 14))
+                .background(selection.isEmpty ? Color.surface : Color.danger, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -253,14 +232,14 @@ struct PantryView: View {
             Image(systemName: "hand.tap")
                 .foregroundStyle(.accenttext)
             Text("Tap −1 when you use something. Tap an item to change or remove it.")
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 withAnimation { hintSeen = true }
             } label: {
                 Image(systemName: "xmark")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     .foregroundStyle(.muted)
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
@@ -269,7 +248,7 @@ struct PantryView: View {
             .accessibilityLabel("Dismiss tip")
         }
         .padding(.leading, 14)
-        .background(Color.accenttint, in: .rect(cornerRadius: 14))
+        .background(Color.accenttint, in: .rect(cornerRadius: StyleC.radius))
         .padding(.horizontal, 20)
         .padding(.bottom, 6)
     }
@@ -277,17 +256,17 @@ struct PantryView: View {
     private func undoBar(_ undo: PantryUndo) -> some View {
         HStack(spacing: 10) {
             Text(undo.message)
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(Color.onaccent)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button("Undo") { performUndo(undo) }
-                .font(.subheadline.weight(.semibold))
+                .font(.dm(.subheadline).weight(.semibold))
                 .foregroundStyle(Color.onaccent)
                 .frame(minWidth: 44, minHeight: 44)
         }
         .padding(.horizontal, 14)
-        .background(Color.hero, in: .rect(cornerRadius: 14))
+        .background(Color.hero, in: .rect(cornerRadius: StyleC.radius))
         .padding(.horizontal, 20)
         .padding(.top, 6)
         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -402,10 +381,10 @@ struct PantryRow: View {
         AdaptiveStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
-                    .font(.subheadline.weight(.medium))
+                    .font(.dm(.subheadline).weight(.medium))
                     .foregroundStyle(.ink)
                 Text(item.quantityText)
-                    .font(.caption)
+                    .font(.dm(.caption))
                     .foregroundStyle(.muted)
                     .contentTransition(.numericText(value: item.quantity))
                     .animation(.larder(reduceMotion), value: item.quantity)
@@ -429,7 +408,7 @@ struct PantryRow: View {
             Button("Remove", systemImage: "trash", role: .destructive, action: onRemove)
         } label: {
             Text(PantryUse.buttonTitle(for: item.unit))
-                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .font(.dm(.subheadline).weight(.semibold).monospacedDigit())
                 .foregroundStyle(.accenttext)
                 .padding(.horizontal, 12)
                 .frame(minWidth: 44, minHeight: 36)
@@ -459,7 +438,7 @@ struct UseByBadge: View {
     var body: some View {
         let status = UseByStatus(useBy: item.useBy)
         Text(UseByLabel.text(useBy: item.useBy, addedAt: item.addedAt, location: item.location))
-            .font(.caption.weight(.semibold))
+            .font(.dm(.caption).weight(.semibold))
             .foregroundStyle(foreground(status))
             .padding(.horizontal, 8)
             .padding(.vertical, 4)

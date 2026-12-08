@@ -89,7 +89,7 @@ struct PantryItemEditor: View {
                             dismiss()
                         } label: {
                             Label(mode == .reviewScan ? "Remove from scan" : "Remove from larder", systemImage: "trash")
-                                .font(.body.weight(.semibold))
+                                .font(.dm(.body).weight(.semibold))
                                 .foregroundStyle(.dangertext)
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }

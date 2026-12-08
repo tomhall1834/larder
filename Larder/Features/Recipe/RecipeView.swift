@@ -181,11 +181,11 @@ struct RecipeView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(recipe.title)
-                .font(.system(.title, design: .rounded, weight: .heavy))
+                .font(.serif(.title))
                 .foregroundStyle(.ink)
             if let pitch = recipe.pitch {
                 Text(pitch)
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.ink2)
             }
             HStack(spacing: 8) {
@@ -199,7 +199,7 @@ struct RecipeView: View {
             }
             if let macros = recipe.macrosText {
                 Text(macros + " a serving")
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.muted)
                     .accessibilityLabel(macros.replacingOccurrences(of: "~", with: "About ") + " a serving, estimated")
             }
@@ -230,14 +230,14 @@ struct RecipeView: View {
         if let detailError {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Couldn't get the recipe. \(detailError)")
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.dangertext)
                 Button("Try again") { Task { await loadFullRecipe() } }
                     .frame(minHeight: 44)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.dangertint, in: .rect(cornerRadius: 14))
+            .background(Color.dangertint, in: .rect(cornerRadius: StyleC.radius))
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 Label {
@@ -245,7 +245,7 @@ struct RecipeView: View {
                 } icon: {
                     ProgressView().controlSize(.small)
                 }
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.muted)
                 ForEach(0..<4, id: \.self) { line in
                     RoundedRectangle(cornerRadius: 6).fill(Color.seg)
@@ -255,7 +255,7 @@ struct RecipeView: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .styleCCard(padding: 0)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Writing the recipe")
         }
@@ -263,7 +263,7 @@ struct RecipeView: View {
 
     private func tag(_ text: String) -> some View {
         Text(text)
-            .font(.subheadline)
+            .font(.dm(.subheadline))
             .foregroundStyle(.ink)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
@@ -278,7 +278,7 @@ struct RecipeView: View {
             .disabled(servings <= 1)
             .accessibilityLabel("Fewer servings")
             Text("\(servings)")
-                .font(.body.weight(.semibold))
+                .font(.dm(.body).weight(.semibold))
                 .monospacedDigit()
                 .frame(minWidth: 18)
                 .accessibilityLabel("\(servings) servings")
@@ -290,7 +290,7 @@ struct RecipeView: View {
         }
         .foregroundStyle(.ink)
         .buttonStyle(.plain)
-        .background(Color.surface, in: .rect(cornerRadius: 10))
+        .styleCCard(padding: 0)
     }
 
     private var ingredientList: some View {
@@ -308,13 +308,13 @@ struct RecipeView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 4)
-        .background(Color.surface, in: .rect(cornerRadius: 16))
+        .styleCCard(padding: 0)
     }
 
     private var methodList: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("METHOD")
-                .font(.caption.weight(.semibold))
+                .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
                 .padding(.top, sizeClass == .regular ? 0 : 4)
             ForEach(Array(recipe.method.enumerated()), id: \.offset) { index, step in
@@ -326,7 +326,7 @@ struct RecipeView: View {
                         .foregroundStyle(.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .accessibilityElement(children: .combine)
                 StepTimerChips(recipe: recipe.title, step: index + 1, text: step)
                     .padding(.leading, 22)
@@ -345,19 +345,19 @@ struct RecipeView: View {
                         Image(systemName: "checkmark.circle.fill")
                             .symbolEffect(.bounce.up.byLayer, options: .repeat(2), value: celebrate)
                     }
-                        .font(.subheadline.weight(.semibold))
+                        .font(.dm(.subheadline).weight(.semibold))
                         .foregroundStyle(.accenttext)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Color.accenttint, in: .rect(cornerRadius: 14))
+                        .background(Color.accenttint, in: .rect(cornerRadius: StyleC.radius))
                         .overlay { CelebrationBurst(trigger: celebrate) }
                         .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
                     // Undo from the plan row afterwards: only on the phone that marked it (LARD-70).
                     if let record = undoRecord(for: entry) {
                         Button("Undo") { undo(record) }
-                            .font(.body.weight(.semibold))
+                            .font(.dm(.body).weight(.semibold))
                             .foregroundStyle(.ink)
                             .frame(minWidth: 88, minHeight: 50)
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.ink, lineWidth: 1))
+                            .overlay(RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.ink, lineWidth: 1))
                             .accessibilityHint("Puts the ingredients back in the larder and un-marks the meal")
                     }
                 }
@@ -367,10 +367,10 @@ struct RecipeView: View {
                     if !RecipeMatching.missing(ingredients, in: store.pantry).isEmpty {
                         Button(action: addMissing) {
                             Text("Add missing")
-                                .font(.body.weight(.semibold))
+                                .font(.dm(.body).weight(.semibold))
                                 .foregroundStyle(.ink)
                                 .frame(maxWidth: .infinity, minHeight: 50)
-                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.ink, lineWidth: 1))
+                                .overlay(RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.ink, lineWidth: 1))
                                 .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
@@ -380,16 +380,16 @@ struct RecipeView: View {
                         cooking = CookingSheetItem(changes: PantryDeduction.changes(for: ingredients, pantry: store.pantry))
                     } label: {
                         Text("Cooked it")
-                            .font(.body.weight(.semibold))
+                            .font(.dm(.body).weight(.semibold))
                             .foregroundStyle(Color.onaccent)
                             .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(Color.accent, in: .rect(cornerRadius: 14))
+                            .background(Color.accent, in: .rect(cornerRadius: StyleC.radius))
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                 }
                 Text("\"Cooked it\" takes the ingredients out of your larder")
-                    .font(.caption)
+                    .font(.dm(.caption))
                     .foregroundStyle(.muted)
             }
         }
@@ -407,7 +407,7 @@ extension RecipeView {
         let current = recipe.rating
         return AdaptiveStack(spacing: 10) {
             Text(current == nil ? "How was it?" : current == .up ? "You liked it" : "Won't suggest it again")
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 10) {
@@ -431,11 +431,11 @@ extension RecipeView {
         } label: {
             Image(systemName: selected ? symbol + ".fill" : symbol)
                 .symbolEffect(.bounce, value: selected)
-                .font(.body.weight(.semibold))
+                .font(.dm(.body).weight(.semibold))
                 .foregroundStyle(selected ? (rating == .up ? Color.accenttext : Color.dangertext) : Color.ink)
                 .frame(width: 56, height: 44)
                 .background(selected ? (rating == .up ? Color.accenttint : Color.dangertint) : Color.surface,
-                            in: .rect(cornerRadius: 12))
+                            in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -525,7 +525,7 @@ private struct IngredientRow: View {
             .frame(width: 18, height: 18)
             .accessibilityHidden(true)
             Text(ingredient.displayText)
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if status == .buy {
@@ -543,7 +543,7 @@ private struct IngredientRow: View {
                         Text(label)
                         Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
                     }
-                    .font(.caption.weight(.semibold))
+                    .font(.dm(.caption).weight(.semibold))
                     .foregroundStyle(labelColour)
                     .padding(.horizontal, 10)
                     .frame(minHeight: 44)
@@ -553,7 +553,7 @@ private struct IngredientRow: View {
                 .accessibilityHint("Mark it as already in if you've got it")
             } else {
                 Text(label)
-                    .font(.caption.weight(.semibold))
+                    .font(.dm(.caption).weight(.semibold))
                     .foregroundStyle(labelColour)
             }
         }

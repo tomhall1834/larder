@@ -16,7 +16,7 @@ struct TodayPlanCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("TODAY'S PLAN")
-                .font(.caption.weight(.semibold))
+                .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             VStack(spacing: 0) {
                 ForEach(Array(zip(MealSlot.allCases, entries)), id: \.0) { slot, entry in
@@ -32,7 +32,7 @@ struct TodayPlanCard: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 4)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .styleCCard(padding: 0)
         }
     }
 
@@ -44,20 +44,20 @@ struct TodayPlanCard: View {
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: slot.symbol)
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(entry?.recipe != nil ? Color.accenttext : Color.muted)
                         .frame(width: 36, height: 36)
                         .background(entry?.recipe != nil ? Color.accenttint : Color.bg, in: .rect(cornerRadius: 9))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(slot.label.uppercased())
-                            .font(.caption2.weight(.semibold))
+                            .font(.dm(.caption2).weight(.semibold))
                             .foregroundStyle(.muted)
                         Text(entry?.title ?? loggedTitle(slot) ?? "Nothing planned")
-                            .font(.subheadline.weight(.medium))
+                            .font(.dm(.subheadline).weight(.medium))
                             .foregroundStyle(entry?.recipe != nil || loggedTitle(slot) != nil ? Color.ink : Color.muted)
                         if let detail = detail(entry) ?? (entry == nil ? loggedDetail(slot) : nil) {
-                            Text(detail).font(.caption).foregroundStyle(.muted)
+                            Text(detail).font(.dm(.caption)).foregroundStyle(.muted)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -75,7 +75,7 @@ struct TodayPlanCard: View {
             if entry?.cookedAt == nil {
                 Button { swap(slot) } label: {
                     Image(systemName: entry == nil ? "plus" : "arrow.triangle.2.circlepath")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.dm(.subheadline).weight(.semibold))
                         .foregroundStyle(.accenttext)
                         .frame(width: 44, height: 44)
                         .contentShape(.rect)

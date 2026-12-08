@@ -32,15 +32,15 @@ struct PlanDayCard: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(day.formatted(.dateTime.weekday(.wide)))
-                    .font(.headline)
+                    .font(.dm(.headline))
                     .foregroundStyle(.ink)
                 Text(day.formatted(.dateTime.day().month(.abbreviated)))
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.muted)
                 Spacer(minLength: 0)
                 if isToday {
                     Text("Today")
-                        .font(.caption.weight(.semibold))
+                        .font(.dm(.caption).weight(.semibold))
                         .foregroundStyle(.accenttext)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -62,9 +62,9 @@ struct PlanDayCard: View {
             }
         }
         .padding(14)
-        .background(Color.surface, in: .rect(cornerRadius: 16))
+        .styleCCard(padding: 0)
         .overlay {
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: StyleC.radius)
                 .strokeBorder(isToday ? Color.accent : Color.linesoft, lineWidth: isToday ? 2 : 1)
         }
     }
@@ -108,7 +108,7 @@ private struct PlanMealRow: View {
             .frame(minHeight: 48)
             .padding(.horizontal, 6)
             .background {
-                RoundedRectangle(cornerRadius: 10)
+                RoundedRectangle(cornerRadius: StyleC.radius)
                     .fill(isTargeted ? Color.accenttint : Color.clear)
             }
             .dropDestination(for: String.self) { items, _ in
@@ -130,7 +130,7 @@ private struct PlanMealRow: View {
                     // Swap is one tap from the plan (LARD-88), not only on the recipe.
                     Button { add(slot) } label: {
                         Image(systemName: "arrow.triangle.2.circlepath")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.dm(.subheadline).weight(.semibold))
                             .foregroundStyle(.accenttext)
                             .frame(width: 44, height: 44)
                             .contentShape(.rect)
@@ -141,9 +141,9 @@ private struct PlanMealRow: View {
             }
                 .draggable(entry.id.uuidString) {
                     Text(entry.title)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.dm(.subheadline).weight(.semibold))
                         .padding(10)
-                        .background(Color.surface, in: .rect(cornerRadius: 10))
+                        .styleCCard(padding: 0)
                 }
                 .contextMenu {
                     Button("Swap…", systemImage: "arrow.triangle.2.circlepath") { add(slot) }
@@ -166,11 +166,11 @@ private struct PlanMealRow: View {
                 HStack(spacing: 12) {
                     slotIcon
                     Text(slot.label)
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.muted)
                     Spacer(minLength: 8)
                     Label("Add", systemImage: "plus")
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.muted)
                 }
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
@@ -184,7 +184,7 @@ private struct PlanMealRow: View {
 
     private var slotIcon: some View {
         Image(systemName: slot.symbol)
-            .font(.subheadline)
+            .font(.dm(.subheadline))
             .foregroundStyle(entry?.recipe != nil ? Color.accenttext : Color.muted)
             .frame(width: 36, height: 36)
             .background(entry?.recipe != nil ? Color.accenttint : Color.bg, in: .rect(cornerRadius: 9))
@@ -196,19 +196,19 @@ private struct PlanMealRow: View {
             slotIcon
             VStack(alignment: .leading, spacing: 2) {
                 Text(slot.label.uppercased())
-                    .font(.caption2.weight(.semibold))
+                    .font(.dm(.caption2).weight(.semibold))
                     .foregroundStyle(.muted)
                 Text(entry.title)
-                    .font(.subheadline.weight(.medium))
+                    .font(.dm(.subheadline).weight(.medium))
                     .foregroundStyle(entry.recipe != nil ? Color.ink : Color.muted)
                 if let note = note(entry) {
                     Text(note.text)
-                        .font(.caption)
+                        .font(.dm(.caption))
                         .foregroundStyle(note.colour)
                 }
                 if let defrost = defrost(entry) {
                     Label(defrost, systemImage: "snowflake")
-                        .font(.caption)
+                        .font(.dm(.caption))
                         .foregroundStyle(.muted)
                 }
             }
@@ -263,10 +263,10 @@ struct NotCookedBanner: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Not cooked?")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     .foregroundStyle(.ink)
                 Text("\(entry.day.formatted(.dateTime.weekday(.wide)))'s \(entry.slot.singular), \(entry.title), isn't marked cooked.\(more > 0 ? " \(more) more after this." : "")")
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.ink2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -288,7 +288,7 @@ struct NotCookedBanner: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.warntint, in: .rect(cornerRadius: 14))
+        .background(Color.warntint, in: .rect(cornerRadius: StyleC.radius))
     }
 
     @ViewBuilder
@@ -304,12 +304,12 @@ struct NotCookedBanner: View {
     private func button(_ title: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(.dm(.subheadline).weight(.semibold))
                 .lineLimit(1)
                 .foregroundStyle(primary ? Color.onaccent : Color.ink)
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(primary ? Color.accent : Color.surface, in: .rect(cornerRadius: 10))
+                .background(primary ? Color.accent : Color.surface, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -358,7 +358,7 @@ struct MoveMealSheet: View {
                                     Text(option.formatted(.dateTime.weekday(.wide).day()))
                                         .foregroundStyle(.ink)
                                     Text(PlanMoves.entry(plan, day: option, slot: slot)?.title ?? "Empty")
-                                        .font(.caption)
+                                        .font(.dm(.caption))
                                         .foregroundStyle(.muted)
                                 }
                                 Spacer()
@@ -410,7 +410,7 @@ struct MoveMealSheet: View {
                         .foregroundStyle(.warntext)
                 }
                 Text("The shopping list updates to match.")
-                    .font(.footnote)
+                    .font(.dm(.footnote))
                     .foregroundStyle(.muted)
             }
         } else {

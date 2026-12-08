@@ -342,3 +342,9 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 
 ## 36. 0.75 kg a week stays open to everyone (Tommy, 08/12/2026)
 - The UX audit asked whether the fastest pace should be offered only above a BMI threshold, with a health note, for a public release. Tommy chose to keep 0.25, 0.5 (default) and 0.75 kg a week for everyone. The existing guardrails still apply: nothing faster than about 1 kg a week, and the daily target never goes below the safe minimum floor.
+
+## 37. Style C and the new tab bar (LARD-135, 08/12/2026)
+- Tommy chose direction C ("Pantry Label") on Design's canvas. Colours: ground F4EEDD, card FBF8EE, ink 1B2A41, accent A82B25, muted 4A586C, tint E9DFC4, with 8 pt corners and 1.5 pt ink borders on cards and secondary buttons. They replace the old tokens in place, so every screen changed at once.
+- Dark mode isn't in the canvas, so I derived it from the same family: ground 121A28, card 1B2638, cream ink F4EEDD, accent E46A62 with navy text on it. Every text pair is at least 4.5:1. Design to confirm.
+- Type: DM Serif Display for titles, DM Sans for everything else, bundled from Google's fonts repository under the SIL Open Font License (Tommy OK'd the download, 08/12). Every size is relative to a text style, so Dynamic Type still works. `Font.dm(_:)` and `Font.serif(_:)` live in `Design/Typography.swift`.
+- Tabs: Week, Larder, Today (centre, biggest), Fitness, Settings, drawn by the app (`StyleCTabBar`) at the bottom, folded and unfolded. Above the tab bar sits a row of quick actions for each tab (`QuickActionBar`), and each screen handles its own actions with `onQuickAction`. Shop is now a Larder | Shopping list switch inside Larder (LARD-136 refines it). Settings is a tab and holds the goal. Progress opens from a card at the top of Fitness. The round header buttons are gone: the recipe book and Clear the week sit below the Week list.

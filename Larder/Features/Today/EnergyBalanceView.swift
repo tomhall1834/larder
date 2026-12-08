@@ -14,15 +14,15 @@ struct EnergyBalanceView: View {
     static func summary(_ balance: EnergyBalance) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("TODAY'S BALANCE")
-                .font(.caption.weight(.semibold))
+                .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             Text(balance.balanceText)
-                .font(.headline)
+                .font(.dm(.headline))
                 .foregroundStyle(balance.isOnTrack ? Color.accenttext : Color.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if balance.kgPerWeek > 0 {
                 Text("For \(balance.kgPerWeek.formatted()) kg a week")
-                    .font(.caption)
+                    .font(.dm(.caption))
                     .foregroundStyle(.muted)
             }
         }
@@ -41,10 +41,10 @@ struct EnergyBalanceView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text("If I eat")
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.ink)
                     Text(planned.formatted())
-                        .font(.headline.monospacedDigit())
+                        .font(.dm(.headline).monospacedDigit())
                         .foregroundStyle(.ink)
                         .contentTransition(.numericText())
                     Spacer(minLength: 4)
@@ -53,15 +53,15 @@ struct EnergyBalanceView: View {
                         .labelsHidden()
                 }
                 Text(balance.burnText(toEat: planned))
-                    .font(.caption)
+                    .font(.dm(.caption))
                     .foregroundStyle(.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(EnergyBalance.tradeText)
-                    .font(.caption)
+                    .font(.dm(.caption))
                     .foregroundStyle(.muted)
             }
             .padding(10)
-            .background(Color.bg, in: .rect(cornerRadius: 12))
+            .background(Color.bg, in: .rect(cornerRadius: StyleC.radius))
         }
         .onChange(of: day) { eat = nil }
     }
@@ -69,14 +69,14 @@ struct EnergyBalanceView: View {
     private func row(_ group: String?, _ label: String, _ value: String, bold: Bool = false) -> some View {
         GridRow {
             Text(group?.uppercased() ?? "")
-                .font(.caption2.weight(.semibold))
+                .font(.dm(.caption2).weight(.semibold))
                 .foregroundStyle(.muted)
             Text(label)
-                .font(bold ? .subheadline.weight(.semibold) : .caption)
+                .font(bold ? .dm(.subheadline).weight(.semibold) : .dm(.caption))
                 .foregroundStyle(bold ? Color.ink : Color.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Text(value)
-                .font((bold ? Font.subheadline.weight(.semibold) : .caption).monospacedDigit())
+                .font((bold ? Font.dm(.subheadline).weight(.semibold) : .dm(.caption)).monospacedDigit())
                 .foregroundStyle(bold ? Color.ink : Color.ink2)
                 .gridColumnAlignment(.trailing)
         }

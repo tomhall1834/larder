@@ -134,12 +134,12 @@ struct LogFoodView: View {
             VStack(alignment: .leading, spacing: 8) {
                 AdaptiveStack(alignment: .firstTextBaseline, spacing: 0) {
                     Text("YOUR USUALS · ONE TAP")
-                        .font(.caption.weight(.semibold))
+                        .font(.dm(.caption).weight(.semibold))
                         .tracking(0.5)
                         .foregroundStyle(.muted)
                     Spacer(minLength: 8)
                     NavigationLink("Edit") { UsualsView(meal: meal) }
-                        .font(.subheadline.weight(.semibold))
+                        .font(.dm(.subheadline).weight(.semibold))
                         .foregroundStyle(.accenttext)
                         .frame(minHeight: 44)
                 }
@@ -159,14 +159,14 @@ struct LogFoodView: View {
         Toggle(isOn: $saveAsUsual) {
             Text(model.items.count > 1 ? "Remember these, and save them together as a usual for one tap next time"
                                        : "Save as a usual, so you can log it in one tap next time")
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(minHeight: 44)
-        .background(Color.surface, in: .rect(cornerRadius: 12))
+        .styleCCard(padding: 0)
     }
 
     // MARK: Methods
@@ -184,17 +184,17 @@ struct LogFoodView: View {
                 } label: {
                     VStack(spacing: 4) {
                         Image(systemName: item.symbol)
-                            .font(.title3)
+                            .font(.dm(.title3))
                         Text(item.title)
-                            .font(.caption.weight(.semibold))
+                            .font(.dm(.caption).weight(.semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                     }
                     .padding(.horizontal, 4)
                     .foregroundStyle(selected ? Color.accenttext : Color.ink)
                     .frame(maxWidth: .infinity, minHeight: 64)
-                    .background(Color.surface, in: .rect(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14)
+                    .styleCCard(padding: 0)
+                    .overlay(RoundedRectangle(cornerRadius: StyleC.radius)
                         .strokeBorder(selected ? Color.accent : Color.line, lineWidth: selected ? 2 : 1))
                     .contentShape(.rect)
                 }
@@ -215,7 +215,7 @@ struct LogFoodView: View {
             }
             if let message = model.message, model.draft == nil {
                 Text(message)
-                    .font(.footnote)
+                    .font(.dm(.footnote))
                     .foregroundStyle(.warntext)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -228,11 +228,11 @@ struct LogFoodView: View {
                 HStack(spacing: 10) {
                     ProgressView()
                     Text("Estimating from your photo…")
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.muted)
                 }
                 .frame(maxWidth: .infinity, minHeight: 120)
-                .background(Color.surface, in: .rect(cornerRadius: 16))
+                .styleCCard(padding: 0)
             } else {
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     Button { showingCamera = true } label: {
@@ -250,10 +250,10 @@ struct LogFoodView: View {
 
     nonisolated private static func panelButton(_ title: String, symbol: String) -> some View {
         Label(title, systemImage: symbol)
-            .font(.subheadline.weight(.semibold))
+            .font(.dm(.subheadline).weight(.semibold))
             .foregroundStyle(.accenttext)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .styleCCard(padding: 0)
             .contentShape(.rect)
     }
 
@@ -281,7 +281,7 @@ struct LogFoodView: View {
                 }
             }
             .padding(.horizontal, 14)
-            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .styleCCard(padding: 0)
         }
     }
 
@@ -290,7 +290,7 @@ struct LogFoodView: View {
         return VStack(spacing: 0) {
             if candidates.isEmpty {
                 Text("Nothing planned for today with calories worked out. Try a photo or search.")
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.muted)
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             }
@@ -302,7 +302,7 @@ struct LogFoodView: View {
             }
         }
         .padding(.horizontal, 14)
-        .background(Color.surface, in: .rect(cornerRadius: 14))
+        .styleCCard(padding: 0)
     }
 
     private var searchPanel: some View {
@@ -316,7 +316,7 @@ struct LogFoodView: View {
                     .frame(minHeight: 44)
             }
             .padding(.horizontal, 14)
-            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .styleCCard(padding: 0)
             .onChange(of: model.query) { model.search() }
 
             let yours = UsualBook.search(model.query, in: usuals)
@@ -332,7 +332,7 @@ struct LogFoodView: View {
                     }
                 }
                 .padding(.horizontal, 14)
-                .background(Color.surface, in: .rect(cornerRadius: 14))
+                .styleCCard(padding: 0)
             }
             if !model.results.isEmpty {
                 VStack(spacing: 0) {
@@ -345,16 +345,16 @@ struct LogFoodView: View {
                     }
                 }
                 .padding(.horizontal, 14)
-                .background(Color.surface, in: .rect(cornerRadius: 14))
+                .styleCCard(padding: 0)
             } else if model.query.count >= 2, yours.isEmpty {
                 Text("No matches in the food list. Try fewer words, search brands, or ask Claude.")
-                    .font(.footnote)
+                    .font(.dm(.footnote))
                     .foregroundStyle(.muted)
             }
             brandResults
             claudeResults
             Text("Generic foods from UK CoFID (McCance and Widdowson's), Open Government Licence. Brands from Open Food Facts (ODbL).")
-                .font(.caption2)
+                .font(.dm(.caption2))
                 .foregroundStyle(.muted)
         }
     }
@@ -373,7 +373,7 @@ struct LogFoodView: View {
                 }
             }
             .padding(.horizontal, 14)
-            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .styleCCard(padding: 0)
         } else if model.query.trimmingCharacters(in: .whitespaces).count >= 2 {
             Button {
                 focus = nil
@@ -384,7 +384,7 @@ struct LogFoodView: View {
                 } icon: {
                     if model.isSearchingBrands { ProgressView() } else { Image(systemName: "tag") }
                 }
-                .font(.subheadline.weight(.semibold))
+                .font(.dm(.subheadline).weight(.semibold))
                 .foregroundStyle(.accenttext)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }
@@ -409,7 +409,7 @@ struct LogFoodView: View {
                 }
             }
             .padding(.horizontal, 14)
-            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .styleCCard(padding: 0)
         } else if model.query.trimmingCharacters(in: .whitespaces).count >= 2 {
             Button {
                 focus = nil
@@ -420,7 +420,7 @@ struct LogFoodView: View {
                 } icon: {
                     if model.isAsking { ProgressView() } else { Image(systemName: "sparkles") }
                 }
-                .font(.subheadline.weight(.semibold))
+                .font(.dm(.subheadline).weight(.semibold))
                 .foregroundStyle(.accenttext)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }
@@ -436,7 +436,7 @@ struct LogFoodView: View {
         if !model.basket.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text("ADDED SO FAR")
-                    .font(.caption.weight(.semibold))
+                    .font(.dm(.caption).weight(.semibold))
                     .tracking(0.5)
                     .foregroundStyle(.muted)
                 VStack(spacing: 0) {
@@ -444,12 +444,12 @@ struct LogFoodView: View {
                         if index > 0 { Divider().overlay(Color.linesoft) }
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(item.name).font(.subheadline.weight(.medium)).foregroundStyle(.ink)
-                                Text(item.amountText).font(.caption).foregroundStyle(.muted)
+                                Text(item.name).font(.dm(.subheadline).weight(.medium)).foregroundStyle(.ink)
+                                Text(item.amountText).font(.dm(.caption)).foregroundStyle(.muted)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             Text("\(item.nutrition.roundedKcal) kcal")
-                                .font(.subheadline.monospacedDigit())
+                                .font(.dm(.subheadline).monospacedDigit())
                                 .foregroundStyle(.muted)
                             Button { model.remove(at: index) } label: {
                                 Image(systemName: "xmark.circle.fill")
@@ -464,7 +464,7 @@ struct LogFoodView: View {
                     }
                 }
                 .padding(.horizontal, 14)
-                .background(Color.surface, in: .rect(cornerRadius: 14))
+                .styleCCard(padding: 0)
             }
         }
     }
@@ -474,16 +474,16 @@ struct LogFoodView: View {
             AdaptiveStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.subheadline.weight(.medium))
+                        .font(.dm(.subheadline).weight(.medium))
                         .foregroundStyle(.ink)
                         .multilineTextAlignment(.leading)
                     if !detail.isEmpty {
-                        Text(detail).font(.caption).foregroundStyle(.muted)
+                        Text(detail).font(.dm(.caption)).foregroundStyle(.muted)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(kcal) kcal")
-                    .font(.subheadline.monospacedDigit())
+                    .font(.dm(.subheadline).monospacedDigit())
                     .foregroundStyle(.muted)
             }
             .frame(minHeight: 52)
@@ -511,7 +511,7 @@ struct LogFoodView: View {
                 }
                 AdaptiveStack(alignment: .firstTextBaseline, spacing: 10) {
                     TextField("Name", text: draftBinding(\.name), axis: .vertical)
-                        .font(.headline)
+                        .font(.dm(.headline))
                         .foregroundStyle(.ink)
                         .focused($focus, equals: .name)
                         .accessibilityLabel("Name")
@@ -523,9 +523,9 @@ struct LogFoodView: View {
                             .focused($focus, equals: .kcal)
                             .frame(maxWidth: typeSize.isAccessibilitySize ? 220 : 80)
                             .accessibilityLabel("Calories")
-                        Text("kcal").font(.subheadline).foregroundStyle(.muted)
+                        Text("kcal").font(.dm(.subheadline)).foregroundStyle(.muted)
                     }
-                    .font(.system(.title2, design: .rounded, weight: .heavy).monospacedDigit())
+                    .font(.serif(.title2).monospacedDigit())
                     .foregroundStyle(.ink)
                 }
 
@@ -534,7 +534,7 @@ struct LogFoodView: View {
                 amountControl(draft)
 
                 Text("Protein \(grams(draft.nutrition.protein)) · Carbs \(grams(draft.nutrition.carbs)) · Fat \(grams(draft.nutrition.fat))")
-                    .font(.caption.monospacedDigit())
+                    .font(.dm(.caption).monospacedDigit())
                     .foregroundStyle(.muted)
 
                 AdaptiveStack(spacing: 12) {
@@ -546,19 +546,19 @@ struct LogFoodView: View {
                         model.message = nil
                     }
                 }
-                .font(.subheadline.weight(.semibold))
+                .font(.dm(.subheadline).weight(.semibold))
                 .foregroundStyle(.accenttext)
                 .frame(minHeight: 44)
             }
             .padding(16)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .styleCCard(padding: 0)
         } else if sizeClass == .regular {
             Text("Choose how to log on the left. Photo estimates show how sure they are, and you can change anything before you log it.")
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
-                .background(Color.surface, in: .rect(cornerRadius: 16))
+                .styleCCard(padding: 0)
         }
     }
 
@@ -568,14 +568,14 @@ struct LogFoodView: View {
             (Text("Estimate from photo\(draft.candidate.detail.map { ": \($0)" } ?? ""). ")
              + Text("\(confidence.title) confidence").bold().foregroundStyle(confidence == .high ? Color.accenttext : Color.warntext)
              + Text(". Edit anything that's wrong."))
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if let note = model.message {
-                Text(note).font(.footnote).foregroundStyle(.muted)
+                Text(note).font(.dm(.footnote)).foregroundStyle(.muted)
             }
         } else if let detail = draft.candidate.detail {
-            Text(detail).font(.subheadline).foregroundStyle(.muted)
+            Text(detail).font(.dm(.subheadline)).foregroundStyle(.muted)
         }
     }
 
@@ -592,14 +592,14 @@ struct LogFoodView: View {
                     let selected = draft.quantity == value
                     Button { model.draft?.setQuantity(value) } label: {
                         Text(PortionChoice.label(value))
-                            .font(.subheadline.weight(selected ? .semibold : .regular))
+                            .font(.dm(.subheadline).weight(selected ? .semibold : .regular))
                             .foregroundStyle(Color.ink)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                             .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(selected ? Color.accenttint : Color.clear, in: .rect(cornerRadius: 12))
+                            .background(selected ? Color.accenttint : Color.clear, in: .rect(cornerRadius: StyleC.radius))
                             .overlay {
-                                RoundedRectangle(cornerRadius: 12)
+                                RoundedRectangle(cornerRadius: StyleC.radius)
                                     .strokeBorder(selected ? Color.accent : Color.line, lineWidth: selected ? 2 : 1)
                             }
                             .contentShape(.rect)
@@ -617,11 +617,11 @@ struct LogFoodView: View {
                     // A tablespoon is about 15 g or ml: sugar on cereal, oil in a pan.
                     ForEach([15.0, 50, 100, 200], id: \.self) { value in
                         Button(value == 15 ? "1 tbsp" : "\(Int(value))") { model.draft?.setQuantity(value) }
-                            .font(.subheadline.weight(.semibold))
+                            .font(.dm(.subheadline).weight(.semibold))
                             .lineLimit(1)
                             .padding(.horizontal, 6)
                             .frame(minWidth: 44, minHeight: 44)
-                            .background(Color.seg, in: .rect(cornerRadius: 10))
+                            .background(Color.seg, in: .rect(cornerRadius: StyleC.radius))
                             .buttonStyle(.plain)
                             .accessibilityLabel(value == 15 ? "1 tablespoon, 15 \(unit)" : "\(Int(value)) \(unit)")
                     }
@@ -632,7 +632,7 @@ struct LogFoodView: View {
                                                    set: { model.draft?.setQuantity(Double($0)) }), format: .number)
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(large ? .leading : .trailing)
-                        .font(.body.monospacedDigit().weight(.semibold))
+                        .font(.dm(.body).monospacedDigit().weight(.semibold))
                         .focused($focus, equals: .grams)
                         .frame(width: large ? 160 : 64)
                         .accessibilityLabel("Amount in \(unit)")
@@ -649,7 +649,7 @@ struct LogFoodView: View {
 
     private var accuracyNote: some View {
         Text("Photo estimates can be out by 20% or more. Barcode or the meal plan are more accurate.")
-            .font(.footnote)
+            .font(.dm(.footnote))
             .foregroundStyle(.muted)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -661,10 +661,10 @@ struct LogFoodView: View {
             Text(!enabled ? "Log food"
                  : items.count > 1 ? "Log \(items.count) things · \(model.totalKcal.formatted()) kcal"
                  : "Log \(model.totalKcal.formatted()) kcal")
-                .font(.body.weight(.semibold))
+                .font(.dm(.body).weight(.semibold))
                 .foregroundStyle(Color.onaccent)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(enabled ? Color.accent : Color.linestrong, in: .rect(cornerRadius: 14))
+                .background(enabled ? Color.accent : Color.linestrong, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

@@ -82,7 +82,7 @@ struct PlanWeekView: View {
                     Text(model.options.fromStock
                          ? "Only meals made from what's in, counting how much you've got. Each needs \(StockPlanner.maxBuy) things at most from the shop. When the food runs out, the rest of the week stays free."
                          : "Uses what's in first, then plans new meals that share ingredients, with a few you've cooked before. Lunches are quick or last night's leftovers.")
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.muted)
                 }
 
@@ -95,7 +95,7 @@ struct PlanWeekView: View {
                     .pickerStyle(.segmented)
                     if model.options.fromStock, !StockPlanner.enoughLeft(store.pantry) {
                         Text("There's almost nothing in the larder yet. Add your shop first, or plan a full week.")
-                            .font(.footnote)
+                            .font(.dm(.footnote))
                             .foregroundStyle(.warntext)
                     }
                 }
@@ -104,7 +104,7 @@ struct PlanWeekView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         sectionLabel("USE FROM THE LARDER")
                         Text("Pick anything you want used this week. Meals that use it come first, and Claude is told to use it.")
-                            .font(.footnote)
+                            .font(.dm(.footnote))
                             .foregroundStyle(.muted)
                         LarderChips(pantry: store.pantry,
                                     isOn: { name in model.options.guide.use.contains { WeekGuide.same($0, name) } },
@@ -133,7 +133,7 @@ struct PlanWeekView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         sectionLabel("WHICH DAYS")
                         Text("Tap a meal to leave it out that day, e.g. weekday lunches.")
-                            .font(.footnote)
+                            .font(.dm(.footnote))
                             .foregroundStyle(.muted)
                         VStack(spacing: 6) {
                             ForEach(week, id: \.self) { day in dayRow(day) }
@@ -144,11 +144,11 @@ struct PlanWeekView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     sectionLabel("SERVINGS")
                     Stepper("For \(model.options.servings)", value: $model.options.servings, in: 1...12)
-                        .font(.body)
+                        .font(.dm(.body))
                         .foregroundStyle(.ink)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 50)
-                        .background(Color.surface, in: .rect(cornerRadius: 14))
+                        .styleCCard(padding: 0)
                 }
 
                 if planned > 0 {
@@ -160,7 +160,7 @@ struct PlanWeekView: View {
                         }
                         .pickerStyle(.segmented)
                         Text(planned == 1 ? "1 meal is already planned." : "\(planned) meals are already planned.")
-                            .font(.footnote)
+                            .font(.dm(.footnote))
                             .foregroundStyle(.muted)
                     }
                 }
@@ -169,7 +169,7 @@ struct PlanWeekView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         sectionLabel("REMEMBERED")
                         Text(model.options.guide.summary.joined(separator: " · "))
-                            .font(.subheadline)
+                            .font(.dm(.subheadline))
                             .foregroundStyle(.ink)
                     }
                     .accessibilityElement(children: .combine)
@@ -192,11 +192,11 @@ struct PlanWeekView: View {
                 Text(replacing ? "Every meal you've chosen already has something planned. Nothing changes until you accept the new draft."
                      : model.options.slots.isEmpty ? "Pick at least one meal under Which meals."
                      : "Every meal is turned off. Turn one on under Which days.")
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.ink)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.warntint, in: .rect(cornerRadius: 14))
+                    .background(Color.warntint, in: .rect(cornerRadius: StyleC.radius))
             }
             if replacing {
                 Button {
@@ -253,10 +253,10 @@ struct PlanWeekView: View {
         VStack(spacing: 12) {
             ProgressView().controlSize(.large)
             Text(model.options.fromStock ? "Working out what's in covers…" : "Planning your week…")
-                .font(.headline)
+                .font(.dm(.headline))
                 .foregroundStyle(.ink)
             Text("Meals you've cooked before and the recipe book come first, then Claude fills the rest.")
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.muted)
                 .multilineTextAlignment(.center)
         }
@@ -269,7 +269,7 @@ struct PlanWeekView: View {
     private func dayRow(_ day: Date) -> some View {
         AdaptiveStack(spacing: 8) {
             Text(Calendar.current.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.wide)))
-                .font(.subheadline.weight(.semibold))
+                .font(.dm(.subheadline).weight(.semibold))
                 .foregroundStyle(.ink)
                 .frame(minWidth: 90, alignment: .leading)
             HStack(spacing: 6) {
@@ -289,16 +289,16 @@ struct PlanWeekView: View {
         return Button { model.options.toggle(day, slot) } label: {
             VStack(spacing: 0) {
                 Text(slot.label)
-                    .font(.caption.weight(.semibold))
+                    .font(.dm(.caption).weight(.semibold))
                 Text(status)
-                    .font(.caption2)
+                    .font(.dm(.caption2))
                     .foregroundStyle(drafted ? Color.onaccent.opacity(0.8) : Color.muted)
             }
             .foregroundStyle(drafted ? Color.onaccent : Color.ink)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(drafted ? Color.hero : Color.surface, in: .rect(cornerRadius: 10))
+            .background(drafted ? Color.hero : Color.surface, in: .rect(cornerRadius: StyleC.radius))
             // In dark mode hero and surface are close, so drafted meals get an outline too.
-            .overlay { if drafted { RoundedRectangle(cornerRadius: 10).stroke(Color.accentline, lineWidth: 1.5) } }
+            .overlay { if drafted { RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.accentline, lineWidth: 1.5) } }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -319,7 +319,7 @@ struct PlanWeekView: View {
 
     private func sectionLabel(_ text: String) -> some View {
         Text(text)
-            .font(.caption.weight(.semibold))
+            .font(.dm(.caption).weight(.semibold))
             .foregroundStyle(.muted)
     }
 
@@ -335,16 +335,16 @@ struct PlanWeekView: View {
                         .font(.larderSection)
                         .foregroundStyle(.ink)
                     Text(model.isDrafting ? "Filling the last meals…" : "Lock what you like, swap the rest. Nothing's in the plan until you accept.")
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.muted)
                 }
                 if let message = model.message {
                     Label(message, systemImage: "exclamationmark.circle")
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.ink)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.warntint, in: .rect(cornerRadius: 14))
+                        .background(Color.warntint, in: .rect(cornerRadius: StyleC.radius))
                 }
                 if !model.isDrafting {
                     tweaks
@@ -353,7 +353,7 @@ struct PlanWeekView: View {
                 ForEach(Array(byDay.keys.sorted().enumerated()), id: \.element) { index, day in
                   if index < revealedDays {
                     Text(Calendar.current.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.wide).day()))
-                        .font(.headline)
+                        .font(.dm(.headline))
                         .foregroundStyle(.ink)
                         .padding(.top, 6)
                         .accessibilityAddTraits(.isHeader)
@@ -380,7 +380,7 @@ struct PlanWeekView: View {
         let guide = model.options.guide
         return VStack(alignment: .leading, spacing: 4) {
             Text("Change it: redoes unlocked meals")
-                .font(.footnote)
+                .font(.dm(.footnote))
                 .foregroundStyle(.muted)
             FlowLayout(spacing: 6) {
                 WeekChip(title: "Lighter", selected: guide.lighter == .allWeek) {
@@ -410,20 +410,20 @@ struct PlanWeekView: View {
         if !shop.items.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Label("About \(shop.items.count) thing\(shop.items.count == 1 ? "" : "s") to buy", systemImage: "cart")
-                    .font(.headline)
+                    .font(.dm(.headline))
                     .foregroundStyle(.ink)
                 Text(shop.items.joined(separator: ", "))
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.ink2)
                 if !shop.shared.isEmpty {
                     Text("Used more than once: " + shop.shared.joined(separator: ", "))
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.accenttext)
                 }
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .styleCCard(padding: 0)
             .accessibilityElement(children: .combine)
         }
     }
@@ -450,10 +450,10 @@ struct PlanWeekView: View {
         HStack(spacing: 10) {
             Button { model.regenerate() } label: {
                 Text("Regenerate")
-                    .font(.body.weight(.semibold))
+                    .font(.dm(.body).weight(.semibold))
                     .foregroundStyle(.ink)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.ink, lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.ink, lineWidth: 1))
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -476,10 +476,10 @@ struct PlanWeekView: View {
                     if model.phase == .accepting { ProgressView().tint(Color.onaccent) }
                     Text(model.phase == .accepting ? "Getting recipes…" : "Accept · \(model.mealCount) meal\(model.mealCount == 1 ? "" : "s")")
                 }
-                .font(.body.weight(.semibold))
+                .font(.dm(.body).weight(.semibold))
                 .foregroundStyle(Color.onaccent)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(model.phase == .ready && model.mealCount > 0 ? Color.accent : Color.muted, in: .rect(cornerRadius: 14))
+                .background(model.phase == .ready && model.mealCount > 0 ? Color.accent : Color.muted, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -536,14 +536,14 @@ private struct DraftDayCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center) {
                 Text(day.slot.label)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     .foregroundStyle(.muted)
                     .accessibilityLabel("\(day.day.formatted(.dateTime.weekday(.wide))) \(day.slot.singular)")
                 Spacer(minLength: 8)
                 if day.recipe != nil, !day.removed {
                     Button(action: lock) {
                         Image(systemName: day.locked ? "lock.fill" : "lock.open")
-                            .font(.body.weight(.semibold))
+                            .font(.dm(.body).weight(.semibold))
                             .foregroundStyle(day.locked ? Color.accenttext : Color.muted)
                             .frame(width: 44, height: 44)
                             .contentShape(.rect)
@@ -560,9 +560,9 @@ private struct DraftDayCard: View {
         .padding(.horizontal, 14)
         .padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.surface, in: .rect(cornerRadius: 16))
+        .styleCCard(padding: 0)
         .overlay {
-            if day.locked { RoundedRectangle(cornerRadius: 16).stroke(Color.accentline, lineWidth: 1.5) }
+            if day.locked { RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.accentline, lineWidth: 1.5) }
         }
     }
 
@@ -571,7 +571,7 @@ private struct DraftDayCard: View {
         VStack(alignment: .leading, spacing: 4) {
             FlowLayout(spacing: 6) {
                 Text("Buy:")
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(Color.dangertext)
                     .frame(minHeight: 36)
                 ForEach(names, id: \.self) { name in
@@ -587,7 +587,7 @@ private struct DraftDayCard: View {
                         }
                     } label: {
                         Text(name)
-                            .font(.subheadline)
+                            .font(.dm(.subheadline))
                             .foregroundStyle(Color.dangertext)
                             .padding(.horizontal, 10)
                             .frame(minHeight: 36)
@@ -600,7 +600,7 @@ private struct DraftDayCard: View {
                 }
             }
             Text("Got one already, or something like it? Tap it.")
-                .font(.caption)
+                .font(.dm(.caption))
                 .foregroundStyle(.muted)
         }
     }
@@ -610,7 +610,7 @@ private struct DraftDayCard: View {
         if day.pending {
             VStack(alignment: .leading, spacing: 8) {
                 Label { Text("Finding an idea…") } icon: { ProgressView().controlSize(.small) }
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.muted)
                 RoundedRectangle(cornerRadius: 6).fill(Color.seg).frame(height: 18).padding(.trailing, 60)
                 RoundedRectangle(cornerRadius: 6).fill(Color.seg).frame(height: 14).padding(.trailing, 120)
@@ -620,29 +620,29 @@ private struct DraftDayCard: View {
         } else if day.removed {
             AdaptiveStack(spacing: 8) {
                 Text("No meal from the draft")
-                    .font(.body)
+                    .font(.dm(.body))
                     .foregroundStyle(.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Add back", action: restore)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     .frame(minHeight: 44)
                     .disabled(busy)
             }
         } else if let recipe = day.recipe {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(recipe.title)
-                    .font(.system(.headline, design: .rounded, weight: .heavy))
+                    .font(.serif(.headline))
                     .foregroundStyle(.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let facts = recipe.timeAndKcal {
                 Text(facts)
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.muted)
             }
             if let reason = day.reason {
                 Text(reason.title)
-                    .font(.caption.weight(.semibold))
+                    .font(.dm(.caption).weight(.semibold))
                     .foregroundStyle(reason == .new ? Color.info : Color.accenttext)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -650,18 +650,18 @@ private struct DraftDayCard: View {
             }
             if let stock, !stock.uses.isEmpty {
                 Text("Uses: " + stock.uses.joined(separator: ", "))
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.accenttext)
             }
             if let note {
                 Text(note)
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.ink2)
             }
             if let stock, day.reason != .leftovers, day.reason != .again {
                 if stock.buy.isEmpty {
                     Text("Nothing to buy")
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(Color.accenttext)
                 } else {
                     buyChips(stock.buy)
@@ -683,11 +683,11 @@ private struct DraftDayCard: View {
         } else {
             AdaptiveStack(spacing: 8) {
                 Text("Nothing yet")
-                    .font(.body)
+                    .font(.dm(.body))
                     .foregroundStyle(.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Pick a meal", action: pick)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     .frame(minHeight: 44)
                     .disabled(busy)
             }
@@ -696,12 +696,12 @@ private struct DraftDayCard: View {
 
     private func cardButton(_ title: String, prominent: Bool) -> some View {
         Text(title)
-            .font(.subheadline.weight(.semibold))
+            .font(.dm(.subheadline).weight(.semibold))
             .foregroundStyle(prominent ? Color.accenttext : Color.ink)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(prominent ? Color.accenttint : Color.clear, in: .rect(cornerRadius: 10))
+            .background(prominent ? Color.accenttint : Color.clear, in: .rect(cornerRadius: StyleC.radius))
             .overlay {
-                if !prominent { RoundedRectangle(cornerRadius: 10).stroke(Color.line, lineWidth: 1) }
+                if !prominent { RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.line, lineWidth: 1) }
             }
             .contentShape(.rect)
     }
@@ -734,7 +734,7 @@ private struct SwapSheet: View {
                             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                         if !picked.isEmpty {
                             Button("Meals with \(picked.count == 1 ? picked[0].lowercased() : "these")", systemImage: "fork.knife") { usePicked() }
-                                .font(.body.weight(.semibold))
+                                .font(.dm(.body).weight(.semibold))
                                 .foregroundStyle(.accenttext)
                                 .frame(minHeight: 44)
                                 .disabled(loading)
@@ -755,7 +755,7 @@ private struct SwapSheet: View {
                             .foregroundStyle(.ink)
                         if !wish.trimmingCharacters(in: .whitespaces).isEmpty {
                             Button("Ask", action: ask)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.dm(.subheadline).weight(.semibold))
                                 .foregroundStyle(.accenttext)
                                 .buttonStyle(.borderless)
                                 .frame(minWidth: 44, minHeight: 44)
@@ -772,13 +772,13 @@ private struct SwapSheet: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(option.recipe.title)
-                                .font(.headline)
+                                .font(.dm(.headline))
                                 .foregroundStyle(.ink)
                             if let pitch = option.recipe.pitch {
-                                Text(pitch).font(.subheadline).foregroundStyle(.ink2)
+                                Text(pitch).font(.dm(.subheadline)).foregroundStyle(.ink2)
                             }
                             Text(option.reason.title + (option.recipe.timeAndKcal.map { " · " + $0 } ?? ""))
-                                .font(.caption)
+                                .font(.dm(.caption))
                                 .foregroundStyle(.muted)
                         }
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -791,7 +791,7 @@ private struct SwapSheet: View {
                         .foregroundStyle(.muted)
                 }
                 if let error {
-                    Text(error).font(.subheadline).foregroundStyle(.dangertext)
+                    Text(error).font(.dm(.subheadline)).foregroundStyle(.dangertext)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -889,7 +889,7 @@ private struct PickSheet: View {
                             Text(choice.recipe.title).foregroundStyle(.ink)
                             Text(choice.reason.title + (choice.recipe.timeAndKcal.map { " · " + $0 } ?? "")
                                  + (choice.recipe.fits(target.slot) ? "" : " · not usually a \(target.slot.singular)"))
-                                .font(.caption).foregroundStyle(.muted)
+                                .font(.dm(.caption)).foregroundStyle(.muted)
                         }
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(.rect)

@@ -71,11 +71,11 @@ struct BatchView: View {
                         .font(.larderTitle)
                         .foregroundStyle(.ink)
                     if let pitch = batch.recipe?.pitch {
-                        Text(pitch).font(.subheadline).foregroundStyle(.ink2)
+                        Text(pitch).font(.dm(.subheadline)).foregroundStyle(.ink2)
                     }
                     Text([batch.recipe?.timeAndKcal.map { $0 + " a portion" }, "Makes \(batch.portions)"]
                         .compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption)
+                        .font(.dm(.caption))
                         .foregroundStyle(.muted)
                 }
                 if sizeClass == .regular {
@@ -96,10 +96,10 @@ struct BatchView: View {
             if !batch.isMade {
                 Button { making = true } label: {
                     Label("Made it", systemImage: "checkmark")
-                        .font(.body.weight(.semibold))
+                        .font(.dm(.body).weight(.semibold))
                         .foregroundStyle(Color.onaccent)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Color.accent, in: .rect(cornerRadius: 14))
+                        .background(Color.accent, in: .rect(cornerRadius: StyleC.radius))
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 20)
@@ -126,14 +126,14 @@ struct BatchView: View {
             .frame(minHeight: 48)
         }
         .padding(.horizontal, 14)
-        .background(Color.surface, in: .rect(cornerRadius: 14))
+        .styleCCard(padding: 0)
         .disabled(batch.isMade)
     }
 
     private func ingredients(_ batch: Batch) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("INGREDIENTS")
-                .font(.caption.weight(.semibold))
+                .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             VStack(spacing: 0) {
                 ForEach(Array((batch.recipe?.ingredients ?? []).enumerated()), id: \.offset) { index, ingredient in
@@ -144,11 +144,11 @@ struct BatchView: View {
                             .foregroundStyle(colour(status))
                             .accessibilityHidden(true)
                         Text(ingredient.displayText)
-                            .font(.subheadline)
+                            .font(.dm(.subheadline))
                             .foregroundStyle(.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Text(label(status))
-                            .font(.caption)
+                            .font(.dm(.caption))
                             .foregroundStyle(.muted)
                     }
                     .frame(minHeight: 44)
@@ -156,7 +156,7 @@ struct BatchView: View {
                 }
             }
             .padding(.horizontal, 14)
-            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .styleCCard(padding: 0)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
@@ -164,16 +164,16 @@ struct BatchView: View {
     private func method(_ batch: Batch) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("METHOD")
-                .font(.caption.weight(.semibold))
+                .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(Array((batch.recipe?.method ?? []).enumerated()), id: \.offset) { index, step in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text("\(index + 1)")
-                            .font(.subheadline.weight(.bold).monospacedDigit())
+                            .font(.dm(.subheadline).weight(.bold).monospacedDigit())
                             .foregroundStyle(.accenttext)
                         Text(step)
-                            .font(.subheadline)
+                            .font(.dm(.subheadline))
                             .foregroundStyle(.ink)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -181,7 +181,7 @@ struct BatchView: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .styleCCard(padding: 0)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }

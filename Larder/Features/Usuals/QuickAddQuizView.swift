@@ -23,7 +23,7 @@ struct QuickAddQuizView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Tick what you have most weeks. Each one becomes a button on Today, so logging it is one tap.")
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.ink2)
                     drinkChoices
                     if sizeClass == .regular {
@@ -35,7 +35,7 @@ struct QuickAddQuizView: View {
                         categories(nil)
                     }
                     Text("Calories are for a typical portion, from the UK CoFID tables. You can change any of them in Your usuals. Not here? Log it once with search, a barcode or a photo, and it's saved too.")
-                        .font(.footnote)
+                        .font(.dm(.footnote))
                         .foregroundStyle(.muted)
                 }
                 .padding(.horizontal, 20)
@@ -55,7 +55,7 @@ struct QuickAddQuizView: View {
     private var drinkChoices: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("HOW DO YOU TAKE TEA AND COFFEE?")
-                .font(.caption.weight(.semibold))
+                .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             FlowLayout(spacing: 6) {
                 ForEach(QuickAdd.Milk.allCases) { option in
@@ -70,11 +70,11 @@ struct QuickAddQuizView: View {
                 }
             }
             Text("Oat milk isn't in the UK tables. Search \u{201C}oat\u{201D} in Log food to save your brand.")
-                .font(.caption)
+                .font(.dm(.caption))
                 .foregroundStyle(.muted)
         }
         .padding(16)
-        .background(Color.surface, in: .rect(cornerRadius: 16))
+        .styleCCard(padding: 0)
     }
 
     /// Nil shows every category; true and false split them into two columns.
@@ -84,7 +84,7 @@ struct QuickAddQuizView: View {
             if evenly == nil || index.isMultiple(of: 2) == evenly {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(category.title.uppercased())
-                        .font(.caption.weight(.semibold))
+                        .font(.dm(.caption).weight(.semibold))
                         .foregroundStyle(.muted)
                     FlowLayout(spacing: 6) {
                         ForEach(category.items) { item in itemChip(item) }
@@ -105,15 +105,15 @@ struct QuickAddQuizView: View {
             HStack(spacing: 6) {
                 if selected {
                     Image(systemName: "checkmark")
-                        .font(.caption.weight(.bold))
+                        .font(.dm(.caption).weight(.bold))
                         .foregroundStyle(.accenttext)
                 }
                 Text(item.name).foregroundStyle(.ink)
                 Text(foods.isEmpty ? "…" : "\(kcal)")
-                    .font(.caption.monospacedDigit())
+                    .font(.dm(.caption).monospacedDigit())
                     .foregroundStyle(.muted)
             }
-            .font(.subheadline)
+            .font(.dm(.subheadline))
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
             .background(selected ? Color.accenttint : Color.surface, in: shape)
@@ -131,7 +131,7 @@ struct QuickAddQuizView: View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         return Button(action: action) {
             Text(title)
-                .font(.subheadline.weight(selected ? .semibold : .regular))
+                .font(.dm(.subheadline).weight(selected ? .semibold : .regular))
                 .foregroundStyle(selected ? Color.onaccent : Color.ink)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
@@ -145,10 +145,10 @@ struct QuickAddQuizView: View {
     private var addButton: some View {
         Button(action: save) {
             Text(picked.isEmpty ? "Tick a few to add them" : "Add \(picked.count) to quick add")
-                .font(.body.weight(.semibold))
+                .font(.dm(.body).weight(.semibold))
                 .foregroundStyle(picked.isEmpty ? Color.muted : Color.onaccent)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(picked.isEmpty ? Color.seg : Color.accent, in: .rect(cornerRadius: 14))
+                .background(picked.isEmpty ? Color.seg : Color.accent, in: .rect(cornerRadius: StyleC.radius))
         }
         .buttonStyle(.plain)
         .disabled(picked.isEmpty || foods.isEmpty)

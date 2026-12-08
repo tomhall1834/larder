@@ -48,20 +48,20 @@ struct HealthWorkoutView: View {
     private var header: some View {
         HStack(spacing: 14) {
             Image(systemName: workout.activity.symbol)
-                .font(.title2)
+                .font(.dm(.title2))
                 .foregroundStyle(.accenttext)
                 .frame(width: 52, height: 52)
-                .background(Color.accenttint, in: .rect(cornerRadius: 13))
+                .background(Color.accenttint, in: .rect(cornerRadius: StyleC.radius))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(workout.title)
                     .font(.larderTitle)
                     .foregroundStyle(.ink)
                 Text(workout.start.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "en_GB"))))
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.muted)
                 Text(WorkoutBreakdown.sourceLine(workout, detail: detail))
-                    .font(.caption.weight(.semibold))
+                    .font(.dm(.caption).weight(.semibold))
                     .foregroundStyle(workout.isFitnessPlus ? Color.info : Color.muted)
             }
         }
@@ -73,20 +73,20 @@ struct HealthWorkoutView: View {
             ForEach(stats) { stat in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(stat.title)
-                        .font(.caption)
+                        .font(.dm(.caption))
                         .foregroundStyle(.muted)
                     Text(stat.value)
-                        .font(.title3.monospacedDigit().weight(.semibold))
+                        .font(.dm(.title3).monospacedDigit().weight(.semibold))
                         .foregroundStyle(.ink)
                     if let detail = stat.detail {
                         Text(detail)
-                            .font(.caption)
+                            .font(.dm(.caption))
                             .foregroundStyle(.muted)
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
                 .padding(14)
-                .background(Color.surface, in: .rect(cornerRadius: 14))
+                .styleCCard(padding: 0)
                 .accessibilityElement(children: .combine)
             }
         }
@@ -98,7 +98,7 @@ struct HealthWorkoutView: View {
         if let detail, detail.heart.count > 1 {
             VStack(alignment: .leading, spacing: 10) {
                 Text("HEART RATE")
-                    .font(.caption.weight(.semibold))
+                    .font(.dm(.caption).weight(.semibold))
                     .foregroundStyle(.muted)
                 Chart {
                     ForEach(detail.heart, id: \.minute) { point in
@@ -115,7 +115,7 @@ struct HealthWorkoutView: View {
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                             .annotation(position: .bottom, alignment: .trailing) {
                                 Text("Average \(average)")
-                                    .font(.caption2)
+                                    .font(.dm(.caption2))
                                     .foregroundStyle(.muted)
                             }
                     }
@@ -139,7 +139,7 @@ struct HealthWorkoutView: View {
                 .accessibilityLabel(heartSummary(detail))
             }
             .padding(16)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .styleCCard(padding: 0)
         }
     }
 
@@ -158,17 +158,17 @@ struct HealthWorkoutView: View {
             let longest = max(zones.map(\.minutes).max() ?? 1, 1)
             VStack(alignment: .leading, spacing: 10) {
                 Text("TIME IN EACH ZONE")
-                    .font(.caption.weight(.semibold))
+                    .font(.dm(.caption).weight(.semibold))
                     .foregroundStyle(.muted)
                 ForEach(zones.reversed()) { zone in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline) {
                             Text("Zone \(zone.zone.rawValue) · \(zone.zone.name)")
-                                .font(.subheadline.weight(.medium))
+                                .font(.dm(.subheadline).weight(.medium))
                                 .foregroundStyle(.ink)
                             Spacer()
                             Text("\(zone.minutes) min")
-                                .font(.subheadline.monospacedDigit())
+                                .font(.dm(.subheadline).monospacedDigit())
                                 .foregroundStyle(zone.minutes > 0 ? Color.ink : Color.muted)
                         }
                         GeometryReader { proxy in
@@ -180,33 +180,33 @@ struct HealthWorkoutView: View {
                         .frame(height: 8)
                         .background(Color.seg, in: .capsule)
                         Text(zone.upperBPM.map { "\(zone.lowerBPM)–\($0) bpm" } ?? "\(zone.lowerBPM)+ bpm")
-                            .font(.caption)
+                            .font(.dm(.caption))
                             .foregroundStyle(.muted)
                     }
                     .accessibilityElement(children: .combine)
                 }
                 Text("From an estimated maximum of \(maxBPM) bpm for your age (208 − 0.7 × age).")
-                    .font(.caption)
+                    .font(.dm(.caption))
                     .foregroundStyle(.muted)
             }
             .padding(16)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .styleCCard(padding: 0)
         }
     }
 
     private var counts: some View {
         Label(WorkoutBreakdown.countsLine(workout, isToday: Calendar.current.isDateInToday(workout.start)),
               systemImage: "checkmark.circle.fill")
-            .font(.subheadline)
+            .font(.dm(.subheadline))
             .foregroundStyle(.ink2)
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.accenttint, in: .rect(cornerRadius: 14))
+            .background(Color.accenttint, in: .rect(cornerRadius: StyleC.radius))
     }
 
     private var missing: some View {
         Text("Apple Health didn't share more for this workout. To see heart rate and distance, let Larder read them in Settings › Health › Data Access & Devices › Larder.")
-            .font(.footnote)
+            .font(.dm(.footnote))
             .foregroundStyle(.muted)
     }
 }

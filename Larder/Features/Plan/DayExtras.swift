@@ -61,7 +61,7 @@ struct DayExtras: View {
             if showsAdd, SessionChoice.canChange(date) {
                 Button { adding = true } label: {
                     Label("Add another session", systemImage: "plus")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.dm(.subheadline).weight(.semibold))
                         .foregroundStyle(.accenttext)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .padding(.horizontal, 6)
@@ -100,20 +100,20 @@ struct UnplannedWorkoutRow: View {
         Button { showing = true } label: {
             HStack(spacing: 12) {
                 Image(systemName: workout.activity.symbol)
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.accenttext)
                     .frame(width: 36, height: 36)
                     .background(Color.accenttint, in: .rect(cornerRadius: 9))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(label)
-                        .font(.caption2.weight(.semibold))
+                        .font(.dm(.caption2).weight(.semibold))
                         .foregroundStyle(.muted)
                     Text(workout.title)
-                        .font(.subheadline.weight(.medium))
+                        .font(.dm(.subheadline).weight(.medium))
                         .foregroundStyle(.ink)
                     Text(detail)
-                        .font(.caption)
+                        .font(.dm(.caption))
                         .foregroundStyle(.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -121,7 +121,7 @@ struct UnplannedWorkoutRow: View {
                     .foregroundStyle(.accenttext)
                     .accessibilityHidden(true)
                 Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
+                    .font(.dm(.caption).weight(.semibold))
                     .foregroundStyle(.muted)
                     .accessibilityHidden(true)
             }

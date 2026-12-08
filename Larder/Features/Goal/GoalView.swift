@@ -147,7 +147,7 @@ struct GoalView: View {
                 sexRow
             }
             .padding(.horizontal, 14)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .styleCCard(padding: 0)
 
             if health.status == .notAsked {
                 Button {
@@ -157,13 +157,13 @@ struct GoalView: View {
                     }
                 } label: {
                     Label("Fill in from Apple Health", systemImage: "heart.text.square")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.dm(.subheadline).weight(.semibold))
                         .frame(minHeight: 44)
                 }
                 .foregroundStyle(.accenttext)
             } else if health.status == .unavailable || health.snapshot.isEmpty {
                 Text("Apple Health has no numbers for you yet, so type them in.")
-                    .font(.footnote)
+                    .font(.dm(.footnote))
                     .foregroundStyle(.muted)
             }
         }
@@ -176,11 +176,11 @@ struct GoalView: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.subheadline.weight(.medium))
+                    .font(.dm(.subheadline).weight(.medium))
                     .foregroundStyle(.ink)
                 if fromHealth || note != nil {
                     Text([fromHealth ? "Apple Health" : nil, note].compactMap(\.self).joined(separator: " · "))
-                        .font(.caption)
+                        .font(.dm(.caption))
                         .foregroundStyle(.muted)
                 }
             }
@@ -189,13 +189,13 @@ struct GoalView: View {
             TextField("–", text: text)
                 .keyboardType(field == .age ? .numberPad : .decimalPad)
                 .multilineTextAlignment(.trailing)
-                .font(.body.monospacedDigit().weight(.semibold))
+                .font(.dm(.body).monospacedDigit().weight(.semibold))
                 .foregroundStyle(.ink)
                 .focused($focus, equals: field)
                 .frame(maxWidth: 90)
                 .accessibilityLabel("\(title) in \(unit)")
             Text(unit)
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.muted)
                 .frame(width: 40, alignment: .leading)
                 .accessibilityHidden(true)
@@ -209,10 +209,10 @@ struct GoalView: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Sex")
-                    .font(.subheadline.weight(.medium))
+                    .font(.dm(.subheadline).weight(.medium))
                     .foregroundStyle(.ink)
                 Text(health.snapshot.sex != nil ? "Apple Health" : "For your resting energy")
-                    .font(.caption)
+                    .font(.dm(.caption))
                     .foregroundStyle(.muted)
             }
             Spacer()
@@ -231,27 +231,27 @@ struct GoalView: View {
     private var speed: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("HOW FAST?")
-                .font(.caption.weight(.semibold))
+                .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             ForEach(WeightLossRate.allCases) { rate in
                 let selected = draft.rate == rate
                 Button { draft.rate = rate } label: {
                     HStack(spacing: 12) {
                         Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                            .font(.title3)
+                            .font(.dm(.title3))
                             .foregroundStyle(selected ? Color.accent : Color.linestrong)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(rate.title)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.dm(.subheadline).weight(.semibold))
                                 .foregroundStyle(.ink)
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text(rate.subtitle)
-                                    .font(.caption)
+                                    .font(.dm(.caption))
                                     .foregroundStyle(.muted)
                                 Spacer(minLength: 0)
                                 if rate == .recommended {
                                     Text("Recommended")
-                                        .font(.caption2.weight(.semibold))
+                                        .font(.dm(.caption2).weight(.semibold))
                                         .foregroundStyle(.accenttext)
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 3)
@@ -262,8 +262,8 @@ struct GoalView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(14)
-                    .background(Color.surface, in: .rect(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14)
+                    .styleCCard(padding: 0)
+                    .overlay(RoundedRectangle(cornerRadius: StyleC.radius)
                         .strokeBorder(selected ? Color.accent : Color.line, lineWidth: selected ? 2 : 1))
                     .contentShape(.rect)
                 }
@@ -281,46 +281,46 @@ struct GoalView: View {
         case .success(let plan):
             VStack(alignment: .leading, spacing: 6) {
                 Text("Your daily target")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     .foregroundStyle(.accenttext)
                 Text("\(plan.targetKcal.formatted()) kcal")
-                    .font(.system(.largeTitle, design: .rounded, weight: .heavy))
+                    .font(.serif(.largeTitle))
                     .foregroundStyle(.ink)
                     .contentTransition(.numericText())
                     .animation(.snappy, value: plan.targetKcal)
                 Text(GoalText.summary(plan, goalKg: draft.goalKg ?? 0))
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("Worked out from your Apple Health data and your usual activity. It's reviewed every 2 weeks against your actual weight trend.")
-                    .font(.footnote)
+                    .font(.dm(.footnote))
                     .foregroundStyle(.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
-            .background(Color.accenttint, in: .rect(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.accentline))
+            .background(Color.accenttint, in: .rect(cornerRadius: StyleC.radius))
+            .overlay(RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.accentline))
         case .failure(let problem):
             Text(GoalText.problem(problem))
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.warntext)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
-                .background(Color.warntint, in: .rect(cornerRadius: 16))
+                .background(Color.warntint, in: .rect(cornerRadius: StyleC.radius))
         case nil:
             Text("Fill in your numbers and goal weight to see your daily target.")
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
-                .background(Color.surface, in: .rect(cornerRadius: 16))
+                .styleCCard(padding: 0)
         }
     }
 
     private var caveat: some View {
         Text(GoalText.caveat)
-            .font(.footnote)
+            .font(.dm(.footnote))
             .foregroundStyle(.muted)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -328,10 +328,10 @@ struct GoalView: View {
     private var saveBar: some View {
         Button(action: save) {
             Text("Save goal")
-                .font(.body.weight(.semibold))
+                .font(.dm(.body).weight(.semibold))
                 .foregroundStyle(Color.onaccent)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(plan == nil ? Color.linestrong : Color.accent, in: .rect(cornerRadius: 14))
+                .background(plan == nil ? Color.linestrong : Color.accent, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

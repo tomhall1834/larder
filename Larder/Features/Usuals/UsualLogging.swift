@@ -39,9 +39,9 @@ struct UsualChip: View {
             AdaptiveStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(usual.name).foregroundStyle(.ink)
                 Text(large ? "\(usual.kcal.formatted()) kcal" : usual.kcal.formatted())
-                    .font(.caption.monospacedDigit()).foregroundStyle(.muted)
+                    .font(.dm(.caption).monospacedDigit()).foregroundStyle(.muted)
             }
-            .font(.subheadline)
+            .font(.dm(.subheadline))
             .lineLimit(large ? nil : 1)
             .multilineTextAlignment(.leading)
             .padding(.horizontal, large ? 16 : 12)

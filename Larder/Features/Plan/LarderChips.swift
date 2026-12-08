@@ -23,10 +23,10 @@ struct LarderChips: View {
                         Feedback.play(.tick)
                     } label: {
                         HStack(spacing: 4) {
-                            if on { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+                            if on { Image(systemName: "checkmark").font(.dm(.caption).weight(.bold)) }
                             Text(name)
                         }
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(on ? Color.onaccent : Color.ink)
                         .padding(.horizontal, 12)
                         .frame(minHeight: 40)
@@ -42,7 +42,7 @@ struct LarderChips: View {
                 Button(showingAll ? "Show fewer" : "Show all \(names.count)") {
                     withLarderAnimation { showingAll.toggle() }
                 }
-                .font(.subheadline.weight(.semibold))
+                .font(.dm(.subheadline).weight(.semibold))
                 .frame(minHeight: 44)
             }
         }

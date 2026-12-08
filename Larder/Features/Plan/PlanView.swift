@@ -50,7 +50,11 @@ struct PlanView: View {
                 }
             }
             .background(Color.bg)
+            .titleBand("Week", subtitle: "For 2 · \(WeekPlan.rangeText(WeekPlan.days()))")
             .toolbar(.hidden, for: .navigationBar)
+            .onQuickAction([.planWeek, .batch]) { action in
+                if action == .planWeek { planningWeek = true } else { planningBatch = true }
+            }
             .navigationDestination(item: $route) { RecipeView(route: $0) }
             .navigationDestination(item: $exerciseDate) { TrainingDayScreen(date: $0) }
             .navigationDestination(item: $screen) { screen in
@@ -142,22 +146,24 @@ struct PlanView: View {
                                 remove: { entry in change { try store.removePlanEntry(entry.id) } })
                 }
                 Text("Tap the arrows to swap a meal. Drag a meal to another day, or touch and hold it for Move to. Workouts are recorded by your Apple Watch.")
-                    .font(.footnote)
+                    .font(.dm(.footnote))
                     .foregroundStyle(.muted)
                     .padding(.horizontal, 4)
 
                 // Batches to make, and made ones ready for meals (prep and bake, Tommy 07/12).
                 PrepBakeCard()
 
+                footer(days)
+
                 earlierSection
 
                 if sizeClass != .regular {
                     Button { screen = .ideas } label: {
                         Text(plan.contains { $0.day >= days[0] } ? "More ideas from my larder" : "Fill the empty meals from my larder")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.dm(.subheadline).weight(.semibold))
                             .foregroundStyle(.accenttext)
                             .frame(maxWidth: .infinity, minHeight: 44)
-                            .overlay(RoundedRectangle(cornerRadius: 12)
+                            .overlay(RoundedRectangle(cornerRadius: StyleC.radius)
                                 .strokeBorder(Color.accentline, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
                             .contentShape(.rect)
                     }
@@ -169,7 +175,6 @@ struct PlanView: View {
             .environment(\.planRows, planRows)
         } }
         .scrollContentBackground(.hidden)
-        .safeAreaInset(edge: .bottom) { shoppingButton }
         .sheet(isPresented: $planningBatch) { PlanBatchSheet() }
         .sheet(item: $swapping) { target in
             MealSwapSheet(target: target, current: PlanMoves.entry(store.plan, day: target.day, slot: target.slot))
@@ -195,98 +200,48 @@ struct PlanView: View {
         }
     }
 
+    /// Plan my week and Plan a batch are quick actions above the tab bar now (LARD-135); what's
+    /// left at the top is the Undo after clearing the week.
+    @ViewBuilder
     private func header(_ days: [Date]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ScreenHeader {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Week")
-                        .font(.larderTitle)
-                        .foregroundStyle(.ink)
-                    Text("For 2 · \(WeekPlan.rangeText(days))")
-                        .font(.subheadline)
-                        .foregroundStyle(.muted)
-                }
-            } actions: {
-                Button { screen = .book } label: {
-                    HeaderIcon(systemName: "book")
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Recipe book")
-                Button { screen = .progress } label: {
-                    HeaderIcon(systemName: "chart.line.uptrend.xyaxis")
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Progress")
-                trainingMenu
-            }
-            // Plan a batch sits beside Plan my week (Tommy, 08/12). If the three don't fit, Clear drops its word.
-            ViewThatFits(in: .horizontal) {
-                planButtons(days, squeeze: 0)
-                planButtons(days, squeeze: 1)
-                planButtons(days, squeeze: 2)
-            }
-            .buttonStyle(.plain)
-            if !cleared.isEmpty { clearedBar }
-        }
+        if !cleared.isEmpty { clearedBar }
     }
 
-    /// squeeze 0: every label. 1: Clear is just its icon. 2: and Plan a batch says "Batch".
-    /// Plan my week never shortens.
-    private func planButtons(_ days: [Date], squeeze: Int) -> some View {
-        HStack(spacing: 8) {
-            Button { planningWeek = true } label: {
-                Label("Plan my week", systemImage: "wand.and.stars")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.onaccent)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 12)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Color.hero, in: .rect(cornerRadius: 12))
-                    .contentShape(.rect)
-            }
-            .accessibilityHint("Drafts the week's meals for you to check before they go in the plan")
-            Button { planningBatch = true } label: {
-                Label(squeeze >= 2 ? "Batch" : "Plan a batch", systemImage: "frying.pan")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.ink)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-                    .background(Color.surface, in: .rect(cornerRadius: 12))
-                    .contentShape(.rect)
-            }
-            .accessibilityLabel("Plan a batch")
-            .accessibilityHint("Plan a loaf, a pot of soup or a tray bake to make ahead")
-            if !WeekPlan.clearable(store.plan, days: days).isEmpty {
-                Button { confirmingClear = true } label: {
-                    Group {
-                        if squeeze >= 1 {
-                            Image(systemName: "trash")
-                        } else {
-                            Label("Clear", systemImage: "trash").fixedSize()
-                        }
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.ink)
-                    .padding(.horizontal, 14)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .background(Color.surface, in: .rect(cornerRadius: 12))
-                    .contentShape(.rect)
+    /// Below the days: the recipe book, the shopping list and clearing the week, which used to sit in
+    /// the header (LARD-135).
+    private func footer(_ days: [Date]) -> some View {
+        VStack(spacing: 8) {
+            shoppingButton
+            HStack(spacing: 8) {
+                Button { screen = .book } label: {
+                    Label("Recipe book", systemImage: "book")
+                        .font(.dm(.subheadline).weight(.semibold))
+                        .foregroundStyle(.ink)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .styleCCard(padding: 0)
+                        .contentShape(.rect)
                 }
-                .accessibilityLabel("Clear the week")
-                .accessibilityHint("Takes this week's meals out of the plan, so you can start again")
+                if !WeekPlan.clearable(store.plan, days: days).isEmpty {
+                    Button { confirmingClear = true } label: {
+                        Label("Clear the week", systemImage: "trash")
+                            .font(.dm(.subheadline).weight(.semibold))
+                            .foregroundStyle(.ink)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .styleCCard(padding: 0)
+                            .contentShape(.rect)
+                    }
+                    .accessibilityHint("Takes this week's meals out of the plan, so you can start again")
+                }
             }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
     }
 
     /// "Cleared 9 meals · Undo", for a few seconds after clearing.
     private var clearedBar: some View {
         HStack {
             Text("Cleared \(cleared.count) meal\(cleared.count == 1 ? "" : "s").")
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.ink)
             Spacer()
             Button("Undo") {
@@ -294,11 +249,11 @@ struct PlanView: View {
                 cleared = []
                 withLarderAnimation { change { try store.restorePlanEntries(entries) } }
             }
-            .font(.subheadline.weight(.semibold))
+            .font(.dm(.subheadline).weight(.semibold))
             .frame(minHeight: 44)
         }
         .padding(.horizontal, 14)
-        .background(Color.accenttint, in: .rect(cornerRadius: 12))
+        .background(Color.accenttint, in: .rect(cornerRadius: StyleC.radius))
         .task(id: cleared.map(\.id)) {
             try? await Task.sleep(for: .seconds(10))
             cleared = []
@@ -314,15 +269,6 @@ struct PlanView: View {
     }
 
     /// The training plan lives on the Fitness tab (LARD-92); this opens it.
-    private var trainingMenu: some View {
-        Button { openTab("fitness") } label: {
-            HeaderIcon(systemName: "figure.strengthtraining.traditional")
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Training plan")
-        .accessibilityHint("Opens the Fitness tab")
-    }
-
     /// "Move to today" for a missed meal: today's same meal, or nil if the week is too full to make room.
     private func moveToTodayMoves(_ entry: PlanEntry) -> [PlanMove]? {
         PlanMoves.moveTo(entry, day: .now, slot: entry.slot, entries: store.plan)
@@ -364,11 +310,11 @@ struct PlanView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Earlier")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.dm(.subheadline).weight(.semibold))
                             .foregroundStyle(.ink)
                         Text(notMarked == 0 ? "Last 2 weeks · all marked cooked"
                                             : "Last 2 weeks · \(notMarked) not marked cooked")
-                            .font(.caption)
+                            .font(.dm(.caption))
                             .foregroundStyle(notMarked == 0 ? Color.muted : Color.warntext)
                     }
                     .frame(minHeight: 44, alignment: .leading)
@@ -381,15 +327,15 @@ struct PlanView: View {
     private func earlierRow(_ entry: PlanEntry) -> some View {
         AdaptiveStack(spacing: 10) {
             Text(entry.day.formatted(.dateTime.weekday(.abbreviated).day()))
-                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .font(.dm(.subheadline).weight(.semibold).monospacedDigit())
                 .foregroundStyle(.muted)
                 .frame(minWidth: 56, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.title)
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.ink)
                 Text("\(entry.slot.label) · \(entry.cookedAt == nil ? "Tap to mark cooked" : "Cooked")")
-                    .font(.caption)
+                    .font(.dm(.caption))
                     .foregroundStyle(entry.cookedAt == nil ? Color.muted : Color.accenttext)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -418,10 +364,10 @@ struct PlanView: View {
             openTab("shop")
         } label: {
             Text(count == 0 ? "Shopping list · nothing to buy" : "Build shopping list · \(count) item\(count == 1 ? "" : "s")")
-                .font(.body.weight(.semibold))
+                .font(.dm(.body).weight(.semibold))
                 .foregroundStyle(Color.onaccent)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(Color.accent, in: .rect(cornerRadius: 14))
+                .background(Color.accent, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

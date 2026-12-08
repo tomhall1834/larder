@@ -32,7 +32,7 @@ struct HeaderIcon: View {
 
     var body: some View {
         Image(systemName: systemName)
-            .font(.title3)
+            .font(.dm(.title3))
             .foregroundStyle(.ink)
             .frame(width: max(size, 44), height: max(size, 44))
             .background(Color.surface, in: .circle)
@@ -42,7 +42,7 @@ struct HeaderIcon: View {
 #Preview("Header · AX5") {
     ScreenHeader {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Tuesday · dinner for 2").font(.subheadline).foregroundStyle(.muted)
+            Text("Tuesday · dinner for 2").font(.dm(.subheadline)).foregroundStyle(.muted)
             Text("Larder").font(.larderTitle).foregroundStyle(.ink)
         }
     } actions: {

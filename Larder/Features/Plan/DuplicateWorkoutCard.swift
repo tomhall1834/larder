@@ -22,17 +22,17 @@ struct DuplicateWorkoutCards: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: workout.activity.symbol)
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.accenttext)
                     .frame(width: 36, height: 36)
                     .background(Color.accenttint, in: .rect(cornerRadius: 9))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(DuplicateText.title(suggestion))
-                        .font(.subheadline.weight(.semibold))
+                        .font(.dm(.subheadline).weight(.semibold))
                         .foregroundStyle(.ink)
                     Text(DuplicateText.detail(workout))
-                        .font(.caption)
+                        .font(.dm(.caption))
                         .foregroundStyle(.muted)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -43,7 +43,7 @@ struct DuplicateWorkoutCards: View {
             }
         }
         .padding(12)
-        .background(Color.accenttint.opacity(0.5), in: .rect(cornerRadius: 12))
+        .background(Color.accenttint.opacity(0.5), in: .rect(cornerRadius: StyleC.radius))
         .padding(.vertical, 4)
     }
 

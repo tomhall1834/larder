@@ -23,23 +23,23 @@ struct SnackCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text("SNACKS & DRINKS")
-                    .font(.caption.weight(.semibold))
+                    .font(.dm(.caption).weight(.semibold))
                     .foregroundStyle(.muted)
                 Spacer()
                 if total > 0 {
                     Text("\(total.formatted()) kcal today")
-                        .font(.caption.monospacedDigit())
+                        .font(.dm(.caption).monospacedDigit())
                         .foregroundStyle(.muted)
                 }
             }
             VStack(alignment: .leading, spacing: 12) {
                 if quick.isEmpty {
                     Text("Add the things you have most, like coffees and yoghurts, and they'll be one tap here.")
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.ink2)
                     Button { showingQuiz = true } label: {
                         Label("Pick your usuals", systemImage: "checklist")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.dm(.subheadline).weight(.semibold))
                             .foregroundStyle(Color.onaccent)
                             .padding(.horizontal, 16)
                             .frame(minHeight: 44)
@@ -49,7 +49,7 @@ struct SnackCard: View {
                 } else {
                     if !snacks.isEmpty {
                         Text(UsualBook.comboName(snacks.map(\.name)))
-                            .font(.subheadline.weight(.medium))
+                            .font(.dm(.subheadline).weight(.medium))
                             .foregroundStyle(.ink)
                     }
                     FlowLayout(spacing: 6) {
@@ -74,14 +74,14 @@ struct SnackCard: View {
                         }
                     }
                 }
-                .font(.subheadline.weight(.semibold))
+                .font(.dm(.subheadline).weight(.semibold))
                 .foregroundStyle(.accenttext)
                 .buttonStyle(.plain)
                 .frame(minHeight: 44)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
+            .styleCCard(padding: 0)
         }
         .sheet(isPresented: $showingQuiz) { QuickAddQuizView() }
         .sheet(isPresented: $showingLog) { LogFoodView(method: .search, meal: .snack) }
@@ -95,15 +95,15 @@ struct SnackCard: View {
     private func undoLine(_ usual: Usual) -> some View {
         HStack {
             Text("Logged \(usual.name).")
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.ink)
             Spacer()
             Button("Undo", action: undo)
-                .font(.subheadline.weight(.semibold))
+                .font(.dm(.subheadline).weight(.semibold))
                 .frame(minHeight: 44)
         }
         .padding(.horizontal, 12)
-        .background(Color.accenttint, in: .rect(cornerRadius: 12))
+        .background(Color.accenttint, in: .rect(cornerRadius: StyleC.radius))
         .task(id: ObjectIdentifier(usual)) {
             try? await Task.sleep(for: .seconds(8))
             if justLogged?.usual === usual { withLarderAnimation { justLogged = nil } }

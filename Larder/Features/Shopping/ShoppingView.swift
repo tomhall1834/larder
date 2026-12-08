@@ -46,6 +46,12 @@ struct ShoppingView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .tint(.accent)
+        .onQuickAction([.sendToReminders, .addToList]) { action in
+            switch action {
+            case .sendToReminders: Task { await reminders.sync(store) }
+            default: adding = true
+            }
+        }
         .task { await refresh() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await refresh() } }
@@ -84,7 +90,7 @@ struct ShoppingView: View {
                     }
                 } header: {
                     Text(group.aisle.title.uppercased())
-                        .font(.caption.weight(.semibold))
+                        .font(.dm(.caption).weight(.semibold))
                         .foregroundStyle(.muted)
                 }
                 .listRowBackground(Color.surface)
@@ -95,7 +101,7 @@ struct ShoppingView: View {
                     Text(store.plan.isEmpty
                          ? "Nothing to buy yet. Plan some meals, or add things above."
                          : "Nothing to buy for this week's plan.")
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.muted)
                 }
                 .listRowBackground(Color.surface)
@@ -104,7 +110,7 @@ struct ShoppingView: View {
             if header, !store.shoppingCovered.isEmpty {
                 Section {
                     Text(coveredText)
-                        .font(.footnote)
+                        .font(.dm(.footnote))
                         .foregroundStyle(.accenttext)
                         .padding(.vertical, 2)
                 }
@@ -119,11 +125,11 @@ struct ShoppingView: View {
                 } header: {
                     HStack {
                         Text("IN THE BASKET · ADDED TO THE PANTRY")
-                            .font(.caption.weight(.semibold))
+                            .font(.dm(.caption).weight(.semibold))
                             .foregroundStyle(.muted)
                         Spacer()
                         Button("Clear") { change { try store.clearBought() } }
-                            .font(.caption.weight(.semibold))
+                            .font(.dm(.caption).weight(.semibold))
                             .textCase(nil)
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(.rect)
@@ -139,16 +145,11 @@ struct ShoppingView: View {
     }
 
     private var headerView: some View {
-        ScreenHeader {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Shop")
-                    .font(.larderTitle)
-                    .foregroundStyle(.ink)
-                Text("For this week's plan · \(active.count) item\(active.count == 1 ? "" : "s")")
-                    .font(.subheadline)
-                    .foregroundStyle(.muted)
-            }
-        } actions: {
+        HStack {
+            Text("For this week's plan · \(active.count) item\(active.count == 1 ? "" : "s")")
+                .font(.dm(.subheadline))
+                .foregroundStyle(.muted)
+            Spacer(minLength: 0)
             optionsMenu
         }
     }
@@ -169,7 +170,7 @@ struct ShoppingView: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.body.weight(.semibold))
+                .font(.dm(.body).weight(.semibold))
                 .foregroundStyle(.ink)
                 .frame(width: 44, height: 44)
                 .background(Color.surface, in: .circle)
@@ -202,6 +203,8 @@ struct ShoppingView: View {
             : "Leaving out things you already have: \(list)."
     }
 
+    /// Under the list: Reminders permission or the last sync. "Send to Reminders" is the quick action
+    /// above the tab bar (LARD-135).
     private var remindersBar: some View {
         VStack(spacing: 6) {
             if reminders.permission == .denied {
@@ -209,41 +212,22 @@ struct ShoppingView: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 } label: {
                     Text("Allow Reminders in Settings to send the list")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.accentline))
+                        .font(.dm(.subheadline).weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.accenttext)
-            } else {
-                Button {
-                    Task { await reminders.sync(store) }
-                } label: {
-                    HStack(spacing: 8) {
-                        if reminders.isSyncing {
-                            ProgressView().tint(Color.onaccent)
-                        } else {
-                            Image(systemName: "checkmark")
-                        }
-                        Text("Send to Reminders · \u{201C}\(reminders.listName)\u{201D}")
-                    }
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Color.onaccent)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Color.accent, in: .rect(cornerRadius: 14))
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .disabled(reminders.isSyncing)
+            } else if reminders.isSyncing {
+                ProgressView("Sending to \u{201C}\(reminders.listName)\u{201D}…")
+                    .font(.dm(.caption))
             }
-            Text(reminders.lastMessage ?? "Share that list in Reminders so you both see it. Ticked items get added to the larder.")
-                .font(.caption)
+            Text(reminders.lastMessage ?? "Send to Reminders puts this list in \u{201C}\(reminders.listName)\u{201D}. Share that list so you both see it; ticked items go into the larder.")
+                .font(.dm(.caption))
                 .foregroundStyle(.muted)
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 20)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
+        .padding(.vertical, 4)
         .background(Color.bg)
     }
 
@@ -298,12 +282,12 @@ private struct ShoppingRow: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.displayText)
-                        .font(.subheadline.weight(.medium))
+                        .font(.dm(.subheadline).weight(.medium))
                         .foregroundStyle(item.isBought ? Color.muted : Color.ink)
                         .strikethrough(item.isBought)
                     if let note = item.note {
                         Text(note)
-                            .font(.caption)
+                            .font(.dm(.caption))
                             .foregroundStyle(.muted)
                             .lineLimit(1)
                     }

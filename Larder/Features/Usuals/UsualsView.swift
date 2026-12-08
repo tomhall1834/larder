@@ -39,14 +39,14 @@ struct UsualsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Saved once, then logged in one tap")
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.muted)
                 filters
                 if usuals.isEmpty {
                     emptyState
                 } else if groups.isEmpty {
                     Text("No \(filter?.plural.lowercased() ?? "usuals") yet.")
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.muted)
                         .padding(.vertical, 8)
                 } else if sizeClass == .regular {
@@ -58,7 +58,7 @@ struct UsualsView: View {
                     column(groups)
                 }
                 Text("Recipes you cook from your meal plan are saved automatically, with calories per portion. You can also save any photo or barcode entry.")
-                    .font(.footnote)
+                    .font(.dm(.footnote))
                     .foregroundStyle(.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 8)
@@ -84,7 +84,7 @@ struct UsualsView: View {
             ToolbarItem(placement: .primaryAction) {
                 Button { editing = .new } label: {
                     Image(systemName: "plus")
-                        .font(.body.weight(.bold))
+                        .font(.dm(.body).weight(.bold))
                         .foregroundStyle(Color.onaccent)
                         .frame(width: 34, height: 34)
                         .background(Color.accent, in: .circle)
@@ -95,7 +95,7 @@ struct UsualsView: View {
         .overlay(alignment: .bottom) {
             if let logged {
                 Text(logged)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     .foregroundStyle(Color.onaccent)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
@@ -135,7 +135,7 @@ struct UsualsView: View {
         let selected = filter == value
         return Button { filter = value } label: {
             Text(title)
-                .font(.subheadline.weight(selected ? .semibold : .regular))
+                .font(.dm(.subheadline).weight(selected ? .semibold : .regular))
                 .foregroundStyle(selected ? Color.onaccent : Color.ink)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 34)
@@ -152,7 +152,7 @@ struct UsualsView: View {
             ForEach(groups, id: \.kind) { group in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(group.kind.plural.uppercased())
-                        .font(.caption.weight(.semibold))
+                        .font(.dm(.caption).weight(.semibold))
                         .tracking(0.5)
                         .foregroundStyle(.muted)
                     VStack(spacing: 0) {
@@ -164,7 +164,7 @@ struct UsualsView: View {
                         }
                     }
                     .padding(.horizontal, 14)
-                    .background(Color.surface, in: .rect(cornerRadius: 14))
+                    .styleCCard(padding: 0)
                 }
             }
         }
@@ -177,17 +177,17 @@ struct UsualsView: View {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(usual.name)
-                            .font(.subheadline.weight(.medium))
+                            .font(.dm(.subheadline).weight(.medium))
                             .foregroundStyle(.ink)
                         if !usual.fullDetail.isEmpty {
                             Text(usual.fullDetail)
-                                .font(.caption)
+                                .font(.dm(.caption))
                                 .foregroundStyle(.muted)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Text(usual.kcal.formatted())
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .font(.dm(.subheadline).weight(.semibold).monospacedDigit())
                         .foregroundStyle(.ink)
                 }
                 .contentShape(.rect)
@@ -198,7 +198,7 @@ struct UsualsView: View {
 
             Button { log(usual) } label: {
                 Image(systemName: "plus")
-                    .font(.subheadline.weight(.bold))
+                    .font(.dm(.subheadline).weight(.bold))
                     .foregroundStyle(.accenttext)
                     .frame(width: 36, height: 36)
                     .background(Color.accenttint, in: .circle)
@@ -230,16 +230,16 @@ struct UsualsView: View {
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Nothing saved yet")
-                .font(.headline)
+                .font(.dm(.headline))
                 .foregroundStyle(.ink)
             Text("Tap + to add one, or turn on \"Save as a usual\" when you log a photo or barcode.")
-                .font(.subheadline)
+                .font(.dm(.subheadline))
                 .foregroundStyle(.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(Color.surface, in: .rect(cornerRadius: 14))
+        .styleCCard(padding: 0)
     }
 
     // MARK: Actions

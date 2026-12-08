@@ -111,14 +111,14 @@ struct WelcomeView: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("STEP \(step.rawValue + 1) OF \(Welcome.Step.allCases.count)")
-                .font(.caption.weight(.semibold))
+                .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             Text(title)
-                .font(.largeTitle.weight(.bold))
+                .font(.dm(.largeTitle).weight(.bold))
                 .foregroundStyle(.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Text(lead)
-                .font(.body)
+                .font(.dm(.body))
                 .foregroundStyle(.ink2)
                 .fixedSize(horizontal: false, vertical: true)
             extra
@@ -174,13 +174,13 @@ struct WelcomeView: View {
     private var keyNote: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Scanning, recipes and plans use Claude", systemImage: "sparkles")
-                .font(.subheadline.weight(.semibold))
+                .font(.dm(.subheadline).weight(.semibold))
                 .foregroundStyle(.ink)
             if settings.keyState == .saved {
                 done("Your Claude API key is saved.")
             } else {
                 Text("For now they need your own Claude API key (console.anthropic.com). Paste it here or later in Settings; everything else works without it.")
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
@@ -190,34 +190,34 @@ struct WelcomeView: View {
                         .textInputAutocapitalization(.never)
                         .padding(.horizontal, 12)
                         .frame(minHeight: 44)
-                        .background(Color.bg, in: .rect(cornerRadius: 10))
+                        .background(Color.bg, in: .rect(cornerRadius: StyleC.radius))
                     Button("Save") { settings.saveKey(); Feedback.play(.success) }
-                        .font(.subheadline.weight(.semibold))
+                        .font(.dm(.subheadline).weight(.semibold))
                         .frame(minWidth: 44, minHeight: 44)
                         .disabled(!settings.draftLooksValid)
                 }
                 if let error = settings.errorMessage {
-                    Text(error).font(.caption).foregroundStyle(.dangertext)
+                    Text(error).font(.dm(.caption)).foregroundStyle(.dangertext)
                 }
             }
         }
         .padding(14)
-        .background(Color.surface, in: .rect(cornerRadius: 14))
+        .styleCCard(padding: 0)
     }
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(.subheadline)
+            .font(.dm(.subheadline))
             .foregroundStyle(.ink2)
             .fixedSize(horizontal: false, vertical: true)
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .styleCCard(padding: 0)
     }
 
     private func done(_ text: String) -> some View {
         Label(text, systemImage: "checkmark.circle.fill")
-            .font(.subheadline.weight(.semibold))
+            .font(.dm(.subheadline).weight(.semibold))
             .foregroundStyle(.accenttext)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
@@ -260,10 +260,10 @@ struct WelcomeView: View {
     private func primary(_ title: String, action: @escaping () -> Void) -> some View {
         Button { Feedback.play(.tap); action() } label: {
             Text(title)
-                .font(.body.weight(.semibold))
+                .font(.dm(.body).weight(.semibold))
                 .foregroundStyle(Color.onaccent)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(Color.accent, in: .rect(cornerRadius: 14))
+                .background(Color.accent, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -273,7 +273,7 @@ struct WelcomeView: View {
     private func secondary(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.body.weight(.semibold))
+                .font(.dm(.body).weight(.semibold))
                 .foregroundStyle(.accenttext)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(.rect)

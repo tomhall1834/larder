@@ -34,7 +34,7 @@ struct ProgressScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Last 8 weeks")
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.muted)
                 Picker("Show", selection: $tab) {
                     ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
@@ -71,7 +71,7 @@ struct ProgressScreen: View {
             }
         }
         .padding(14)
-        .background(Color.surface, in: .rect(cornerRadius: 18))
+        .styleCCard(padding: 0)
     }
 
     @ViewBuilder
@@ -83,13 +83,13 @@ struct ProgressScreen: View {
             let planned = goal.map { Recalibration.plannedKgPerWeek(targetKcal: $0.dailyTargetKcal, maintenanceKcal: $0.maintenanceKcal) } ?? 0
             HStack(alignment: .firstTextBaseline) {
                 Text("\(change > 0 ? "+" : change < 0 ? "−" : "")\(abs(change).formatted()) kg")
-                    .font(.system(.title, design: .rounded, weight: .heavy))
+                    .font(.serif(.title))
                     .foregroundStyle(.ink)
                 Spacer()
                 if let rate {
                     let onTrack = goal != nil && abs(rate - planned) <= Recalibration.tolerance
                     Text(onTrack ? "On track · \(kg(rate)) kg a week" : rate >= 0 ? "\(kg(rate)) kg a week" : "+\(kg(-rate)) kg a week")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.dm(.subheadline).weight(.semibold))
                         .foregroundStyle(onTrack ? Color.accenttext : Color.muted)
                 }
             }
@@ -120,7 +120,7 @@ struct ProgressScreen: View {
             .accessibilityLabel("Weekly average weight over 8 weeks")
             .accessibilityValue("\(first.1.formatted()) kg to \(last.1.formatted()) kg")
             Text("Uses weekly averages, so day-to-day swings from water and salt don't throw you off. The dashed line is the plan.")
-                .font(.caption)
+                .font(.dm(.caption))
                 .foregroundStyle(.muted)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
@@ -137,12 +137,12 @@ struct ProgressScreen: View {
             let average = weekly.map(\.1).reduce(0, +) / weekly.count
             HStack(alignment: .firstTextBaseline) {
                 Text("\(average.formatted()) kcal")
-                    .font(.system(.title, design: .rounded, weight: .heavy))
+                    .font(.serif(.title))
                     .foregroundStyle(.ink)
                 Spacer()
                 if let goal {
                     Text("Target \(goal.dailyTargetKcal.formatted())")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.dm(.subheadline).weight(.semibold))
                         .foregroundStyle(.muted)
                 }
             }
@@ -162,7 +162,7 @@ struct ProgressScreen: View {
             .frame(height: 170)
             .accessibilityLabel("Average daily intake each week, on days you logged")
             Text("Average on the days you logged. Days without a log are left out, not counted as zero.")
-                .font(.caption)
+                .font(.dm(.caption))
                 .foregroundStyle(.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -176,7 +176,7 @@ struct ProgressScreen: View {
         } else {
             let average = weekly.map(\.1).reduce(0, +) / weekly.count
             Text("\(average.formatted()) kcal a day")
-                .font(.system(.title, design: .rounded, weight: .heavy))
+                .font(.serif(.title))
                 .foregroundStyle(.ink)
             Chart {
                 ForEach(weekly, id: \.0) { week, kcal in
@@ -189,7 +189,7 @@ struct ProgressScreen: View {
             .frame(height: 170)
             .accessibilityLabel("Average active calories a day, each week")
             Text("Active calories from your Apple Watch. They're for information: your target already includes your usual activity.")
-                .font(.caption)
+                .font(.dm(.caption))
                 .foregroundStyle(.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -197,7 +197,7 @@ struct ProgressScreen: View {
 
     private func empty(_ text: String) -> some View {
         Text(text)
-            .font(.subheadline)
+            .font(.dm(.subheadline))
             .foregroundStyle(.muted)
             .frame(maxWidth: .infinity, minHeight: 120, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
@@ -225,14 +225,14 @@ struct ProgressScreen: View {
             statRow("Average active kcal", active.isEmpty ? "–" : "\(Int((active.reduce(0, +) / Double(active.count)).rounded())) a day")
         }
         .padding(.horizontal, 14)
-        .background(Color.surface, in: .rect(cornerRadius: 14))
+        .styleCCard(padding: 0)
     }
 
     private func statRow(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(label).font(.subheadline).foregroundStyle(.ink)
+            Text(label).font(.dm(.subheadline)).foregroundStyle(.ink)
             Spacer()
-            Text(value).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(.ink)
+            Text(value).font(.dm(.subheadline).weight(.semibold).monospacedDigit()).foregroundStyle(.ink)
         }
         .frame(minHeight: 46)
         .accessibilityElement(children: .combine)
@@ -248,7 +248,7 @@ struct ProgressScreen: View {
                                                   sex: goal.sex, weeks: weeks)
                 VStack(alignment: .leading, spacing: 10) {
                     Text(review.message)
-                        .font(.subheadline)
+                        .font(.dm(.subheadline))
                         .foregroundStyle(.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                         // Says what the card is before the suggestion, as the buttons follow it.
@@ -265,19 +265,19 @@ struct ProgressScreen: View {
                                 .buttonStyle(.bordered)
                         }
                     }
-                    .font(.subheadline.weight(.semibold))
+                    .font(.dm(.subheadline).weight(.semibold))
                     .controlSize(.large)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.infotint, in: .rect(cornerRadius: 12))
+                .background(Color.infotint, in: .rect(cornerRadius: StyleC.radius))
             } else {
                 Text("Next two-week check-in: \(goal.reviewAt.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "en_GB")))). Your target is \(goal.dailyTargetKcal.formatted()) kcal.")
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.ink2)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.infotint, in: .rect(cornerRadius: 12))
+                    .background(Color.infotint, in: .rect(cornerRadius: StyleC.radius))
             }
         }
     }

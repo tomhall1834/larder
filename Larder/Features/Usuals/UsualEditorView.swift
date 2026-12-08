@@ -80,7 +80,7 @@ struct UsualEditorView: View {
             .safeAreaInset(edge: .bottom) {
                 if let problem = draft.problem, !draft.trimmedName.isEmpty {
                     Text(problem)
-                        .font(.footnote)
+                        .font(.dm(.footnote))
                         .foregroundStyle(.muted)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)

@@ -62,7 +62,7 @@ struct PlanBatchSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("WHAT ARE YOU MAKING?")
-                    .font(.caption.weight(.semibold))
+                    .font(.dm(.caption).weight(.semibold))
                     .foregroundStyle(.muted)
                 TextField("e.g. Sourdough loaf, leek & potato soup", text: $text)
                     .focused($focused)
@@ -70,7 +70,7 @@ struct PlanBatchSheet: View {
                     .onSubmit(ask)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 48)
-                    .background(Color.surface, in: .rect(cornerRadius: 12))
+                    .styleCCard(padding: 0)
                     .onChange(of: text) { _, value in
                         if !locationTouched { location = Batches.suggestedLocation(for: value) }
                     }
@@ -93,16 +93,16 @@ struct PlanBatchSheet: View {
                 .frame(minHeight: 48)
             }
             .padding(.horizontal, 14)
-            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .styleCCard(padding: 0)
             Text("Portions are what it makes: bowls of soup, slices of bread. They go in the larder when you tap Made it.")
-                .font(.caption)
+                .font(.dm(.caption))
                 .foregroundStyle(.muted)
             Button(action: ask) {
                 Label(isAsking ? "Finding recipes…" : options.isEmpty ? "Find recipes" : "Find others", systemImage: "sparkles")
-                    .font(.body.weight(.semibold))
+                    .font(.dm(.body).weight(.semibold))
                     .foregroundStyle(trimmed.isEmpty ? Color.muted : Color.onaccent)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(trimmed.isEmpty ? Color.seg : Color.accent, in: .rect(cornerRadius: 14))
+                    .background(trimmed.isEmpty ? Color.seg : Color.accent, in: .rect(cornerRadius: StyleC.radius))
             }
             .buttonStyle(.plain)
             .disabled(trimmed.isEmpty || isAsking || writing != nil)
@@ -115,12 +115,12 @@ struct PlanBatchSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             if let message {
                 Text(message)
-                    .font(.subheadline)
+                    .font(.dm(.subheadline))
                     .foregroundStyle(.dangertext)
             }
             if !options.isEmpty {
                 Text("PICK ONE")
-                    .font(.caption.weight(.semibold))
+                    .font(.dm(.caption).weight(.semibold))
                     .foregroundStyle(.muted)
             }
             ForEach(options) { option in optionCard(option) }
@@ -137,27 +137,27 @@ struct PlanBatchSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(option.title)
-                        .font(.headline)
+                        .font(.dm(.headline))
                         .foregroundStyle(.ink)
                     Spacer()
                     if writing == option.id { ProgressView() }
                 }
                 if let pitch = option.pitch {
-                    Text(pitch).font(.subheadline).foregroundStyle(.ink2)
+                    Text(pitch).font(.dm(.subheadline)).foregroundStyle(.ink2)
                 }
                 Text([option.timeAndKcal, option.difficulty?.capitalized, RecipeMatching.needLine(for: option, in: store.pantry)]
                     .compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption)
+                    .font(.dm(.caption))
                     .foregroundStyle(.muted)
                 if writing == option.id {
                     Text("Writing the recipe for \(portions)…")
-                        .font(.caption.weight(.semibold))
+                        .font(.dm(.caption).weight(.semibold))
                         .foregroundStyle(.accenttext)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
-            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .styleCCard(padding: 0)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

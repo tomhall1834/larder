@@ -1,0 +1,271 @@
+import SwiftUI
+
+// Style C chrome (LARD-135, canvas page "Larder in style C"): a navy title band at the top of each
+// tab, a row of quick actions above the tab bar, and five tabs with Today in the centre, biggest.
+
+// MARK: Title band
+
+/// The tab's title in the display serif on the navy band, with one line under it.
+struct TitleBand: View {
+    let title: String
+    var subtitle: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.larderTitle)
+                .foregroundStyle(Color.onband)
+                .accessibilityAddTraits(.isHeader)
+            if let subtitle {
+                Text(subtitle)
+                    .font(.dm(.subheadline))
+                    .foregroundStyle(Color.onband)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 12)
+        .background(Color.band.ignoresSafeArea(edges: .top))
+        // The band never takes over the screen at the largest text sizes.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+}
+
+extension View {
+    /// Pins the style C title band above the screen's content.
+    func titleBand(_ title: String, subtitle: String? = nil) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) { TitleBand(title: title, subtitle: subtitle) }
+    }
+}
+
+// MARK: Quick actions
+
+/// The actions in the bar above the tab bar. Each tab's screen handles its own.
+enum QuickAction: String, Sendable {
+    case logFood, snack, water
+    case planWeek, batch
+    case scan, addItem, cook
+    case sendToReminders, addToList
+    case startSession, rebuild
+
+    var title: String {
+        switch self {
+        case .logFood: "Log food"
+        case .snack: "Snack"
+        case .water: "Water"
+        case .planWeek: "Plan week"
+        case .batch: "Batch"
+        case .scan: "Scan"
+        case .addItem: "Add"
+        case .cook: "Cook?"
+        case .sendToReminders: "Send to Reminders"
+        case .addToList: "Add item"
+        case .startSession: "Start session"
+        case .rebuild: "Rebuild"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .logFood, .addItem, .addToList: "plus"
+        case .snack: "cup.and.saucer"
+        case .water: "drop"
+        case .planWeek: "wand.and.stars"
+        case .batch: "frying.pan"
+        case .scan: "camera.viewfinder"
+        case .cook: "fork.knife"
+        case .sendToReminders: "checklist"
+        case .startSession: "figure.run"
+        case .rebuild: "arrow.triangle.2.circlepath"
+        }
+    }
+
+    var hint: String {
+        switch self {
+        case .logFood: "Log something you ate"
+        case .snack: "Log a snack or a drink"
+        case .water: "Log a glass of water"
+        case .planWeek: "Drafts the week's meals for you to check"
+        case .batch: "Plan a loaf, a pot of soup or a tray bake"
+        case .scan: "Scan a shelf, a barcode or a meal"
+        case .addItem: "Add something to the larder by hand"
+        case .cook: "Ideas for what you can cook from the larder"
+        case .sendToReminders: "Puts the shopping list in Reminders"
+        case .addToList: "Adds something to the shopping list"
+        case .startSession: "Opens today's training session"
+        case .rebuild: "Builds the training plan again"
+        }
+    }
+}
+
+/// Which quick action was tapped last. A tab's screen watches `request` and acts on its own ones.
+@MainActor
+@Observable
+final class QuickActions {
+    struct Request: Equatable {
+        let action: QuickAction
+        let id = UUID()
+    }
+
+    private(set) var request: Request?
+
+    func send(_ action: QuickAction) { request = Request(action: action) }
+}
+
+extension View {
+    /// Runs `perform` when one of this screen's quick actions is tapped.
+    func onQuickAction(_ actions: Set<QuickAction>, perform: @escaping (QuickAction) -> Void) -> some View {
+        modifier(QuickActionReceiver(actions: actions, perform: perform))
+    }
+}
+
+private struct QuickActionReceiver: ViewModifier {
+    @Environment(QuickActions.self) private var quick
+    let actions: Set<QuickAction>
+    let perform: (QuickAction) -> Void
+
+    func body(content: Content) -> some View {
+        content.onChange(of: quick.request) { _, request in
+            if let request, actions.contains(request.action) { perform(request.action) }
+        }
+    }
+}
+
+/// The row of buttons above the tab bar: the first is the main one, in red.
+struct QuickActionBar: View {
+    let actions: [QuickAction]
+    let send: (QuickAction) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Array(actions.enumerated()), id: \.element) { index, action in
+                Button { Feedback.play(.tap); send(action) } label: {
+                    Label(action.title, systemImage: action.symbol)
+                        .font(.dm(.subheadline).weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .foregroundStyle(index == 0 ? Color.onaccent : Color.accenttext)
+                        .padding(.horizontal, 8)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(index == 0 ? Color.accent : Color.accenttint, in: .rect(cornerRadius: StyleC.radius))
+                        .overlay {
+                            if index > 0 {
+                                RoundedRectangle(cornerRadius: StyleC.radius).strokeBorder(Color.linestrong, lineWidth: StyleC.border)
+                            }
+                        }
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(action.hint)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+        .background(Color.bg)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
+// MARK: Tab bar
+
+/// Five tabs: Week, Larder, Today (centre, biggest), Fitness, Settings. Folded or unfolded, they
+/// stay at the bottom within thumb reach.
+struct StyleCTabBar: View {
+    struct Item: Identifiable {
+        let id: String
+        let title: String
+        let symbol: String
+    }
+
+    static let items: [Item] = [
+        Item(id: "week", title: "Week", symbol: "calendar"),
+        Item(id: "larder", title: "Larder", symbol: "refrigerator"),
+        Item(id: "today", title: "Today", symbol: "sun.max"),
+        Item(id: "fitness", title: "Fitness", symbol: "figure.run"),
+        Item(id: "settings", title: "Settings", symbol: "gearshape"),
+    ]
+
+    @Binding var selection: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(Self.items) { item in
+                if item.id == "today" { centre(item) } else { tab(item) }
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.top, 6)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
+        .background {
+            Color.surface
+                .overlay(alignment: .top) { Rectangle().fill(Color.linestrong).frame(height: StyleC.border) }
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    private func tab(_ item: Item) -> some View {
+        let selected = selection == item.id
+        return Button { select(item.id) } label: {
+            VStack(spacing: 3) {
+                Image(systemName: item.symbol)
+                    .font(.system(size: 21, weight: selected ? .semibold : .regular))
+                    .frame(height: 26)
+                Text(item.title)
+                    .font(.dm(.caption2).weight(selected ? .heavy : .semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(selected ? Color.accenttext : Color.muted)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.title)
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+    }
+
+    private func centre(_ item: Item) -> some View {
+        let selected = selection == item.id
+        return Button { select(item.id) } label: {
+            VStack(spacing: 2) {
+                Image(systemName: item.symbol)
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(Color.onaccent)
+                    .frame(width: 64, height: 64)
+                    .background(Color.accent, in: .circle)
+                    .overlay(Circle().strokeBorder(Color.bg, lineWidth: 4))
+                Text(item.title)
+                    .font(.dm(.caption).weight(.heavy))
+                    .foregroundStyle(selected ? Color.accenttext : Color.muted)
+            }
+            .offset(y: -22)
+            .padding(.bottom, -22)
+            .frame(maxWidth: .infinity)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.title)
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+    }
+
+    private func select(_ id: String) {
+        withAnimation(Animation.larder(reduceMotion)) { selection = id }
+    }
+}
+
+// MARK: Cards
+
+extension View {
+    /// A style C card: the card colour, 8 pt corners and the ink border.
+    nonisolated func styleCCard(padding: CGFloat = 12) -> some View {
+        self.padding(padding)
+            .background(Color.surface, in: .rect(cornerRadius: StyleC.radius))
+            .overlay(RoundedRectangle(cornerRadius: StyleC.radius).strokeBorder(Color.linestrong, lineWidth: StyleC.border))
+    }
+}
