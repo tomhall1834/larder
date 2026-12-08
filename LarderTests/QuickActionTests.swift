@@ -31,3 +31,29 @@ import Testing
         #expect(ScanMode.allCases.map(\.title) == ["Shelf", "Barcode", "Meal"])
     }
 }
+
+/// LARD-138: each meal card on Today offers one thing.
+@Suite struct MealCardActionTests {
+    private func entry(_ slot: MealSlot, outline: Bool = false, cooked: Bool = false) -> PlanEntry {
+        var recipe = Recipe.samples[0]
+        if outline { recipe.ingredients = []; recipe.method = [] }
+        var entry = PlanEntry(day: .now, slot: slot, recipe: recipe)
+        if cooked { entry.cookedAt = .now }
+        return entry
+    }
+
+    @Test func loggedWinsOverEverything() {
+        #expect(MealCardAction.choose(slot: .dinner, entry: entry(.dinner), loggedCount: 1) == .logged)
+    }
+
+    @Test func dinnerIsCookedItAndOtherMealsAreLogIt() {
+        #expect(MealCardAction.choose(slot: .dinner, entry: entry(.dinner), loggedCount: 0) == .cookedIt)
+        #expect(MealCardAction.choose(slot: .lunch, entry: entry(.lunch), loggedCount: 0) == .logIt)
+        // Cooked but not logged (they skipped logging in Cooked it): Log it.
+        #expect(MealCardAction.choose(slot: .dinner, entry: entry(.dinner, cooked: true), loggedCount: 0) == .logIt)
+    }
+
+    @Test func nothingPlannedOpensLogFood() {
+        #expect(MealCardAction.choose(slot: .breakfast, entry: nil, loggedCount: 0) == .log)
+    }
+}

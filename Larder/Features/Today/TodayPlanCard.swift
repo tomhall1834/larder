@@ -14,16 +14,24 @@ struct TodayPlanCard: View {
     /// "Cooked it" on the dinner row (LARD-137): opens the recipe with its Cooked it sheet.
     var cook: ((PlanEntry) -> Void)? = nil
     var openExercise: (PlannedDay) -> Void
+    /// Off on Today since LARD-138, where the meals have their own cards: just the day's training.
+    var showsMeals = true
 
     var body: some View {
+        if showsMeals || exercise != nil { card }
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("TODAY'S PLAN")
+            Text(showsMeals ? "TODAY'S PLAN" : "TODAY'S TRAINING")
                 .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             VStack(spacing: 0) {
-                ForEach(Array(zip(MealSlot.allCases, entries)), id: \.0) { slot, entry in
-                    row(slot, entry)
-                    Divider().overlay(Color.linesoft)
+                if showsMeals {
+                    ForEach(Array(zip(MealSlot.allCases, entries)), id: \.0) { slot, entry in
+                        row(slot, entry)
+                        Divider().overlay(Color.linesoft)
+                    }
                 }
                 if let exercise {
                     ExerciseRow(day: exercise.day, state: exercise.state) { openExercise(exercise.day) }

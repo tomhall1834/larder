@@ -70,6 +70,9 @@ private struct TodayDayView: View {
     @SceneStorage("today.showingLog") private var showingLog = false
     /// Snack from the quick actions: the log sheet set to snacks (LARD-135).
     @State private var showingSnack = false
+    /// The balance behind the ring (LARD-138), and Log food set to one meal.
+    @State private var showingBalance = false
+    @State private var loggingMeal: Meal?
     @Environment(\.modelContext) private var context
 
     init(day: Date) {
@@ -93,16 +96,15 @@ private struct TodayDayView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if sizeClass == .regular {
                         HStack(alignment: .top, spacing: 20) {
-                            VStack(alignment: .leading, spacing: 14) { ringCard; tiles; WaterCard(day: day); macros }
-                            VStack(alignment: .leading, spacing: 14) { todayPlan; snackCard; loggedList; note }
+                            VStack(alignment: .leading, spacing: 14) { ringCard; mealCards; snackCard }
+                            VStack(alignment: .leading, spacing: 14) { todayPlan; WaterCard(day: day); loggedList; note }
                         }
                     } else {
                         ringCard
-                        tiles
-                        WaterCard(day: day)
-                        macros
-                        todayPlan
+                        mealCards
                         snackCard
+                        todayPlan
+                        WaterCard(day: day)
                         loggedList
                         note
                     }
@@ -120,6 +122,8 @@ private struct TodayDayView: View {
                 if action == .logFood { showingLog = true } else { showingSnack = true }
             }
             .sheet(isPresented: $showingSnack) { LogFoodView(method: .search, meal: .snack) }
+            .sheet(item: $loggingMeal) { meal in LogFoodView(method: .search, meal: meal) }
+            .sheet(isPresented: $showingBalance) { balanceSheet }
             .refreshable { await health.refresh() }
             .sheet(isPresented: $showingLog) { LogFoodView() }
             .sheet(item: $swapping) { target in
@@ -157,7 +161,8 @@ private struct TodayDayView: View {
                           cook: { entry in
                               if let recipe = entry.recipe { route = RecipeRoute(recipe: recipe, planEntry: entry.id, startCooking: true) }
                           },
-                          openExercise: { exerciseDate = $0.date })
+                          openExercise: { exerciseDate = $0.date },
+                          showsMeals: false)
         }
     }
 
@@ -167,24 +172,24 @@ private struct TodayDayView: View {
 
     // MARK: Ring
 
+    /// The ring and the macros; tapping it opens today's balance (LARD-138).
     @ViewBuilder
     private var ringCard: some View {
         if let goal {
             let target = CalorieTarget.today(goal.todayGoal, activeKcal: health.snapshot.todayActiveKcal)
             let balance = DayBalance(target: target.kcal, eaten: eaten)
-            let energy = EnergyBalance(goal: goal.todayGoal, target: target, eaten: eaten)
-            VStack(alignment: .leading, spacing: 16) {
-                AdaptiveStack(spacing: 18) {
+            Button { showingBalance = true } label: {
+                AdaptiveStack(spacing: 16) {
                     ZStack {
-                        Circle().stroke(Color.linesoft, lineWidth: 12)
+                        Circle().stroke(Color.accenttint, lineWidth: 11)
                         Circle()
                             .trim(from: 0, to: balance.ringFraction)
-                            .stroke(Color.accent, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                            .stroke(Color.accent, style: StrokeStyle(lineWidth: 11, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                             .animation(.snappy, value: eaten)
                         VStack(spacing: 0) {
                             Text(balance.amount.formatted())
-                                .font(.serif(.title))
+                                .font(.serif(.title2))
                                 .foregroundStyle(.ink)
                                 .contentTransition(.numericText())
                             Text(balance.label)
@@ -193,18 +198,25 @@ private struct TodayDayView: View {
                         }
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
-                        .padding(18)
+                        .padding(14)
                     }
-                    .frame(width: min(ringSize, 240), height: min(ringSize, 240))
+                    .frame(width: min(ringSize * 0.82, 200), height: min(ringSize * 0.82, 200))
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(balance.spokenLabel)
-                    EnergyBalanceView.summary(energy)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 8) {
+                        macroRows
+                        Text("Tap for today's balance")
+                            .font(.dm(.caption).weight(.bold))
+                            .foregroundStyle(.accenttext)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                EnergyBalanceView(balance: energy, day: day)
+                .padding(12)
+                .styleCCard(padding: 0)
+                .contentShape(.rect)
             }
-            .padding(18)
-            .styleCCard(padding: 0)
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows what you've burned and eaten today")
         } else {
             Button { openTab("settings"); quickActions.send(.editGoal) } label: {
                 VStack(alignment: .leading, spacing: 6) {
@@ -281,20 +293,76 @@ private struct TodayDayView: View {
     // MARK: Macros
 
     @ViewBuilder
-    private var macros: some View {
+    private var macroRows: some View {
         if let goal {
             let targets = CalorieTarget.macros(targetKcal: target?.kcal ?? goal.dailyTargetKcal)
-            let protein = logged.reduce(0) { $0 + $1.proteinG }
-            let carbs = logged.reduce(0) { $0 + $1.carbsG }
-            let fat = logged.reduce(0) { $0 + $1.fatG }
-            VStack(spacing: 12) {
-                macroBar("Protein", eaten: protein, target: targets.protein)
-                macroBar("Carbs", eaten: carbs, target: targets.carbs)
-                macroBar("Fat", eaten: fat, target: targets.fat)
-            }
-            .padding(16)
-            .styleCCard(padding: 0)
+            macroBar("Protein", eaten: logged.reduce(0) { $0 + $1.proteinG }, target: targets.protein)
+            macroBar("Carbs", eaten: logged.reduce(0) { $0 + $1.carbsG }, target: targets.carbs)
+            macroBar("Fat", eaten: logged.reduce(0) { $0 + $1.fatG }, target: targets.fat)
         }
+    }
+
+    /// Today's balance (LARD-138, canvas "Balance"): burned and eaten, the "if I eat" helper, and the
+    /// Watch's numbers.
+    private var balanceSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let goal {
+                        let target = CalorieTarget.today(goal.todayGoal, activeKcal: health.snapshot.todayActiveKcal)
+                        let energy = EnergyBalance(goal: goal.todayGoal, target: target, eaten: eaten)
+                        EnergyBalanceView.summary(energy)
+                        EnergyBalanceView(balance: energy, day: day)
+                            .padding(16)
+                            .styleCCard(padding: 0)
+                    }
+                    tiles
+                }
+                .padding(20)
+            }
+            .background(Color.bg)
+            .navigationTitle("Today's balance")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { showingBalance = false } }
+            }
+            .navigationDestination(item: $exerciseDate) { TrainingDayScreen(date: $0) }
+        }
+        .tint(.accent)
+        .presentationDetents([.medium, .large])
+    }
+
+    // MARK: Meals
+
+    /// Breakfast, lunch and dinner as cards, with Log it or Cooked it (LARD-138).
+    private var mealCards: some View {
+        let today = day
+        let entries = Dictionary(uniqueKeysWithValues: MealSlot.allCases.compactMap { slot in
+            PlanMoves.entry(store.plan, day: today, slot: slot).map { (slot, $0) }
+        })
+        return TodayMealCards(
+            entries: entries,
+            logged: Dictionary(grouping: logged.compactMap { entry in
+                MealSlot(rawValue: entry.meal).map { ($0, entry) } }, by: \.0).mapValues { $0.map(\.1) },
+            writing: swap.writing,
+            open: { entry in if let recipe = entry.recipe { route = RecipeRoute(recipe: recipe, planEntry: entry.id) } },
+            logIt: { logPlanned($0) },
+            cook: { entry in
+                if let recipe = entry.recipe { route = RecipeRoute(recipe: recipe, planEntry: entry.id, startCooking: true) }
+            },
+            log: { loggingMeal = Meal(rawValue: $0.rawValue) },
+            plan: { swapping = PlanTarget(day: today, slot: $0) })
+    }
+
+    /// "Log it" on a planned meal: one portion, at the time it's tapped, written to Health too.
+    private func logPlanned(_ entry: PlanEntry) {
+        guard let recipe = entry.recipe,
+              let log = BackdatedCooking.logEntry(for: recipe, slot: entry.slot, at: .now) else { return }
+        log.source = "Planned"
+        withLarderAnimation { context.insert(log) }
+        do { try context.save() } catch { context.rollback(); Feedback.play(.error); return }
+        Feedback.play(.tick)
+        Task { _ = await health.save(log) }
     }
 
     private func macroBar(_ name: String, eaten: Double, target: Int) -> some View {

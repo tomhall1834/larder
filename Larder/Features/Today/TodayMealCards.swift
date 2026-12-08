@@ -1,0 +1,150 @@
+import SwiftUI
+
+/// What a meal card on Today offers (LARD-138). Pure, so it's tested.
+enum MealCardAction: Equatable {
+    /// Something's logged for this meal.
+    case logged
+    /// Tonight's planned dinner, not cooked yet.
+    case cookedIt
+    /// A planned meal to log in one tap.
+    case logIt
+    /// Nothing planned or logged: open Log food for this meal.
+    case log
+
+    static func choose(slot: MealSlot, entry: PlanEntry?, loggedCount: Int) -> MealCardAction {
+        if loggedCount > 0 { return .logged }
+        guard let entry, let recipe = entry.recipe, !recipe.isOutline else { return .log }
+        if slot == .dinner, entry.cookedAt == nil { return .cookedIt }
+        return recipe.nutritionPerServing == nil ? .log : .logIt
+    }
+}
+
+/// Breakfast, lunch and dinner as cards on Today (LARD-138, canvas "Today" in style C): what's
+/// planned or logged, its calories, and one action.
+struct TodayMealCards: View {
+    let entries: [MealSlot: PlanEntry]
+    let logged: [MealSlot: [FoodLogEntry]]
+    let writing: Set<Recipe.ID>
+    var open: (PlanEntry) -> Void
+    var logIt: (PlanEntry) -> Void
+    var cook: (PlanEntry) -> Void
+    var log: (MealSlot) -> Void
+    var plan: (MealSlot) -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(MealSlot.allCases) { slot in card(slot) }
+        }
+    }
+
+    private func card(_ slot: MealSlot) -> some View {
+        let entry = entries[slot]
+        let eaten = logged[slot] ?? []
+        let action = MealCardAction.choose(slot: slot, entry: entry, loggedCount: eaten.count)
+        return HStack(spacing: 12) {
+            Button {
+                if let entry, entry.recipe != nil { open(entry) } else if eaten.isEmpty { plan(slot) } else { log(slot) }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: slot.symbol)
+                        .font(.dm(.body))
+                        .foregroundStyle(.accenttext)
+                        .frame(width: 40, height: 40)
+                        .background(Color.accenttint, in: .rect(cornerRadius: 6))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(slot.label.uppercased())
+                            .font(.dm(.caption).weight(.bold))
+                            .foregroundStyle(.muted)
+                        Text(title(entry, eaten))
+                            .font(.dm(.subheadline).weight(.semibold))
+                            .foregroundStyle(entry == nil && eaten.isEmpty ? Color.muted : Color.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let detail = detail(entry, eaten) {
+                            Text(detail)
+                                .font(.dm(.caption))
+                                .foregroundStyle(.muted)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            VStack(alignment: .trailing, spacing: 4) {
+                if let kcal = kcal(entry, eaten) {
+                    Text(kcal.formatted())
+                        .font(.dm(.subheadline).weight(.bold).monospacedDigit())
+                        .foregroundStyle(.ink)
+                }
+                actionView(action, slot: slot, entry: entry)
+            }
+        }
+        .padding(12)
+        .styleCCard(padding: 0)
+        .accessibilityElement(children: .combine)
+        .accessibilityAction(named: actionName(action)) { perform(action, slot: slot, entry: entry) }
+    }
+
+    @ViewBuilder
+    private func actionView(_ action: MealCardAction, slot: MealSlot, entry: PlanEntry?) -> some View {
+        switch action {
+        case .logged:
+            Label("Logged", systemImage: "checkmark")
+                .font(.dm(.caption).weight(.bold))
+                .foregroundStyle(.accenttext)
+                .labelStyle(.titleAndIcon)
+        case .cookedIt, .logIt, .log:
+            Button { perform(action, slot: slot, entry: entry) } label: {
+                Text(actionName(action))
+                    .font(.dm(.caption).weight(.heavy))
+                    .foregroundStyle(.accenttext)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 30)
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentline, lineWidth: StyleC.border))
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func actionName(_ action: MealCardAction) -> String {
+        switch action {
+        case .logged: "Log more"
+        case .cookedIt: "Cooked it"
+        case .logIt: "Log it"
+        case .log: "Log"
+        }
+    }
+
+    private func perform(_ action: MealCardAction, slot: MealSlot, entry: PlanEntry?) {
+        switch action {
+        case .cookedIt: if let entry { cook(entry) }
+        case .logIt: if let entry { logIt(entry) }
+        case .logged, .log: log(slot)
+        }
+    }
+
+    private func title(_ entry: PlanEntry?, _ eaten: [FoodLogEntry]) -> String {
+        if !eaten.isEmpty { return UsualBook.comboName(eaten.map(\.name)) }
+        return entry?.title ?? "Nothing planned"
+    }
+
+    private func detail(_ entry: PlanEntry?, _ eaten: [FoodLogEntry]) -> String? {
+        if let last = eaten.map(\.loggedAt).max() {
+            return "Logged \(last.formatted(date: .omitted, time: .shortened))"
+        }
+        guard let entry, let recipe = entry.recipe else { return "Tap to plan, or log what you had" }
+        if recipe.isOutline { return writing.contains(recipe.id) ? "Writing the recipe…" : recipe.timeAndKcal }
+        if entry.cookedAt != nil { return "Cooked" }
+        return recipe.minutes.map { "\($0) min" }
+    }
+
+    private func kcal(_ entry: PlanEntry?, _ eaten: [FoodLogEntry]) -> Int? {
+        if !eaten.isEmpty { return eaten.reduce(0) { $0 + $1.kcal } }
+        return entry?.recipe?.kcalPerServing
+    }
+}
