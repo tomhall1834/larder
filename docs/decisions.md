@@ -339,3 +339,6 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - Four skippable screens before Today: what Larder does (with the Claude key note and an optional key field until the proxy, LARD-122, exists), Apple Health, goal (opens the existing goal sheet), and fill the larder (fridge scan, or the quick-add quiz). "Skip all" at any point; the last step lands on Today.
 - Shown only on a phone with no larder items and no goal, so Tommy's and existing phones skip it; `welcome.done` in UserDefaults marks it seen. `-LarderWelcome` (DEBUG) forces it.
 - The step is SceneStorage, so it survives fold and unfold. Unfolded, the picture sits beside the words.
+
+## 36. 0.75 kg a week stays open to everyone (Tommy, 08/12/2026)
+- The UX audit asked whether the fastest pace should be offered only above a BMI threshold, with a health note, for a public release. Tommy chose to keep 0.25, 0.5 (default) and 0.75 kg a week for everyone. The existing guardrails still apply: nothing faster than about 1 kg a week, and the daily target never goes below the safe minimum floor.
