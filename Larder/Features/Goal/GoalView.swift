@@ -18,9 +18,12 @@ struct GoalDraft: Equatable {
         if sex == nil { sex = health.sex }
     }
 
+    /// The saved goal fills what Health didn't. Weight included (Tommy, 08/12): with no recent
+    /// weigh-ins in Health, the weight typed last time used to come back blank.
     mutating func fill(from goal: GoalRecord) {
         self.goal = Self.text(goal.goalWeightKg)
         rate = goal.rate
+        if weight.isEmpty, goal.startWeightKg > 0 { weight = Self.text(goal.startWeightKg) }
         if height.isEmpty { height = Self.text(goal.heightCm, digits: 0) }
         if age.isEmpty { age = String(goal.age) }
         if sex == nil { sex = goal.sex }
@@ -130,7 +133,8 @@ struct GoalView: View {
             VStack(spacing: 0) {
                 numberRow("Current weight", text: $draft.weight, unit: "kg", field: .weight,
                           fromHealth: health.snapshot.averageWeightKg != nil,
-                          note: health.snapshot.averageWeightKg != nil ? "7-day average" : nil)
+                          note: health.snapshot.averageWeightKg != nil ? "7-day average"
+                            : goals.first.map { "Saved \($0.createdAt.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "en_GB"))))" })
                 divider
                 numberRow("Goal weight", text: $draft.goal, unit: "kg", field: .goal, fromHealth: false, note: nil)
                 divider

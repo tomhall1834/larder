@@ -122,6 +122,25 @@ struct WeightTrendTests {
 }
 
 struct GoalDraftTests {
+    /// The weight typed last time comes back when Health has no recent weigh-ins (Tommy, 08/12).
+    @Test func savedWeightComesBackWithoutHealth() {
+        let profile = BodyProfile(weightKg: 118.4, heightCm: 198, age: 34, sex: .male)
+        guard case .success(let plan) = CalorieTarget.plan(profile: profile, goalWeightKg: 100, rate: .recommended,
+                                                           averageActiveKcal: nil) else { Issue.record("no plan"); return }
+        let goal = GoalRecord(profile: profile, goalWeightKg: 100, rate: .recommended, plan: plan)
+        var draft = GoalDraft()
+        draft.fill(from: HealthSnapshot())
+        draft.fill(from: goal)
+        #expect(draft.weight == "118.4")
+        // Health's 7-day average still wins when there is one.
+        var fresh = GoalDraft()
+        var health = HealthSnapshot()
+        health.weights = [WeightSample(date: .now, kg: 117.0)]
+        fresh.fill(from: health)
+        fresh.fill(from: goal)
+        #expect(fresh.weight == "117")
+    }
+
     @Test func fillsBlanksFromHealthButKeepsWhatsTyped() {
         var draft = GoalDraft(weight: "90")
         draft.fill(from: .sample)
