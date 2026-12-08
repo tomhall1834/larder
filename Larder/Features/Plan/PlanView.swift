@@ -371,11 +371,6 @@ struct PlanView: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
-        .background(Color.bg)
-        // A bar pinned over the list: capped so it can't cover the plan at the largest sizes.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private func change(_ action: () throws -> Void) {

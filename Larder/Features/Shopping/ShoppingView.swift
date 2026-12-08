@@ -140,6 +140,8 @@ struct ShoppingView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listSectionSpacing(10)
+        .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
     }

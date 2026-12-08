@@ -101,12 +101,12 @@ struct RootView: View {
         .tint(.accent)
         .font(.dm(.body))
         .environment(\.openTab, { name in
-            if name == "shop" { larderMode = LarderMode.shopping.rawValue }
+            if let mode = RootView.larderMode(for: name) { larderMode = mode.rawValue }
             tab = RootView.tab(for: name)
         })
         // A tab saved before LARD-90 (Kitchen, Plan, Train) or LARD-135 (Shop) opens its new home.
         .onAppear {
-            if tab == "shop" { larderMode = LarderMode.shopping.rawValue }
+            if let mode = RootView.larderMode(for: tab) { larderMode = mode.rawValue }
             tab = RootView.tab(for: tab)
         }
         // Keeps the shopping list in step with the plan and pantry, as the Kitchen tab used to.
@@ -135,6 +135,16 @@ struct RootView: View {
             showingWelcome = true
         } else if !welcomeDone {
             welcomeDone = true
+        }
+    }
+
+    /// Opening "shop" (the old tab, or "Build shopping list" on Week) shows Larder's shopping list;
+    /// opening "larder" shows the larder itself (LARD-136).
+    static func larderMode(for name: String) -> LarderMode? {
+        switch name {
+        case "shop": .shopping
+        case "larder", "pantry": .larder
+        default: nil
         }
     }
 
@@ -203,14 +213,13 @@ struct LarderTab: View {
     @Environment(HouseholdStore.self) private var store
 
     private var current: LarderMode { LarderMode(rawValue: mode) ?? .larder }
+    private var toBuy: Int { store.shopping.filter(\.isActive).count }
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Show", selection: Binding(get: { current }, set: { mode = $0.rawValue })) {
-                Text("Larder").tag(LarderMode.larder)
-                Text("Shopping list").tag(LarderMode.shopping)
-            }
-            .pickerStyle(.segmented)
+            StyleCSwitch(options: [(LarderMode.larder, "Larder"),
+                                   (LarderMode.shopping, toBuy > 0 ? "Shopping list · \(toBuy)" : "Shopping list")],
+                         selection: Binding(get: { current }, set: { mode = $0.rawValue }))
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .background(Color.bg)
@@ -222,6 +231,6 @@ struct LarderTab: View {
         .background(Color.bg)
         .titleBand("Larder", subtitle: current == .larder
             ? "\(store.pantry.count) thing\(store.pantry.count == 1 ? "" : "s") in"
-            : "Shopping list · \(store.shopping.filter(\.isActive).count) to buy")
+            : "Shopping list · \(toBuy) to buy")
     }
 }

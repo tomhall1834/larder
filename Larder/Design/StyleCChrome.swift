@@ -269,3 +269,40 @@ extension View {
             .overlay(RoundedRectangle(cornerRadius: StyleC.radius).strokeBorder(Color.linestrong, lineWidth: StyleC.border))
     }
 }
+
+// MARK: Switch
+
+/// Style C's two-way switch: ink border, the chosen side filled navy (LARD-136, canvas "Larder").
+struct StyleCSwitch<Value: Hashable>: View {
+    let options: [(value: Value, title: String)]
+    @Binding var selection: Value
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                let selected = option.value == selection
+                Button {
+                    Feedback.play(.tap)
+                    withAnimation(Animation.larder(reduceMotion)) { selection = option.value }
+                } label: {
+                    Text(option.title)
+                        .font(.dm(.subheadline).weight(.bold))
+                        .foregroundStyle(selected ? Color.onband : Color.ink)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(selected ? Color.band : Color.surface)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                if index < options.count - 1 {
+                    Rectangle().fill(Color.linestrong).frame(width: StyleC.border)
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .clipShape(.rect(cornerRadius: StyleC.radius))
+        .overlay(RoundedRectangle(cornerRadius: StyleC.radius).strokeBorder(Color.linestrong, lineWidth: StyleC.border))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+}

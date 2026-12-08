@@ -126,6 +126,10 @@ import Testing
         // Shop lives inside Larder since LARD-135.
         #expect(RootView.tab(for: "shop") == "larder")
         #expect(RootView.tab(for: "settings") == "settings")
+        // LARD-136: Shop opens Larder's shopping list.
+        #expect(RootView.larderMode(for: "shop") == .shopping)
+        #expect(RootView.larderMode(for: "larder") == .larder)
+        #expect(RootView.larderMode(for: "week") == nil)
         #expect(RootView.tab(for: "nonsense") == "today")
     }
 }
