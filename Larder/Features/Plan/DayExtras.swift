@@ -34,6 +34,12 @@ struct DayExtras: View {
                             marked: Set(marks.map(\.day)), decisions: decisions, calendar: calendar)
     }
 
+    /// Workouts that counted for a session that day, listed too so every Health workout shows (LARD-141).
+    private var counted: [WorkoutRecord] {
+        ExtraPlan.counted(on: date, extras: extras.map(\.plan), main: main, workouts: health.snapshot.workouts,
+                          marked: Set(marks.map(\.day)), decisions: decisions, calendar: calendar)
+    }
+
     var body: some View {
         let done = ExtraPlan.done(extras.map(\.plan), main: main, workouts: health.snapshot.workouts,
                                   marked: Set(marks.map(\.day)), decisions: decisions, calendar: calendar)
@@ -44,6 +50,9 @@ struct DayExtras: View {
                             state: DayState(plan.planned, week: [], workouts: [],
                                             marked: done.contains(plan.id) ? [calendar.startOfDay(for: date)] : []),
                             label: "ALSO", extra: extra) { opened = extra }
+            }
+            ForEach(Array(counted.enumerated()), id: \.offset) { _, workout in
+                UnplannedWorkoutRow(workout: workout, label: "COUNTED FOR YOUR PLAN")
             }
             ForEach(Array(unplanned.enumerated()), id: \.offset) { _, workout in
                 UnplannedWorkoutRow(workout: workout)
@@ -84,6 +93,7 @@ struct DayExtras: View {
 struct UnplannedWorkoutRow: View {
     let workout: WorkoutRecord
     var label = "FROM APPLE HEALTH"
+    @Environment(HealthModel.self) private var health
     @State private var showing = false
 
     var body: some View {
@@ -124,6 +134,10 @@ struct UnplannedWorkoutRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(workout.title), done. \(detail). From Apple Health")
         .accessibilityHint("Shows the workout's breakdown")
+        .contextMenu {
+            Button("Hide workout", systemImage: "eye.slash") { withLarderAnimation { health.hide(workout) } }
+        }
+        .accessibilityAction(named: "Hide workout") { health.hide(workout) }
         .sheet(isPresented: $showing) { HealthWorkoutSheet(workout: workout) }
     }
 

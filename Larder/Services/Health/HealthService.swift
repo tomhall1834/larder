@@ -450,11 +450,45 @@ final class HealthModel {
     }
 
     private(set) var status: Status = .notAsked
-    private(set) var snapshot = HealthSnapshot()
+    /// What Health returned, every workout included.
+    private var raw = HealthSnapshot()
+    /// Workouts the person hid (LARD-141), by `WorkoutMatch.key`. Kept on this phone; Health keeps them.
+    private(set) var hiddenKeys: Set<String>
     private(set) var isLoading = false
     @ObservationIgnored private let source: any HealthSource
+    @ObservationIgnored private let defaults: UserDefaults
 
-    init(source: (any HealthSource)? = nil) {
+    static let hiddenKey = "training.hiddenWorkouts"
+
+    /// What the screens use: Health's data without the hidden workouts, so a hidden accidental
+    /// start doesn't tick off a planned session or show in Progress. Calorie burn comes from Health's
+    /// active energy, so hiding a workout never changes it.
+    var snapshot: HealthSnapshot {
+        guard !hiddenKeys.isEmpty else { return raw }
+        var shown = raw
+        shown.workouts.removeAll { hiddenKeys.contains(WorkoutMatch.key($0)) }
+        return shown
+    }
+
+    /// The day's hidden workouts, so they can be shown again.
+    func hiddenWorkouts(on day: Date, calendar: Calendar = TrainingPlanner.calendar) -> [WorkoutRecord] {
+        raw.workouts.filter { hiddenKeys.contains(WorkoutMatch.key($0)) && calendar.isDate($0.start, inSameDayAs: day) }
+            .sorted { $0.start < $1.start }
+    }
+
+    func hide(_ workout: WorkoutRecord) {
+        hiddenKeys.insert(WorkoutMatch.key(workout))
+        defaults.set(Array(hiddenKeys).sorted(), forKey: Self.hiddenKey)
+    }
+
+    func unhide(_ workout: WorkoutRecord) {
+        hiddenKeys.remove(WorkoutMatch.key(workout))
+        defaults.set(Array(hiddenKeys).sorted(), forKey: Self.hiddenKey)
+    }
+
+    init(source: (any HealthSource)? = nil, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        hiddenKeys = Set(defaults.stringArray(forKey: Self.hiddenKey) ?? [])
         if let source {
             self.source = source
         } else if ClaudeFixtures.enabled("-LarderHealthFixture") {
@@ -473,7 +507,7 @@ final class HealthModel {
         isLoading = true
         defer { isLoading = false }
         status = await source.needsRequest() ? .notAsked : .asked
-        if status == .asked { snapshot = await source.snapshot() }
+        if status == .asked { raw = await source.snapshot() }
     }
 
     func connect() async {
@@ -503,10 +537,10 @@ final class HealthModel {
         return await source.workoutDetail(id: id)
     }
 
-    static func preview(_ snapshot: HealthSnapshot = .sample) -> HealthModel {
-        let model = HealthModel(source: FixtureHealth(snapshotValue: snapshot))
+    static func preview(_ snapshot: HealthSnapshot = .sample, defaults: UserDefaults = .standard) -> HealthModel {
+        let model = HealthModel(source: FixtureHealth(snapshotValue: snapshot), defaults: defaults)
         model.status = .asked
-        model.snapshot = snapshot
+        model.raw = snapshot
         return model
     }
 }

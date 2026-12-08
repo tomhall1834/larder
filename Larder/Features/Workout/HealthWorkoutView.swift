@@ -215,12 +215,21 @@ struct HealthWorkoutView: View {
 struct HealthWorkoutSheet: View {
     let workout: WorkoutRecord
     @Environment(\.dismiss) private var dismiss
+    @Environment(HealthModel.self) private var health
 
     var body: some View {
         NavigationStack {
             HealthWorkoutView(workout: workout)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                    // An accidental start can be hidden (LARD-141). It stays in Apple Health.
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Hide") {
+                            withLarderAnimation { health.hide(workout) }
+                            dismiss()
+                        }
+                        .accessibilityHint("Hides this workout in Larder. It stays in Apple Health.")
+                    }
                 }
         }
     }

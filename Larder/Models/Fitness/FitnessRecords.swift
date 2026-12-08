@@ -172,7 +172,7 @@ struct ExtraPlan: Equatable, Identifiable, Sendable {
         var left = result.left
         // A session ticked by hand was most likely this workout, so it isn't shown twice.
         if let main, marked.contains(start), calendar.isDate(main.date, inSameDayAs: start),
-           let used = left.firstIndex(where: { main.kind.isMatched(by: $0) }) {
+           let used = ExtraPlan.best(in: left, for: main.kind) {
             left.remove(at: used)
         }
         let offered = Set(result.duplicates.map { WorkoutMatch.key($0.workout) })
@@ -188,6 +188,27 @@ struct ExtraPlan: Equatable, Identifiable, Sendable {
         let own = extras.filter { calendar.isDate($0.day, inSameDayAs: start) }
         return match(day: start, extras: own, main: main, workouts: workouts, marked: marked,
                      decisions: decisions, calendar: calendar).duplicates
+    }
+
+    /// The workout that counts for a session: the longest that matches (LARD-141), so a 2 minute
+    /// accidental start doesn't use up the planned session ahead of the real one.
+    static func best(in workouts: [WorkoutRecord], for kind: SessionKind) -> Int? {
+        workouts.indices.filter { kind.isMatched(by: workouts[$0]) }
+            .max { workouts[$0].minutes < workouts[$1].minutes }
+    }
+
+    /// The day's Health workouts that counted for a planned session (LARD-113, LARD-141): every one
+    /// not already listed as unplanned or offered as a replacement, so each Health workout shows once.
+    static func counted(on day: Date, extras: [ExtraPlan], main: PlannedDay?, workouts: [WorkoutRecord],
+                        marked: Set<Date>, decisions: WorkoutDecisions = .init(),
+                        calendar: Calendar = TrainingPlanner.calendar) -> [WorkoutRecord] {
+        let shown = unplanned(on: day, extras: extras, main: main, workouts: workouts, marked: marked,
+                              decisions: decisions, calendar: calendar)
+            + duplicates(on: day, extras: extras, main: main, workouts: workouts, marked: marked,
+                         decisions: decisions, calendar: calendar).map(\.workout)
+        let keys = Set(shown.map(WorkoutMatch.key))
+        return workouts.filter { calendar.isDate($0.start, inSameDayAs: day) && !keys.contains(WorkoutMatch.key($0)) }
+            .sorted { $0.start < $1.start }
     }
 
     /// Workouts the person said replace a planned session go to it. Then Health workouts go to the
@@ -214,13 +235,13 @@ struct ExtraPlan: Equatable, Identifiable, Sendable {
             }
         }
         if let main, mainToday, !marked.contains(day), !mainDone,
-           let used = left.firstIndex(where: { main.kind.isMatched(by: $0) }) {
+           let used = ExtraPlan.best(in: left, for: main.kind) {
             left.remove(at: used)
             mainDone = true
         }
         for extra in extras.sorted(by: { $0.addedAt < $1.addedAt }) where !done.contains(extra.id) {
             if extra.doneAt != nil { done.insert(extra.id); continue }
-            if let index = left.firstIndex(where: { extra.kind.isMatched(by: $0) }) {
+            if let index = ExtraPlan.best(in: left, for: extra.kind) {
                 left.remove(at: index)
                 done.insert(extra.id)
             }

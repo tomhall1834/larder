@@ -57,10 +57,8 @@ private struct TrainingDayList: View {
 
     /// The day's other Health workouts: the ones that counted for a planned session (LARD-113).
     private var counted: [WorkoutRecord] {
-        let shown = Set((unplanned + duplicates.map(\.workout)).map(WorkoutMatch.key))
-        return health.snapshot.workouts
-            .filter { calendar.isDate($0.start, inSameDayAs: date) && !shown.contains(WorkoutMatch.key($0)) }
-            .sorted { $0.start < $1.start }
+        ExtraPlan.counted(on: date, extras: extras.map(\.plan), main: main, workouts: health.snapshot.workouts,
+                          marked: schedule.marked, decisions: decisions, calendar: calendar)
     }
 
     /// The workout's own numbers under a planned session it replaced (LARD-111).
@@ -134,7 +132,31 @@ private struct TrainingDayList: View {
                 } header: {
                     Text("Recorded in Apple Health")
                 } footer: {
-                    Text("Tap a workout to see its heart rate, pace and time in each zone.")
+                    Text("Tap a workout to see its heart rate, pace and time in each zone. Touch and hold to hide one, like an accidental start.")
+                }
+            }
+            let hidden = health.hiddenWorkouts(on: date)
+            if !hidden.isEmpty {
+                Section {
+                    ForEach(Array(hidden.enumerated()), id: \.offset) { _, workout in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(workout.title).font(.subheadline.weight(.medium)).foregroundStyle(.ink)
+                                Text("\(workout.start.formatted(date: .omitted, time: .shortened)) · \(workout.minutes) min")
+                                    .font(.caption).foregroundStyle(.muted)
+                            }
+                            Spacer()
+                            Button("Show again") { withLarderAnimation { health.unhide(workout) } }
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.accenttext)
+                                .frame(minHeight: 44)
+                                .buttonStyle(.plain)
+                        }
+                    }
+                } header: {
+                    Text("Hidden")
+                } footer: {
+                    Text("Hidden workouts stay in Apple Health and don't count for your plan. Your calorie burn still comes from Health.")
                 }
             }
         }
