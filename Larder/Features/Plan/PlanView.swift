@@ -175,6 +175,7 @@ struct PlanView: View {
             .environment(\.planRows, planRows)
         } }
         .scrollContentBackground(.hidden)
+        .clearOfTabBars()
         .sheet(isPresented: $planningBatch) { PlanBatchSheet() }
         .sheet(item: $swapping) { target in
             MealSwapSheet(target: target, current: PlanMoves.entry(store.plan, day: target.day, slot: target.slot))

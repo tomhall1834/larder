@@ -46,6 +46,7 @@ struct SpiceRackView: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .clearOfTabBars()
         .overlay {
             if store.staples.isEmpty, asked {
                 ContentUnavailableView {

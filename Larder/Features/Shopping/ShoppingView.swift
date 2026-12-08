@@ -143,6 +143,7 @@ struct ShoppingView: View {
         .listSectionSpacing(10)
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
+        .clearOfTabBars()
         .scrollDismissesKeyboard(.interactively)
     }
 

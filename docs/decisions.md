@@ -367,3 +367,12 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - The repo, targets, bundle ids, App Group, logs and stored keys keep "Larder" until the paid account, so nothing on the phones moves or resets.
 - Reminders made earlier are marked "Added by Larder", and the app finds its own reminders by that marker. The marker stays, so it never mistakes those reminders for ones the person made.
 - The icon (option A, a serif S on navy with a red bar) waits for Design's art.
+
+## 41. Stockfit Plus screens, behind a flag (LARD-142, 08/12/2026)
+- Built: the paywall (£39.99 a year, £4.99 a month, 2-week trial), Trial started, Settings › Subscription, Invite friends, what a friend sees when they open the link, and the Plus allowance (300 AI actions a month). These are the canvas page "Subscribe and share", in style C.
+- Stub data only (`PlusStub`). Nothing charges anyone or talks to a server. StoreKit 2 with Family Sharing and the Claude proxy wait for the paid account. In debug builds the screens are switched on in Settings › About ("Show Plus screens (preview)") or with `-LarderPlusPreview`.
+- The rules are pure and tested (`Plus`): a friend counts after logging on 3 days, +1 week each, at most +4; the trial is 14 days plus earned weeks.
+- Before the reward logic goes live, check it against Apple's App Review Guidelines on referrals and incentives. That review hasn't been done.
+
+## 42. Lists clear the tab bar (08/12/2026)
+- The quick actions and tab bar are drawn over each tab, and each tab gets a bottom inset of their measured height. A List or Form inside a NavigationStack (Settings, Larder, Week, Shopping list) ignored that inset, so `clearOfTabBars()` adds the same height as a bottom content margin. Before this, the last rows of Settings sat under the tab bar.

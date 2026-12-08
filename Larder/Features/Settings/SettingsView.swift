@@ -11,6 +11,9 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showingGoal = false
     @State private var showingNotifications = false
+    /// LARD-142: the Plus screens with stub data, for review. Off unless switched on below (debug builds).
+    @AppStorage(Plus.flagKey) private var plusPreview = Plus.isPreviewOn()
+    @State private var plusScreen: PlusScreenChoice?
     /// In the Settings tab (LARD-135) there's no Done button, and the title is on the band.
     private let isTab: Bool
 
@@ -32,9 +35,11 @@ struct SettingsView: View {
                 notificationsSection
                 feelSection
                 dataSourcesSection
+                if plusPreview { plusSection }
                 aboutSection
             }
             .scrollContentBackground(.hidden)
+            .clearOfTabBars()
             .background(Color.bg)
             .navigationTitle("Settings")
             .toolbar(isTab ? .hidden : .automatic, for: .navigationBar)
@@ -47,6 +52,13 @@ struct SettingsView: View {
             }
             .modifier(SettingsBand(isTab: isTab))
             .sheet(isPresented: $showingGoal) { GoalView() }
+            .sheet(item: $plusScreen) { screen in
+                switch screen {
+                case .subscription: SubscriptionView()
+                case .paywall: PaywallView()
+                case .friend: NavigationStack { FriendWelcomeView() }
+                }
+            }
             .sheet(isPresented: $showingNotifications) {
                 NavigationStack {
                     NotificationSettingsView()
@@ -312,11 +324,37 @@ struct SettingsView: View {
         .listRowBackground(Color.surface)
     }
 
+    // MARK: Plus (preview)
+
+    enum PlusScreenChoice: String, Identifiable { case subscription, paywall, friend; var id: Self { self } }
+
+    private var plusSection: some View {
+        Section {
+            Group {
+                Button("Subscription", systemImage: "star") { plusScreen = .subscription }
+                Button("Subscribe (paywall)", systemImage: "creditcard") { plusScreen = .paywall }
+                Button("A friend opens your link", systemImage: "person.badge.plus") { plusScreen = .friend }
+            }
+            .foregroundStyle(.ink)
+            .frame(minHeight: 44)
+        } header: {
+            Text("Stockfit Plus (preview)")
+        } footer: {
+            Text("Sample data only. Nothing is charged: subscriptions need the App Store version.")
+        }
+        .listRowBackground(Color.surface)
+    }
+
     private var aboutSection: some View {
         Section {
             LabeledContent("Version", value: Self.versionText)
                 .foregroundStyle(.ink)
                 .frame(minHeight: 44)
+            #if DEBUG
+            Toggle("Show Plus screens (preview)", isOn: $plusPreview)
+                .foregroundStyle(.ink)
+                .frame(minHeight: 44)
+            #endif
         } header: {
             Text("About")
         }

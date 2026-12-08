@@ -282,6 +282,26 @@ struct StyleCTabBar: View {
     }
 }
 
+// MARK: Clear of the bars
+
+extension EnvironmentValues {
+    /// The height of the quick actions and tab bar drawn over each tab (LARD-135).
+    @Entry var tabBarsHeight: CGFloat = 0
+}
+
+extension View {
+    /// Lets a List or Form inside a tab scroll its last row clear of the bars: they don't take the
+    /// tab's safe-area inset inside a NavigationStack.
+    func clearOfTabBars() -> some View { modifier(ClearOfTabBars()) }
+}
+
+private struct ClearOfTabBars: ViewModifier {
+    @Environment(\.tabBarsHeight) private var height
+    func body(content: Content) -> some View {
+        content.contentMargins(.bottom, height + 24, for: .scrollContent)
+    }
+}
+
 // MARK: Cards
 
 extension View {

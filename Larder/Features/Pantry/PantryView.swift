@@ -163,6 +163,7 @@ struct PantryView: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .clearOfTabBars()
     }
 
     private var filterChips: some View {

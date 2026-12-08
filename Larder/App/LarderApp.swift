@@ -69,6 +69,8 @@ struct RootView: View {
     private let notifications = LarderNotifications.shared
     @AppStorage(Welcome.doneKey) private var welcomeDone = false
     @State private var showingWelcome = false
+    /// The quick actions and tab bar's height, for each tab's bottom inset.
+    @State private var barsHeight: CGFloat = 110
 
     private var actions: [QuickAction] {
         switch tab {
@@ -84,27 +86,31 @@ struct RootView: View {
         // The system tab bar is hidden; ours stays at the bottom folded and unfolded (LARD-81), and
         // each tab gets the real size class back so its own two-column layouts still work.
         TabView(selection: $tab) {
-            Tab("Week", systemImage: "calendar", value: "week") { PlanView().modifier(RealWidth(sizeClass)) }
+            Tab("Week", systemImage: "calendar", value: "week") { PlanView().modifier(RealWidth(sizeClass, bars: barsHeight)) }
             Tab("Larder", systemImage: "refrigerator", value: "larder") {
-                LarderTab(mode: $larderMode).modifier(RealWidth(sizeClass))
+                LarderTab(mode: $larderMode).modifier(RealWidth(sizeClass, bars: barsHeight))
             }
-            Tab("Today", systemImage: "sun.max", value: "today") { TodayView().modifier(RealWidth(sizeClass)) }
-            Tab("Fitness", systemImage: "figure.run", value: "fitness") { FitnessView().modifier(RealWidth(sizeClass)) }
+            Tab("Today", systemImage: "sun.max", value: "today") { TodayView().modifier(RealWidth(sizeClass, bars: barsHeight)) }
+            Tab("Fitness", systemImage: "figure.run", value: "fitness") { FitnessView().modifier(RealWidth(sizeClass, bars: barsHeight)) }
             Tab("Settings", systemImage: "gearshape", value: "settings") {
-                SettingsView(isTab: true).modifier(RealWidth(sizeClass))
+                SettingsView(isTab: true).modifier(RealWidth(sizeClass, bars: barsHeight))
             }
         }
         .tabViewStyle(.tabBarOnly)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // The bars sit over the tabs, and each tab keeps its content clear of them with an inset of
+        // their measured height: a tab inside a NavigationStack didn't get an outer inset.
+        .overlay(alignment: .bottom) {
             VStack(spacing: 0) {
                 if !actions.isEmpty {
                     QuickActionBar(actions: actions) { quickActions.send($0) }
                         .frame(maxWidth: 640)
                         .frame(maxWidth: .infinity)
-                        .background(Color.bg)
+                        .background(Color.bg.ignoresSafeArea(edges: .horizontal))
                 }
                 StyleCTabBar(selection: $tab)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barsHeight = $0 }
+            .ignoresSafeArea(.keyboard)
         }
         .environment(\.horizontalSizeClass, .compact)
         .tint(.accent)
@@ -219,11 +225,17 @@ struct RootView: View {
 /// Gives a tab back the window's real width class (see RootView).
 private struct RealWidth: ViewModifier {
     let sizeClass: UserInterfaceSizeClass?
-    init(_ sizeClass: UserInterfaceSizeClass?) { self.sizeClass = sizeClass }
+    let bars: CGFloat
+    init(_ sizeClass: UserInterfaceSizeClass?, bars: CGFloat) {
+        self.sizeClass = sizeClass
+        self.bars = bars
+    }
     func body(content: Content) -> some View {
         content
             .environment(\.horizontalSizeClass, sizeClass)
-            // Style C draws its own tab bar (LARD-135).
+            .environment(\.tabBarsHeight, bars)
+            // Style C draws its own tab bar (LARD-135), over the tab; this keeps content above it.
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: bars).allowsHitTesting(false) }
             .toolbarVisibility(.hidden, for: .tabBar)
     }
 }
