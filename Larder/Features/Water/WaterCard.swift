@@ -100,12 +100,12 @@ struct WaterCard: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { scheduleReminder() }
             if phase == .active { now = .now }
         }
+        // The reminder itself is planned with the other notifications (LARD-139).
         .onChange(of: reminders) { _, on in
             if on {
-                Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
+                Task { await LarderNotifications.shared.requestPermission() }
             } else {
                 WaterReminder.cancel()
             }
@@ -190,34 +190,16 @@ struct WaterCard: View {
         withLarderAnimation { nudgeData = nudgeLog.adding(.now).data }
         Feedback.play(.tap)
     }
-
-    /// Going to the background behind pace, with reminders on: one reminder in two hours, if that's
-    /// still in the waking day and today's limit isn't used up. Logging water cancels it.
-    private func scheduleReminder() {
-        guard reminders, isToday else { return }
-        let fire = Date.now.addingTimeInterval(WaterPlan.nudgeGap)
-        guard WaterReminder.shouldSchedule(total: total, target: target, at: fire, log: nudgeLog) else { return }
-        nudgeData = nudgeLog.adding(fire).data
-        WaterReminder.schedule(at: fire, text: WaterPlan.nudgeText(total: total, target: target))
-    }
 }
 
 /// The optional background reminder. Its decision is pure, so it's tested.
 enum WaterReminder {
-    static let id = "water.nudge"
+    static let id = NotificationPlanner.prefix + "water"
 
     static func shouldSchedule(total: Int, target: Int, at fire: Date, log: NudgeLog, calendar: Calendar = .current) -> Bool {
         let hour = calendar.component(.hour, from: fire)
         guard hour >= WaterPlan.dayStartHour, hour < WaterPlan.dayEndHour else { return false }
         return WaterPlan.showsNudge(total: total, target: target, now: fire, log: log, calendar: calendar)
-    }
-
-    static func schedule(at date: Date, text: String) {
-        let content = UNMutableNotificationContent()
-        content.title = "Water"
-        content.body = text
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(60, date.timeIntervalSinceNow), repeats: false)
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
 
     static func cancel() {

@@ -1,0 +1,206 @@
+import Foundation
+
+/// The five kinds of notification (LARD-139, canvas page "Icon and notifications"). Each can be
+/// switched off in Settings, Notifications.
+enum NotificationKind: String, CaseIterable, Identifiable, Sendable {
+    case water, meal, useBy, planWeek, training
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .water: "Water when you're behind"
+        case .meal: "Planned meals not logged"
+        case .useBy: "Food to use up"
+        case .planWeek: "Plan next week"
+        case .training: "Today's training"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .water: "Add a glass straight from the notification."
+        case .meal: "Log it or say not today, without opening the app."
+        case .useBy: "The morning before something's use-by date."
+        case .planWeek: "Sunday at 5 pm."
+        case .training: "The morning of a planned session."
+        }
+    }
+
+    /// Water keeps the key its reminder toggle already used (LARD-109), off by default.
+    var defaultsKey: String { self == .water ? "water.reminders" : "notify.\(rawValue)" }
+    var isOnByDefault: Bool { self != .water }
+
+    /// Which wins when a day has more than the limit: the lower the number, the more it matters.
+    var priority: Int {
+        switch self {
+        case .meal: 0
+        case .training: 1
+        case .useBy: 2
+        case .planWeek: 3
+        case .water: 4
+        }
+    }
+
+    static func enabled(in defaults: UserDefaults = .standard) -> Set<NotificationKind> {
+        Set(allCases.filter { kind in
+            defaults.object(forKey: kind.defaultsKey) == nil ? kind.isOnByDefault : defaults.bool(forKey: kind.defaultsKey)
+        })
+    }
+}
+
+/// The buttons on a notification. Raw values are the action identifiers.
+enum NotificationAction: String, Sendable {
+    case water250 = "water.250"
+    case water500 = "water.500"
+    case logIt = "meal.log"
+    case notToday = "meal.skip"
+    case cookedIt = "meal.cooked"
+    case planIt = "useBy.plan"
+    case planWeek = "planWeek.open"
+    case startSession = "training.start"
+}
+
+/// The button sets, by category identifier.
+enum NotificationCategory: String, CaseIterable, Sendable {
+    case water, meal, dinner, mealNoLog, useBy, planWeek, training
+}
+
+/// One notification to schedule.
+struct PlannedNotification: Equatable, Sendable {
+    let id: String
+    let kind: NotificationKind
+    let category: NotificationCategory
+    let date: Date
+    let title: String
+    let body: String
+    var info: [String: String] = [:]
+}
+
+/// What the planner looks at. Built from the stores on the main actor; the planner itself is pure.
+struct NotificationInputs: Sendable {
+    var now: Date
+    var plan: [PlanEntry] = []
+    /// Meals already logged today.
+    var loggedToday: Set<MealSlot> = []
+    var pantry: [PantryItem] = []
+    /// Training sessions for today and tomorrow that aren't done yet.
+    var sessions: [PlannedDay] = []
+    /// Today's water, if the reminder is on.
+    var water: (total: Int, target: Int, log: NudgeLog)?
+    var enabled: Set<NotificationKind> = Set(NotificationKind.allCases)
+}
+
+/// Works out the next two days' notifications, plus Sunday's "plan next week" (LARD-139). Pure, so it's tested.
+enum NotificationPlanner {
+    /// Nothing between 21:00 and 07:00.
+    static let quietStart = 21
+    static let quietEnd = 7
+    /// At most this many a day.
+    static let dailyLimit = 5
+    /// Every identifier starts with this, so rescheduling replaces only Larder's own.
+    static let prefix = "larder."
+
+    static let mealTimes: [MealSlot: (hour: Int, minute: Int)] = [.breakfast: (10, 0), .lunch: (14, 30), .dinner: (20, 0)]
+    static let morning = (hour: 8, minute: 0)
+    static let planWeekTime = (weekday: 1, hour: 17) // Sunday
+
+    static func plan(_ inputs: NotificationInputs, calendar: Calendar = .current) -> [PlannedNotification] {
+        let now = inputs.now
+        let today = calendar.startOfDay(for: now)
+        guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) else { return [] }
+        var result: [PlannedNotification] = []
+
+        if inputs.enabled.contains(.meal) {
+            result += meals(inputs, days: [today, tomorrow], calendar: calendar)
+        }
+        if inputs.enabled.contains(.useBy) {
+            result += useBy(inputs.pantry, days: [today, tomorrow], calendar: calendar)
+        }
+        if inputs.enabled.contains(.training) {
+            for session in inputs.sessions where !session.kind.isRest {
+                let day = calendar.startOfDay(for: session.date)
+                guard day == today || day == tomorrow,
+                      let date = time(on: day, morning.hour, morning.minute, calendar) else { continue }
+                result.append(PlannedNotification(
+                    id: prefix + "training." + key(day), kind: .training, category: .training, date: date,
+                    title: "Today: \(session.title)", body: session.subtitle))
+            }
+        }
+        if inputs.enabled.contains(.planWeek),
+           let sunday = calendar.nextDate(after: now, matching: DateComponents(hour: planWeekTime.hour, minute: 0,
+                                                                                weekday: planWeekTime.weekday),
+                                          matchingPolicy: .nextTime) {
+            result.append(PlannedNotification(
+                id: prefix + "planWeek", kind: .planWeek, category: .planWeek, date: sunday,
+                title: "Plan next week", body: "Plan my week drafts the meals for you to check."))
+        }
+        if inputs.enabled.contains(.water), let water = inputs.water {
+            let fire = now.addingTimeInterval(WaterPlan.nudgeGap)
+            if WaterReminder.shouldSchedule(total: water.total, target: water.target, at: fire, log: water.log, calendar: calendar) {
+                result.append(PlannedNotification(
+                    id: prefix + "water", kind: .water, category: .water, date: fire,
+                    title: "Water", body: WaterPlan.nudgeText(total: water.total, target: water.target)))
+            }
+        }
+        return limit(result.filter { $0.date > now && !isQuiet($0.date, calendar: calendar) }, calendar: calendar)
+    }
+
+    static func isQuiet(_ date: Date, calendar: Calendar = .current) -> Bool {
+        let hour = calendar.component(.hour, from: date)
+        return hour >= quietStart || hour < quietEnd
+    }
+
+    /// Keeps the most important `dailyLimit` on each day, then puts them in time order.
+    static func limit(_ notes: [PlannedNotification], calendar: Calendar = .current) -> [PlannedNotification] {
+        let byDay = Dictionary(grouping: notes) { calendar.startOfDay(for: $0.date) }
+        return byDay.values.flatMap { day in
+            day.sorted { ($0.kind.priority, $0.date) < ($1.kind.priority, $1.date) }.prefix(dailyLimit)
+        }
+        .sorted { $0.date < $1.date }
+    }
+
+    private static func meals(_ inputs: NotificationInputs, days: [Date], calendar: Calendar) -> [PlannedNotification] {
+        days.flatMap { day -> [PlannedNotification] in
+            MealSlot.allCases.compactMap { slot in
+                guard let entry = PlanMoves.entry(inputs.plan, day: day, slot: slot, calendar: calendar),
+                      let recipe = entry.recipe, entry.cookedAt == nil,
+                      !(calendar.isDate(day, inSameDayAs: inputs.now) && inputs.loggedToday.contains(slot)),
+                      let at = mealTimes[slot], let date = time(on: day, at.hour, at.minute, calendar) else { return nil }
+                let canLog = recipe.nutritionPerServing != nil
+                let category: NotificationCategory = slot == .dinner && !recipe.isOutline ? .dinner : canLog ? .meal : .mealNoLog
+                let when = slot == .dinner ? "tonight" : "for \(slot.singular)"
+                return PlannedNotification(
+                    id: prefix + "meal." + key(day) + "." + slot.rawValue, kind: .meal, category: category, date: date,
+                    title: "\(slot.singular.capitalized): \(recipe.title)",
+                    body: "Planned \(when) and not logged yet.",
+                    info: ["entry": entry.id.uuidString, "slot": slot.rawValue])
+            }
+        }
+    }
+
+    /// The morning before: one notification a day, naming everything with that use-by date.
+    private static func useBy(_ pantry: [PantryItem], days: [Date], calendar: Calendar) -> [PlannedNotification] {
+        days.compactMap { day in
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day),
+                  let date = time(on: day, morning.hour, morning.minute, calendar) else { return nil }
+            let items = PantrySorting.sorted(pantry.filter { item in
+                !item.isStaple && item.useBy.map { calendar.isDate($0, inSameDayAs: next) } == true
+            })
+            guard !items.isEmpty else { return nil }
+            let names = items.prefix(4).map { $0.name.lowercased() }
+            let list = ListFormatter.localizedString(byJoining: names) + (items.count > 4 ? " and more" : "")
+            return PlannedNotification(
+                id: prefix + "useBy." + key(day), kind: .useBy, category: .useBy, date: date,
+                title: "Use by tomorrow", body: list.prefix(1).uppercased() + list.dropFirst() + ". Plan \(items.count == 1 ? "it" : "them") into a meal?")
+        }
+    }
+
+    private static func time(on day: Date, _ hour: Int, _ minute: Int, _ calendar: Calendar) -> Date? {
+        calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day)
+    }
+
+    private static func key(_ day: Date) -> String {
+        String(Int(day.timeIntervalSince1970))
+    }
+}

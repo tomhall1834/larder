@@ -4,14 +4,14 @@ import SwiftUI
 @main
 struct LarderApp: App {
     // Household data (pantry for now) lives in Core Data; see docs/decisions.md.
-    @State private var household = HouseholdStore()
+    @State private var household: HouseholdStore
     // Meal ideas last for the session, across tabs and fold/unfold.
     @State private var ideas = IdeasModel()
     @State private var reminders = ShoppingReminders()
     // Swaps carry on writing their recipe when the person changes tab (LARD-88).
     @State private var mealSwap = MealSwapModel()
     // Private to this person: goals and food logs (SwiftData), and Apple Health.
-    @State private var health = HealthModel()
+    @State private var health: HealthModel
     // Sends today's private glance to the person's own Watch (LA-5).
     @State private var watchLink = WatchLink()
     // The bar above the tab bar (LARD-135).
@@ -25,6 +25,12 @@ struct LarderApp: App {
         PrivateStore.seedUsualsIfAsked(in: privateStore)
         PrivateStore.seedTrainingIfAsked(in: privateStore)
         ClaudeSpendLedger.seedIfAsked()
+        let household = HouseholdStore()
+        let health = HealthModel()
+        _household = State(initialValue: household)
+        _health = State(initialValue: health)
+        // Before launch finishes, so a notification button pressed while the app was closed is handled (LARD-139).
+        LarderNotifications.shared.configure(household: household, container: privateStore, health: health)
     }
 
     var body: some Scene {
@@ -58,6 +64,9 @@ struct RootView: View {
     @Environment(MealSwapModel.self) private var mealSwap
     @Environment(QuickActions.self) private var quickActions
     @Environment(\.modelContext) private var privateContext
+    @Environment(HealthModel.self) private var health
+    @Environment(\.scenePhase) private var scenePhase
+    private let notifications = LarderNotifications.shared
     @AppStorage(Welcome.doneKey) private var welcomeDone = false
     @State private var showingWelcome = false
 
@@ -113,6 +122,21 @@ struct RootView: View {
         .task(id: store.plan.map(\.id) + store.pantry.map(\.id)) { _ = try? store.updateShoppingFromPlan() }
         .task { TrainingRecords.ensurePlan(context: privateContext) }
         .task { checkWelcome() }
+        // Notifications (LARD-139): planned again whenever the app comes and goes; Health writes
+        // that failed while locked are made on open; a tapped notification opens its tab.
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background: Task { await notifications.reschedule(includeWater: true) }
+            case .active:
+                Task {
+                    await HealthSync.flush(context: privateContext, health: health)
+                    await notifications.reschedule()
+                }
+            default: break
+            }
+        }
+        .onChange(of: notifications.destination) { _, _ in openDestination() }
+        .onAppear { openDestination() }
         .fullScreenCover(isPresented: $showingWelcome) {
             WelcomeView {
                 welcomeDone = true
@@ -126,6 +150,13 @@ struct RootView: View {
         } message: {
             Text(mealSwap.failure ?? "")
         }
+    }
+
+    private func openDestination() {
+        guard let destination = notifications.takeDestination() else { return }
+        if let mode = RootView.larderMode(for: destination.tab) { larderMode = mode.rawValue }
+        tab = RootView.tab(for: destination.tab)
+        if let action = destination.action { quickActions.send(action) }
     }
 
     /// First run (LARD-127). A phone with a larder or a goal already is set up, so it's marked done quietly.

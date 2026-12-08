@@ -10,6 +10,7 @@ struct SettingsView: View {
     private let spendLedger: ClaudeSpendLedger
     @Environment(\.dismiss) private var dismiss
     @State private var showingGoal = false
+    @State private var showingNotifications = false
     /// In the Settings tab (LARD-135) there's no Done button, and the title is on the band.
     private let isTab: Bool
 
@@ -28,6 +29,7 @@ struct SettingsView: View {
                 apiKeySection
                 spendSection
                 householdSection
+                notificationsSection
                 feelSection
                 dataSourcesSection
                 aboutSection
@@ -45,6 +47,14 @@ struct SettingsView: View {
             }
             .modifier(SettingsBand(isTab: isTab))
             .sheet(isPresented: $showingGoal) { GoalView() }
+            .sheet(isPresented: $showingNotifications) {
+                NavigationStack {
+                    NotificationSettingsView()
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) { Button("Done") { showingNotifications = false } }
+                        }
+                }
+            }
             .onQuickAction([.editGoal]) { _ in showingGoal = true }
         }
         .tint(.accent)
@@ -65,6 +75,7 @@ struct SettingsView: View {
         } footer: {
             Text("Goal weight, how fast, and the numbers your daily target comes from.")
         }
+        .listRowBackground(Color.surface)
     }
 
     // MARK: Claude API key
@@ -255,6 +266,30 @@ struct SettingsView: View {
             }
         } header: {
             Text("Data sources")
+        }
+        .listRowBackground(Color.surface)
+    }
+
+    // MARK: Notifications
+
+    /// LARD-139: each kind on or off, with quiet hours and the daily limit explained.
+    private var notificationsSection: some View {
+        Section {
+            Button { showingNotifications = true } label: {
+                HStack {
+                    Label("Notifications", systemImage: "bell")
+                        .foregroundStyle(.ink)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.dm(.footnote).weight(.semibold))
+                        .foregroundStyle(.muted)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+            }
+        } footer: {
+            Text("Nothing between 9 pm and 7 am, and no more than \(NotificationPlanner.dailyLimit) a day.")
         }
         .listRowBackground(Color.surface)
     }

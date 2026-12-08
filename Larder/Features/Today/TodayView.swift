@@ -118,8 +118,16 @@ private struct TodayDayView: View {
             }
             .titleBand("Today", subtitle: "\(day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "en_GB")))) · \(healthLine)")
             .toolbar(.hidden, for: .navigationBar)
-            .onQuickAction([.logFood, .snack]) { action in
-                if action == .logFood { showingLog = true } else { showingSnack = true }
+            .onQuickAction([.logFood, .snack, .cookedIt]) { action in
+                switch action {
+                case .logFood: showingLog = true
+                case .snack: showingSnack = true
+                default:
+                    // "Cooked it" on a dinner notification (LARD-139): tonight's recipe with the sheet open.
+                    if let entry = PlanMoves.entry(store.plan, day: .now, slot: .dinner), let recipe = entry.recipe {
+                        route = RecipeRoute(recipe: recipe, planEntry: entry.id, startCooking: true)
+                    }
+                }
             }
             .sheet(isPresented: $showingSnack) { LogFoodView(method: .search, meal: .snack) }
             .sheet(item: $loggingMeal) { meal in LogFoodView(method: .search, meal: meal) }

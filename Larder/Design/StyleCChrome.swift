@@ -51,6 +51,8 @@ enum QuickAction: String, Sendable {
     case startSession, rebuild
     /// Not in the bar: opens the goal in Settings, its one home (LARD-137).
     case editGoal
+    /// Not in the bar: tonight's dinner with Cooked it open, from a notification (LARD-139).
+    case cookedIt
 
     var title: String {
         switch self {
@@ -67,6 +69,7 @@ enum QuickAction: String, Sendable {
         case .startSession: "Start session"
         case .rebuild: "Rebuild"
         case .editGoal: "Your goal"
+        case .cookedIt: "Cooked it"
         }
     }
 
@@ -83,6 +86,7 @@ enum QuickAction: String, Sendable {
         case .startSession: "figure.run"
         case .rebuild: "arrow.triangle.2.circlepath"
         case .editGoal: "target"
+        case .cookedIt: "checkmark.circle"
         }
     }
 
@@ -101,6 +105,7 @@ enum QuickAction: String, Sendable {
         case .startSession: "Opens today's training session"
         case .rebuild: "Builds the training plan again"
         case .editGoal: "Opens your goal in Settings"
+        case .cookedIt: "Marks tonight's dinner cooked"
         }
     }
 }

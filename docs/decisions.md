@@ -355,3 +355,9 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - Recipes show staples (Claude's staple flag, or anything in the rack) in a "Check you have" group with Have it or Need it. One marked Have isn't asked about again until it's marked Low. Cooked it asks "Anything running low?" with the recipe's rack items as chips.
 - "Which of these do you keep?" is asked the first time the Spice rack chip opens with nothing in it, rather than in Welcome, because the household is already past onboarding.
 - Staples aren't sent to Claude in the pantry list: it assumes salt, oil and spices anyway.
+
+## 39. Notifications (LARD-139, 08/12/2026)
+- Five kinds, each switchable in Settings, Notifications: water behind pace (+250 ml, +500 ml), a planned meal not logged (Log it, Not today; dinner adds Cooked it), food to use up the morning before (Plan it), plan next week on Sunday at 17:00 (Plan my week), and the morning of a training session (Start). Water stays off until turned on, as before; the others are on once iOS permission is given.
+- All local notifications, planned by a pure `NotificationPlanner` for today and tomorrow, and planned again each time the app comes to the front or goes to the back. Nothing between 21:00 and 07:00; at most 5 a day, meals first, water last.
+- +250 ml, +500 ml and Log it run without opening the app. Cooked it, Plan it, Plan my week and Start open the app on the right tab. Plan it opens Plan my week, because planning needs the screen.
+- If Health refuses a write while the phone is locked, the entry is saved in the app and its Health write is retried once on the next open (`HealthSync`). Logging never depends on Health.
