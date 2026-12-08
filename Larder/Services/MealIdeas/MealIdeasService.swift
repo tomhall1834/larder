@@ -79,7 +79,8 @@ enum IdeasPrompt {
     static func pantryList(_ pantry: [PantryItem], now: Date = .now,
                            calendar: Calendar = .current) -> (text: String, ids: [String: UUID]) {
         var ids: [String: UUID] = [:]
-        let lines = PantrySorting.sorted(pantry).prefix(maxItems).enumerated().map { index, item in
+        // Staples are left out: Claude assumes salt, oil and spices anyway (LARD-140).
+        let lines = PantrySorting.sorted(pantry.filter { !$0.isStaple }).prefix(maxItems).enumerated().map { index, item in
             let key = "p\(index + 1)"
             ids[key] = item.id
             var line = "[\(key)] \(item.name), \(item.quantityText), \(item.location.title.lowercased())"

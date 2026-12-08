@@ -16,6 +16,8 @@ struct CookedItSheet: View {
         var logIt: Bool
         /// How many servings the person ate.
         var portions: Double = 1
+        /// Staples the person said are running low (LARD-140).
+        var low: [PantryItem] = []
     }
 
     let when: When
@@ -29,12 +31,16 @@ struct CookedItSheet: View {
     /// On unless the person turns it off (LARD-86): what you cook and eat counts for the day.
     @AppStorage(CookedItSheet.logKey) private var logIt = true
     @State private var portions = 1.0
+    /// The spice rack items the recipe used: "Anything running low?" (LARD-140). Never deducted.
+    let staples: [PantryItem]
+    @State private var low: Set<PantryItem.ID> = []
     static let logKey = "cooked.logIt"
     @Environment(\.dismiss) private var dismiss
 
     init(changes: [PantryChange], when: When = .planned(.now), kcalPerServing: Int? = nil,
-         onConfirm: @escaping (Confirmation) -> Void) {
+         staples: [PantryItem] = [], onConfirm: @escaping (Confirmation) -> Void) {
         _changes = State(initialValue: changes)
+        self.staples = staples
         self.when = when
         self.kcalPerServing = kcalPerServing
         self.onConfirm = onConfirm
@@ -98,6 +104,24 @@ struct CookedItSheet: View {
                     }
                     .listRowBackground(Color.surface)
                 }
+
+                if !staples.isEmpty {
+                    Section {
+                        FlowLayout(spacing: 8) {
+                            ForEach(staples) { item in lowChip(item) }
+                        }
+                        .padding(.vertical, 4)
+                    } header: {
+                        Text("Anything running low?")
+                            .font(.dm(.subheadline).weight(.semibold))
+                            .foregroundStyle(.ink)
+                            .textCase(nil)
+                    } footer: {
+                        Text("Tap any that are getting low. Staples are never taken off by amount.")
+                            .foregroundStyle(.muted)
+                    }
+                    .listRowBackground(Color.surface)
+                }
             }
             .scrollContentBackground(.hidden)
             .background(Color.bg)
@@ -109,7 +133,8 @@ struct CookedItSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(changes.isEmpty ? "Mark cooked" : "Update larder") {
-                        onConfirm(Confirmation(changes: changes, date: date, logIt: canLog && logIt, portions: portions))
+                        onConfirm(Confirmation(changes: changes, date: date, logIt: canLog && logIt, portions: portions,
+                                               low: staples.filter { low.contains($0.id) }))
                         dismiss()
                     }
                     .fontWeight(.semibold)
@@ -118,6 +143,27 @@ struct CookedItSheet: View {
         }
         .tint(.accent)
         .presentationDetents([.medium, .large])
+    }
+
+    private func lowChip(_ item: PantryItem) -> some View {
+        let on = low.contains(item.id)
+        return Button {
+            if on { low.remove(item.id) } else { low.insert(item.id) }
+            Feedback.play(.tap)
+        } label: {
+            Label(item.name, systemImage: on ? "checkmark" : "plus")
+                .font(.dm(.subheadline).weight(.semibold))
+                .foregroundStyle(on ? Color.warntext : Color.ink)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 36)
+                .background(on ? Color.warntint : Color.surface, in: .capsule)
+                .overlay(Capsule().strokeBorder(on ? Color.warntext : Color.linestrong, lineWidth: StyleC.border))
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(item.name) running low")
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 }
 

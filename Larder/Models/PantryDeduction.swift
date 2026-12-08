@@ -142,7 +142,8 @@ enum PantryDeduction {
         var used: [UUID: (item: PantryItem, amount: Double?, texts: [String], comparable: Bool)] = [:]
 
         for ingredient in ingredients {
-            guard case .have(let item) = RecipeMatching.status(of: ingredient, in: pantry) else { continue }
+            // Staples are tracked by status, never by quantity (LARD-140).
+            guard case .have(let item) = RecipeMatching.status(of: ingredient, in: pantry), !item.isStaple else { continue }
             let text = usedText(ingredient)
             let converted = ingredient.quantity.flatMap { PantryUnits.convert($0, from: ingredient.unit, to: item.unit) }
             if var entry = used[item.id] {

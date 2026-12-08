@@ -214,6 +214,7 @@ struct LarderTab: View {
 
     private var current: LarderMode { LarderMode(rawValue: mode) ?? .larder }
     private var toBuy: Int { store.shopping.filter(\.isActive).count }
+    private var food: Int { store.pantry.filter { !$0.isStaple }.count }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -230,7 +231,7 @@ struct LarderTab: View {
         }
         .background(Color.bg)
         .titleBand("Larder", subtitle: current == .larder
-            ? "\(store.pantry.count) thing\(store.pantry.count == 1 ? "" : "s") in"
+            ? "\(food) thing\(food == 1 ? "" : "s") in"
             : "Shopping list · \(toBuy) to buy")
     }
 }

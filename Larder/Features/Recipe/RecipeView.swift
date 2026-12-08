@@ -101,7 +101,8 @@ struct RecipeView: View {
         .sheet(item: $cooking) { item in
             CookedItSheet(changes: item.changes,
                           when: entry.map { .planned($0.day) } ?? .pick,
-                          kcalPerServing: recipe.kcalPerServing) { confirmed in
+                          kcalPerServing: recipe.kcalPerServing,
+                          staples: SpiceRack.used(ingredients, pantry: store.pantry)) { confirmed in
                 cooked(confirmed)
             }
         }
@@ -127,6 +128,8 @@ struct RecipeView: View {
             message = "Your larder wasn't changed. Please try again."
             return
         }
+        // Staples marked low in the sheet (LARD-140); they aren't part of the undo.
+        for item in confirmed.low where item.staple == .have { try? store.setStaple(item.name, .low) }
         Feedback.play(.cooked)
         celebrate += 1
         saveAsUsual(recipe)
@@ -300,15 +303,34 @@ struct RecipeView: View {
     }
 
     private var ingredientList: some View {
-        VStack(spacing: 0) {
-            ForEach(ingredients) { ingredient in
+        let checks = SpiceRack.checks(ingredients, pantry: store.pantry)
+        let staples = Set(checks.map(\.ingredient.id))
+        let main = ingredients.filter { !staples.contains($0.id) }
+        return VStack(spacing: 0) {
+            ForEach(main) { ingredient in
                 let status = RecipeMatching.status(of: ingredient, in: store.pantry)
                 IngredientRow(ingredient: ingredient, status: status,
                               gotIt: { gotIt(ingredient) },
                               similar: status == .buy ? GotIt.similar(ingredient.name, in: store.pantry) : [],
                               useInstead: { useInstead(ingredient, item: $0) })
-                if ingredient.id != ingredients.last?.id {
+                if ingredient.id != main.last?.id {
                     Divider().overlay(Color.linesoft)
+                }
+            }
+            if !checks.isEmpty {
+                // Staples (LARD-140): Have it or Need it, no amounts. Ones marked Have aren't asked again.
+                Text("CHECK YOU HAVE")
+                    .font(.dm(.caption).weight(.bold))
+                    .foregroundStyle(.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, main.isEmpty ? 10 : 14)
+                    .padding(.bottom, 4)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(checks) { check in
+                    StapleCheckRow(check: check) { status in setStaple(check, status) }
+                    if check.id != checks.last?.id {
+                        Divider().overlay(Color.linesoft)
+                    }
                 }
             }
         }
@@ -456,6 +478,16 @@ extension RecipeView {
     }
 
     /// "Got it" (LARD-97): it was bought and never scanned, so it goes in the larder now.
+    fileprivate func setStaple(_ check: SpiceRack.Check, _ status: StapleStatus) {
+        do {
+            try withLarderAnimation { try store.setStaple(check.item?.name ?? check.ingredient.name, status) }
+            Feedback.play(.tick)
+            if status == .out { message = "\(check.item?.name ?? check.ingredient.name) is on the shopping list." }
+        } catch {
+            Feedback.play(.error)
+        }
+    }
+
     fileprivate func gotIt(_ ingredient: Ingredient) {
         let item = GotIt.pantryItem(ingredient.name, recipe: Recipe(title: recipe.title, servings: servings,
                                                                      ingredients: [ingredient], method: []))
@@ -509,6 +541,65 @@ extension RecipeView {
 private struct CookingSheetItem: Identifiable {
     let id = UUID()
     let changes: [PantryChange]
+}
+
+/// A staple in "Check you have": Have it or Need it (LARD-140).
+private struct StapleCheckRow: View {
+    let check: SpiceRack.Check
+    var set: (StapleStatus) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { name; Spacer(minLength: 6); actions }
+            VStack(alignment: .leading, spacing: 4) { name; actions }
+        }
+        .frame(minHeight: 40)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var name: some View {
+        Text(check.ingredient.displayText)
+            .font(.dm(.subheadline))
+            .foregroundStyle(.ink)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        if check.isSettled {
+            Label("Have", systemImage: "checkmark")
+                .font(.dm(.caption).weight(.semibold))
+                .foregroundStyle(.accenttext)
+        } else {
+            HStack(spacing: 6) {
+                if check.item?.staple == .out {
+                    Text("On the list")
+                        .font(.dm(.caption).weight(.semibold))
+                        .foregroundStyle(.dangertext)
+                } else {
+                    button("Need it", status: .out)
+                }
+                button("Have it", status: .have)
+            }
+        }
+    }
+
+    private func button(_ title: String, status: StapleStatus) -> some View {
+        Button { set(status) } label: {
+            Text(title)
+                .font(.dm(.caption).weight(.heavy))
+                .foregroundStyle(.accenttext)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 10)
+                .frame(minHeight: 30)
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentline, lineWidth: StyleC.border))
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(check.ingredient.name): \(title)")
+    }
 }
 
 private struct IngredientRow: View {

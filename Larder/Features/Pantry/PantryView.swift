@@ -30,6 +30,10 @@ struct PantryView: View {
     /// "Use soon" (LARD-90): only things to use in the next 3 days, wherever they are.
     private var soonOnly: Bool { filterRaw == "soon" }
     private var soonItems: [PantryItem] { PantrySorting.useSoon(store.pantry) }
+    /// The Spice rack chip (LARD-140): staples by status.
+    private var rackOnly: Bool { filterRaw == "rack" }
+    /// Everything but the spice rack.
+    private var food: [PantryItem] { store.pantry.filter { !$0.isStaple } }
     private var groups: [PantryGroup] {
         PantrySorting.groups(soonOnly ? soonItems : store.pantry, location: filter, search: search)
     }
@@ -41,7 +45,7 @@ struct PantryView: View {
             // The title band above shows "Larder"; the bar keeps search and Select.
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search \(store.pantry.count) items")
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search \(food.count) items")
             .navigationDestination(isPresented: $showingIdeas) { IdeasView() }
             .onQuickAction([.scan, .addItem, .cook]) { action in
                 switch action {
@@ -57,7 +61,7 @@ struct PantryView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(spacing: 0) {
                     filterChips
-                    if !hintSeen, !store.pantry.isEmpty, !selecting { useHint }
+                    if !hintSeen, !food.isEmpty, !selecting, !rackOnly { useHint }
                 }
                 .background(Color.bg)
             }
@@ -115,7 +119,9 @@ struct PantryView: View {
     private var content: some View {
         if let error = store.loadError {
             ContentUnavailableView("Larder unavailable", systemImage: "exclamationmark.triangle", description: Text(error))
-        } else if store.pantry.isEmpty {
+        } else if rackOnly {
+            SpiceRackView()
+        } else if food.isEmpty {
             emptyState
         } else if groups.isEmpty {
             ContentUnavailableView.search(text: search)
@@ -167,14 +173,24 @@ struct PantryView: View {
                     chip("Use soon", count: soonItems.count, selected: soonOnly, urgent: true) { filterRaw = "soon" }
                 }
                 ForEach(StorageLocation.allCases) { location in
-                    chip(location.title, count: store.pantry.filter { $0.location == location }.count,
+                    chip(location.title, count: food.filter { $0.location == location }.count,
                          selected: filter == location) { filterRaw = location.rawValue }
+                }
+                chip("Spice rack", count: rackAttention, selected: rackOnly, urgent: rackAttention != nil) {
+                    filterRaw = "rack"
+                    selecting = false
                 }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 6)
         }
         .background(Color.bg)
+    }
+
+    /// Staples marked Low or Out, shown on the chip; nil when there are none.
+    private var rackAttention: Int? {
+        let count = store.staples.filter { $0.staple != .have }.count
+        return count == 0 ? nil : count
     }
 
     private func chip(_ title: String, count: Int?, selected: Bool, urgent: Bool = false,
@@ -195,7 +211,7 @@ struct PantryView: View {
 
     private var selectButton: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            if !store.pantry.isEmpty {
+            if !food.isEmpty, !rackOnly {
                 Button(selecting ? "Done" : "Select") {
                     withAnimation {
                         selecting.toggle()

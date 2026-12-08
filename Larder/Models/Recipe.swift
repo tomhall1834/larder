@@ -131,13 +131,15 @@ enum RecipeMatching {
     }
 
     static func match(_ ingredient: Ingredient, in pantry: [PantryItem]) -> PantryItem? {
-        if let id = ingredient.pantryID, let item = pantry.first(where: { $0.id == id }) { return item }
+        if let id = ingredient.pantryID, let item = pantry.first(where: { $0.id == id }), item.staple != .out { return item }
         return candidates(ingredient, in: pantry).first
     }
 
     /// Every pantry item this ingredient could be, to use first at the front.
     static func candidates(_ ingredient: Ingredient, in pantry: [PantryItem]) -> [PantryItem] {
         let key = normalised(ingredient.name)
+        // A staple marked Out isn't in the kitchen (LARD-140).
+        let pantry = pantry.filter { $0.staple != .out }
         let byName = key.isEmpty ? [] : pantry.filter { item in
             let name = normalised(item.name)
             return !name.isEmpty && (name == key || containsWord(name, key) || containsWord(key, name))

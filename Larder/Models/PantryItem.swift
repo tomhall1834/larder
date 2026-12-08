@@ -53,6 +53,21 @@ enum PantrySource: String, Codable, CaseIterable, Sendable {
     case scan, barcode, manual, shopping, batch
 }
 
+/// Where a staple stands (LARD-140). Staples are never deducted when you cook.
+enum StapleStatus: String, Codable, CaseIterable, Identifiable, Sendable {
+    case have, low, out
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .have: "Have"
+        case .low: "Low"
+        case .out: "Out"
+        }
+    }
+}
+
 /// A pantry item as the app sees it: a plain value, safe to pass between actors.
 /// Stored as a `PantryItemEntity` in the household Core Data store (see docs/decisions.md).
 struct PantryItem: Identifiable, Hashable, Codable, Sendable {
@@ -65,6 +80,10 @@ struct PantryItem: Identifiable, Hashable, Codable, Sendable {
     var source: PantrySource = .manual
     var addedAt: Date = .now
     var barcode: String?
+    /// Set for spice-rack staples (LARD-140): tracked by status, never by quantity.
+    var staple: StapleStatus?
+
+    var isStaple: Bool { staple != nil }
 
     /// "6", "900 g", "2 packs", "1.5 l".
     var quantityText: String {
@@ -79,6 +98,15 @@ struct PantryItem: Identifiable, Hashable, Codable, Sendable {
 }
 
 extension PantryItem {
+    /// A spice rack for previews and the simulator fixtures (LARD-140).
+    static let stapleSamples: [PantryItem] = [
+        PantryItem(name: "Salt", location: .cupboard, staple: .have),
+        PantryItem(name: "Black pepper", location: .cupboard, staple: .have),
+        PantryItem(name: "Olive oil", location: .cupboard, staple: .low),
+        PantryItem(name: "Ground cumin", location: .cupboard, staple: .out),
+        PantryItem(name: "Dried oregano", location: .cupboard, staple: .have),
+    ]
+
     static let samples: [PantryItem] = {
         let day: TimeInterval = 86_400
         let now = Date.now

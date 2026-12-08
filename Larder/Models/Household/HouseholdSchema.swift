@@ -18,7 +18,9 @@ enum HouseholdSchema {
     ///   from Claude and the titles taken out. The bundled recipes themselves aren't stored.
     /// - 6: `Batch` (prep and bake, Tommy 07/12): a recipe made in bulk on a day, going to the fridge,
     ///   freezer or cupboard once made. Linked to Household and Recipe, like PlanEntry.
-    static let currentVersion = 6
+    /// - 7: `PantryItem.staple` (LARD-140): "have", "low" or "out" for salt, oils, herbs and spices,
+    ///   tracked by status rather than quantity. Nil for everything else.
+    static let currentVersion = 7
 
     nonisolated(unsafe) static let model: NSManagedObjectModel = makeModel(version: currentVersion)
 
@@ -55,6 +57,9 @@ enum HouseholdSchema {
             attribute("addedAt", .dateAttributeType),
             attribute("barcode", .stringAttributeType),
         ]
+        if version >= 7 {
+            item.properties.append(attribute("staple", .stringAttributeType))
+        }
 
         let recipe = NSEntityDescription()
         recipe.name = "Recipe"
@@ -239,6 +244,7 @@ final class PantryItemEntity: NSManagedObject {
     @NSManaged var source: String?
     @NSManaged var addedAt: Date?
     @NSManaged var barcode: String?
+    @NSManaged var staple: String?
     @NSManaged var household: HouseholdEntity?
 
     var value: PantryItem {
@@ -250,7 +256,8 @@ final class PantryItemEntity: NSManagedObject {
                    useBy: useBy,
                    source: source.flatMap(PantrySource.init(rawValue:)) ?? .manual,
                    addedAt: addedAt ?? .distantPast,
-                   barcode: barcode)
+                   barcode: barcode,
+                   staple: staple.flatMap(StapleStatus.init(rawValue:)))
     }
 
     func apply(_ item: PantryItem) {
@@ -263,6 +270,7 @@ final class PantryItemEntity: NSManagedObject {
         source = item.source.rawValue
         addedAt = item.addedAt
         barcode = item.barcode
+        if staple != item.staple?.rawValue { staple = item.staple?.rawValue }
     }
 }
 

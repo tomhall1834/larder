@@ -53,7 +53,7 @@ enum PantrySorting {
                         calendar: Calendar = .current) -> [PantryItem] {
         let today = calendar.startOfDay(for: now)
         guard let limit = calendar.date(byAdding: .day, value: days + 1, to: today) else { return [] }
-        return sorted(items.filter { item in item.useBy.map { $0 < limit } ?? false })
+        return sorted(items.filter { item in !item.isStaple && (item.useBy.map { $0 < limit } ?? false) })
     }
 
     /// Groups in fixed order (fridge, freezer, cupboard), skipping empty locations.
@@ -62,8 +62,9 @@ enum PantrySorting {
                        location: StorageLocation? = nil,
                        search: String = "") -> [PantryGroup] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Staples live in the spice rack, not the fridge, freezer and cupboard lists (LARD-140).
         let filtered = items.filter { item in
-            (location == nil || item.location == location)
+            !item.isStaple && (location == nil || item.location == location)
                 && (query.isEmpty || item.name.localizedStandardContains(query))
         }
         return StorageLocation.allCases.compactMap { loc in

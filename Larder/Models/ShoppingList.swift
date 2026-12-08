@@ -2,7 +2,8 @@ import Foundation
 
 /// Rough supermarket sections, matching the design's FRESH / CHILLED / CUPBOARD headings.
 enum ShoppingAisle: String, Codable, CaseIterable, Identifiable, Sendable {
-    case fresh, chilled, frozen, cupboard, other
+    /// `staples`: spice-rack staples marked Out (LARD-140). Older app versions read it as Other.
+    case fresh, chilled, frozen, cupboard, staples, other
 
     var id: Self { self }
 
@@ -12,6 +13,7 @@ enum ShoppingAisle: String, Codable, CaseIterable, Identifiable, Sendable {
         case .chilled: "Chilled"
         case .frozen: "Frozen"
         case .cupboard: "Cupboard"
+        case .staples: "Staples"
         case .other: "Other"
         }
     }
@@ -21,7 +23,7 @@ enum ShoppingAisle: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .fresh, .chilled: .fridge
         case .frozen: .freezer
-        case .cupboard, .other: .cupboard
+        case .cupboard, .staples, .other: .cupboard
         }
     }
 
@@ -149,6 +151,9 @@ enum ShoppingPlanner {
         }
         var order: [String] = []
         var gathered: [String: Gathered] = [:]
+        // Staples that have run out go on the list under Staples; a recipe that uses one doesn't
+        // add it a second time (LARD-140).
+        let outStaples = pantry.filter { $0.staple == .out }
 
         let upcoming = entries
             .filter { $0.cookedAt == nil && $0.day >= start && $0.day < end }
@@ -157,7 +162,7 @@ enum ShoppingPlanner {
             guard let recipe = entry.recipe else { continue }
             for ingredient in recipe.ingredients where !ingredient.isStaple {
                 let key = RecipeMatching.normalised(ingredient.name)
-                guard !key.isEmpty else { continue }
+                guard !key.isEmpty, RecipeMatching.candidates(ingredient, in: outStaples).isEmpty else { continue }
                 if var existing = gathered[key] {
                     existing.ingredients.append(ingredient)
                     if !existing.reasons.contains(where: { calendar.isDate($0.day, inSameDayAs: entry.day) }) {
@@ -214,6 +219,10 @@ enum ShoppingPlanner {
                 needs.append(ShoppingNeed(name: item.name, quantity: roundUp(shortfall, unit: item.unit),
                                           unit: item.unit, aisle: aisle, note: note + " · you have some"))
             }
+        }
+        for staple in outStaples.sorted(by: { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
+        where !needs.contains(where: { $0.key == RecipeMatching.normalised(staple.name) }) {
+            needs.append(ShoppingNeed(name: staple.name, quantity: nil, unit: "", aisle: .staples, note: "Run out"))
         }
         return ShoppingPlanResult(needs: needs, covered: covered)
     }

@@ -566,6 +566,14 @@ final class HouseholdStore {
         let item = entity.value
         if bought {
             guard !item.isBought else { return }
+            // A staple bought goes back to Have in the spice rack, not in as a new item (LARD-140).
+            if let staple = stapleEntity(named: item.name) {
+                staple.staple = StapleStatus.have.rawValue
+                entity.boughtAt = now
+                entity.pantryItemID = staple.id
+                try save()
+                return
+            }
             let pantryItem = item.pantryItem(now: now)
             let household = currentHousehold()
             let pantryEntity: PantryItemEntity = insert("PantryItem", in: household)
@@ -576,10 +584,58 @@ final class HouseholdStore {
         } else {
             guard item.isBought else { return }
             if let pantryID = item.pantryItemID, let pantryEntity = self.entity(for: pantryID) {
-                context.delete(pantryEntity)
+                if pantryEntity.staple != nil { pantryEntity.staple = StapleStatus.out.rawValue }
+                else { context.delete(pantryEntity) }
             }
             entity.boughtAt = nil
             entity.pantryItemID = nil
+        }
+        try save()
+    }
+
+    // MARK: Spice rack (LARD-140)
+
+    /// Staples in the spice rack, by name.
+    var staples: [PantryItem] {
+        pantry.filter(\.isStaple).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// The rack's item with this name, if there is one.
+    func staple(named name: String) -> PantryItem? {
+        let key = RecipeMatching.normalised(name)
+        return staples.first { RecipeMatching.normalised($0.name) == key }
+    }
+
+    private func stapleEntity(named name: String) -> PantryItemEntity? {
+        staple(named: name).flatMap { entity(for: $0.id) }
+    }
+
+    /// Sets a staple's status, adding it to the rack if it isn't there. Out puts it on the shopping list.
+    func setStaple(_ name: String, _ status: StapleStatus, now: Date = .now) throws {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if let entity = stapleEntity(named: trimmed) {
+            guard entity.staple != status.rawValue else { return }
+            entity.staple = status.rawValue
+        } else {
+            let household = currentHousehold()
+            let entity: PantryItemEntity = insert("PantryItem", in: household)
+            entity.apply(PantryItem(name: trimmed, location: .cupboard, source: .manual, addedAt: now, staple: status))
+            entity.household = household
+        }
+        try save()
+        reload()
+        _ = try updateShoppingFromPlan(now: now)
+    }
+
+    /// The first-time "Which of these do you keep?": each one goes in the rack as Have.
+    func addStaples(_ names: [String], now: Date = .now) throws {
+        let household = currentHousehold()
+        var seen = Set(staples.map { RecipeMatching.normalised($0.name) })
+        for name in names where seen.insert(RecipeMatching.normalised(name)).inserted {
+            let entity: PantryItemEntity = insert("PantryItem", in: household)
+            entity.apply(PantryItem(name: name, location: .cupboard, source: .manual, addedAt: now, staple: .have))
+            entity.household = household
         }
         try save()
     }
