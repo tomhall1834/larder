@@ -44,7 +44,7 @@ enum BackdatedCooking {
         let entry = FoodLogEntry(name: String(recipe.title.prefix(80)), kcal: eaten.roundedKcal,
                                  proteinG: eaten.protein, carbsG: eaten.carbs, fatG: eaten.fat,
                                  meal: slot.mealType.rawValue,
-                                 source: "Cooked it", loggedAt: date)
+                                 source: "Recipe", loggedAt: date)
         entry.amount = portions == 1 ? "1 portion" : "\(portions.formatted()) portions"
         return entry
     }

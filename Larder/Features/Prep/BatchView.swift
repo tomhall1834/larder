@@ -332,7 +332,7 @@ struct PlanBatchMealSheet: View {
                     if let current, current.cookedAt == nil {
                         Text("Replaces \(current.title).")
                     } else {
-                        Text("\(item.quantityText) in the \(item.location.title.lowercased()). Cooked it takes the portions out.")
+                        Text("\(item.quantityText) in the \(item.location.title.lowercased()). Log it takes the portions out.")
                     }
                 }
             }

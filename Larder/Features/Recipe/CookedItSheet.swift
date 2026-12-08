@@ -125,14 +125,14 @@ struct CookedItSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Color.bg)
-            .navigationTitle("Cooked it")
+            .navigationTitle("Log it")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(changes.isEmpty ? "Mark cooked" : "Update larder") {
+                    Button("Log it") {
                         onConfirm(Confirmation(changes: changes, date: date, logIt: canLog && logIt, portions: portions,
                                                low: staples.filter { low.contains($0.id) }))
                         dismiss()
@@ -174,7 +174,7 @@ struct ChangeRow: View {
 
     var body: some View {
         Menu {
-            Picker("After cooking", selection: $change.action) {
+            Picker("What's left", selection: $change.action) {
                 ForEach(change.options, id: \.action) { option in
                     Text(option.label).tag(option.action)
                 }
@@ -210,7 +210,7 @@ struct ChangeRow: View {
             .frame(minHeight: 46)
             .contentShape(.rect)
         }
-        .accessibilityHint("Choose what's left after cooking")
+        .accessibilityHint("Choose what's left afterwards")
         .alert("How much \(change.item.name.lowercased()) is left?", isPresented: $typing) {
             TextField(change.item.unit.rawValue, text: $typed).keyboardType(.decimalPad)
             Button("Save") {
@@ -232,7 +232,7 @@ struct ChangeRow: View {
     }
 
     private var detail: String {
-        let had = "You had \(change.item.quantityText), recipe used \(change.usedText)"
+        let had = "You had \(change.item.quantityText), this uses \(change.usedText)"
         return change.needsCheck && change.action == .keep ? had + ". Check this one." : had
     }
 
@@ -263,17 +263,17 @@ struct ChangeRow: View {
     private func amount(_ quantity: Double) -> String { change.text(quantity) }
 }
 
-#Preview("Cooked it · light") {
+#Preview("Log it · light") {
     CookedItSheet(changes: PantryDeduction.changes(for: Recipe.samples[0].ingredients, pantry: PantryItem.samples)) { _ in }
         .preferredColorScheme(.light)
 }
 
-#Preview("Cooked it · dark") {
+#Preview("Log it · dark") {
     CookedItSheet(changes: PantryDeduction.changes(for: Recipe.samples[0].ingredients, pantry: PantryItem.samples)) { _ in }
         .preferredColorScheme(.dark)
 }
 
-#Preview("Cooked it · unplanned, earlier day · dark") {
+#Preview("Log it · unplanned, earlier day · dark") {
     CookedItSheet(changes: PantryDeduction.changes(for: Recipe.samples[0].ingredients, pantry: PantryItem.samples),
                   when: .pick, kcalPerServing: 650) { _ in }
         .preferredColorScheme(.dark)

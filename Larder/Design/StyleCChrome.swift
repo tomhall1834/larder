@@ -69,7 +69,7 @@ enum QuickAction: String, Sendable {
         case .startSession: "Start session"
         case .rebuild: "Rebuild"
         case .editGoal: "Your goal"
-        case .cookedIt: "Cooked it"
+        case .cookedIt: "Log it"
         }
     }
 

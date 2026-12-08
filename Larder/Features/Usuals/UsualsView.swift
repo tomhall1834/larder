@@ -5,6 +5,7 @@ import SwiftUI
 /// Unfolded, the groups sit in two columns.
 struct UsualsView: View {
     @Environment(HealthModel.self) private var health
+    @Environment(HouseholdStore.self) private var store
     @Environment(\.modelContext) private var context
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Query private var usuals: [Usual]
@@ -247,7 +248,8 @@ struct UsualsView: View {
     private func log(_ usual: Usual) {
         do throws(UsualLogging.Failure) {
             try UsualLogging.log(usual, meal: meal, context: context, health: health)
-            let message = "Logged \(usual.name) as \(meal.rawValue)"
+            let larder = UsualLogging.takeFromLarder(usual, store: store)
+            let message = "Logged \(usual.name) as \(meal.rawValue)" + (larder.isEmpty ? "" : ", larder updated")
             logged = message
             Task {
                 try? await Task.sleep(for: .seconds(2))
@@ -268,6 +270,7 @@ struct UsualsView: View {
 #Preview("Usuals · light") {
     NavigationStack { UsualsView(meal: .lunch) }
         .environment(HealthModel.preview())
+        .environment(HouseholdStore.preview())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.light)
 }
@@ -275,6 +278,7 @@ struct UsualsView: View {
 #Preview("Usuals · dark") {
     NavigationStack { UsualsView(meal: .lunch) }
         .environment(HealthModel.preview())
+        .environment(HouseholdStore.preview())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
 }
@@ -282,5 +286,6 @@ struct UsualsView: View {
 #Preview("Usuals · empty") {
     NavigationStack { UsualsView() }
         .environment(HealthModel.preview())
+        .environment(HouseholdStore.preview())
         .modelContainer(PrivateStore.preview(withUsuals: false))
 }

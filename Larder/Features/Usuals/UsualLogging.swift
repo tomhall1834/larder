@@ -23,6 +23,16 @@ enum UsualLogging {
         }
         return entries
     }
+
+    /// Takes what a usual used out of the larder, where the amounts compare (a 150 g pot from a
+    /// 500 g tub). Returns the items as they were, for Undo. Nothing changes if nothing matches.
+    @discardableResult
+    static func takeFromLarder(_ usual: Usual, store: HouseholdStore) -> [PantryItem] {
+        let changes = LoggedFoodLarder.changes(for: LoggedFoodLarder.items(usual), pantry: store.pantry)
+            .filter { !$0.needsCheck && $0.action != .keep }
+        guard !changes.isEmpty, (try? store.cooked(changes: changes, planEntry: nil)) != nil else { return [] }
+        return changes.map(\.item)
+    }
 }
 
 /// A rounded "Name  kcal" chip, as in the Log food design.

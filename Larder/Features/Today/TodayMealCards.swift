@@ -4,9 +4,10 @@ import SwiftUI
 enum MealCardAction: Equatable {
     /// Something's logged for this meal.
     case logged
-    /// Tonight's planned dinner, not cooked yet.
+    /// A planned meal not logged yet: "Log it" opens the recipe's sheet, which logs it and
+    /// updates the larder (Tommy, 08/12: always "Log it", never "Cooked it").
     case cookedIt
-    /// A planned meal to log in one tap.
+    /// A planned meal already taken out of the larder: logs in one tap.
     case logIt
     /// Nothing planned or logged: open Log food for this meal.
     case log
@@ -14,7 +15,7 @@ enum MealCardAction: Equatable {
     static func choose(slot: MealSlot, entry: PlanEntry?, loggedCount: Int) -> MealCardAction {
         if loggedCount > 0 { return .logged }
         guard let entry, let recipe = entry.recipe, !recipe.isOutline else { return .log }
-        if slot == .dinner, entry.cookedAt == nil { return .cookedIt }
+        if entry.cookedAt == nil { return .cookedIt }
         return recipe.nutritionPerServing == nil ? .log : .logIt
     }
 }
@@ -114,8 +115,7 @@ struct TodayMealCards: View {
     private func actionName(_ action: MealCardAction) -> String {
         switch action {
         case .logged: "Log more"
-        case .cookedIt: "Cooked it"
-        case .logIt: "Log it"
+        case .cookedIt, .logIt: "Log it"
         case .log: "Log"
         }
     }
@@ -139,7 +139,7 @@ struct TodayMealCards: View {
         }
         guard let entry, let recipe = entry.recipe else { return "Tap to plan, or log what you had" }
         if recipe.isOutline { return writing.contains(recipe.id) ? "Writing the recipe…" : recipe.timeAndKcal }
-        if entry.cookedAt != nil { return "Cooked" }
+        if entry.cookedAt != nil { return "Larder updated" }
         return recipe.minutes.map { "\($0) min" }
     }
 

@@ -123,8 +123,10 @@ private struct TodayDayView: View {
                 case .logFood: showingLog = true
                 case .snack: showingSnack = true
                 default:
-                    // "Cooked it" on a dinner notification (LARD-139): tonight's recipe with the sheet open.
-                    if let entry = PlanMoves.entry(store.plan, day: .now, slot: .dinner), let recipe = entry.recipe {
+                    // "Log it" on a meal notification (LARD-139): that meal's recipe with the sheet open.
+                    let id = LarderNotifications.shared.takeLogEntry()
+                    if let entry = store.plan.first(where: { $0.id == id }) ?? PlanMoves.entry(store.plan, day: .now, slot: .dinner),
+                       let recipe = entry.recipe {
                         route = RecipeRoute(recipe: recipe, planEntry: entry.id, startCooking: true)
                     }
                 }
@@ -342,7 +344,7 @@ private struct TodayDayView: View {
 
     // MARK: Meals
 
-    /// Breakfast, lunch and dinner as cards, with Log it or Cooked it (LARD-138).
+    /// Breakfast, lunch and dinner as cards, each with Log it (LARD-138).
     private var mealCards: some View {
         let today = day
         let entries = Dictionary(uniqueKeysWithValues: MealSlot.allCases.compactMap { slot in

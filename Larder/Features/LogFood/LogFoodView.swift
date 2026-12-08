@@ -22,6 +22,8 @@ struct LogFoodView: View {
     @State private var showingCamera = false
     @State private var saveError: String?
     @State private var saveAsUsual = false
+    /// What this takes out of the larder, if it's in there (Tommy, 08/12).
+    @State private var larderChanges: [PantryChange] = []
     @Query private var usuals: [Usual]
     @FocusState private var focus: Field?
 
@@ -50,6 +52,7 @@ struct LogFoodView: View {
                                 VStack(alignment: .leading, spacing: 16) {
                                     basketList
                                     result
+                                    larderSection
                                     if model.draft != nil || !model.basket.isEmpty { saveToggle }
                                     if showsAccuracyNote { accuracyNote }
                                 }
@@ -62,6 +65,7 @@ struct LogFoodView: View {
                             basketList
                             if model.draft == nil { panel }
                             result
+                            larderSection
                             if model.draft != nil || !model.basket.isEmpty { saveToggle }
                             if showsAccuracyNote { accuracyNote }
                         }
@@ -103,6 +107,7 @@ struct LogFoodView: View {
             case nil: break
             }
         }
+        .onChange(of: model.items, initial: true) { refreshLarder() }
         .onChange(of: pickedPhoto) { _, item in
             guard let item else { return }
             Task {
@@ -151,6 +156,46 @@ struct LogFoodView: View {
                         UsualChip(usual: usual) { log(usual) }
                     }
                 }
+            }
+        }
+    }
+
+    // MARK: Larder
+
+    /// Keeps what the person picked for an item while the amount it uses stays the same.
+    private func refreshLarder() {
+        let fresh = LoggedFoodLarder.changes(for: model.items.compactMap(LoggedFoodLarder.item(_:)), pantry: store.pantry)
+        larderChanges = fresh.map { change in
+            guard let old = larderChanges.first(where: { $0.id == change.id }), old.suggested == change.suggested else { return change }
+            var kept = change
+            kept.action = old.action
+            return kept
+        }
+    }
+
+    @ViewBuilder
+    private var larderSection: some View {
+        if !larderChanges.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("FROM YOUR LARDER")
+                    .font(.dm(.caption).weight(.semibold))
+                    .tracking(0.5)
+                    .foregroundStyle(.muted)
+                VStack(spacing: 0) {
+                    ForEach($larderChanges) { $change in
+                        ChangeRow(change: $change)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 4)
+                        if change.id != larderChanges.last?.id {
+                            Rectangle().fill(Color.linesoft).frame(height: 1)
+                        }
+                    }
+                }
+                .styleCCard(padding: 0)
+                Text("Logging takes it out of the larder. Tap an item to change what's left.")
+                    .font(.dm(.caption))
+                    .foregroundStyle(.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -718,6 +763,9 @@ struct LogFoodView: View {
             return
         }
         Task { for entry in entries { _ = await health.save(entry) } }
+        if larderChanges.contains(where: { $0.action != .keep }) {
+            do { try store.cooked(changes: larderChanges, planEntry: nil, now: now) } catch { Feedback.play(.error) }
+        }
         dismiss()
         onLogged?()
     }
@@ -725,6 +773,7 @@ struct LogFoodView: View {
     private func log(_ usual: Usual) {
         do throws(UsualLogging.Failure) {
             try UsualLogging.log(usual, meal: meal, context: context, health: health)
+            UsualLogging.takeFromLarder(usual, store: store)
             dismiss()
         } catch {
             saveError = "It wasn't saved. Please try again."

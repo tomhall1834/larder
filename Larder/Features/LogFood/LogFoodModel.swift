@@ -227,7 +227,7 @@ final class LogFoodModel {
             defer { isWorking = false }
             message = nil
             do throws(OpenFoodFacts.LookupError) {
-                choose(try await barcodes.lookUpNutrition(value))
+                choose(try await barcodes.lookUpNutrition(value).with(barcode: value))
             } catch {
                 message = error.message
             }

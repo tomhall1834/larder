@@ -376,3 +376,8 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 
 ## 42. Lists clear the tab bar (08/12/2026)
 - The quick actions and tab bar are drawn over each tab, and each tab gets a bottom inset of their measured height. A List or Form inside a NavigationStack (Settings, Larder, Week, Shopping list) ignored that inset, so `clearOfTabBars()` adds the same height as a bottom content margin. Before this, the last rows of Settings sat under the tab bar.
+
+## 43. Always "Log it"; unplanned food comes out of the larder (Tommy, 08/12/2026)
+- Every meal action says "Log it", never "Cooked it". A planned meal with a recipe opens the recipe's sheet (now titled "Log it"), which logs the calories and updates the larder; that applies to lunch and breakfast too, not only dinner. A meal already taken out of the larder logs in one tap. Meal notifications follow the same rule: "Log it" opens that meal's sheet.
+- Logging food that wasn't planned (search, barcode, Claude by name) shows "From your larder" in Log food when it matches something there: the same barcode first, otherwise the name. Each row can be changed before logging, as in the sheet. Photo estimates are plated meals, so they're left out. Staples are never taken off.
+- One-tap usuals take off only what compares (grams against grams, a portion of something counted). Snacks' Undo puts it back. Usuals saved from a cooked recipe take nothing, because cooking already did.

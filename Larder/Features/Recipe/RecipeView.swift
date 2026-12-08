@@ -148,7 +148,7 @@ struct RecipeView: View {
         lastCook = record
         let taken = record.before.count
         let day = Calendar.current.isDateInToday(cookedAt) ? "" : " for \(cookedAt.formatted(.dateTime.weekday(.wide)))"
-        let text = (taken == 0 ? "Marked as cooked\(day)." : "Updated \(taken) item\(taken == 1 ? "" : "s") in the larder\(day).")
+        let text = (taken == 0 ? "Logged\(day)." : "Updated \(taken) item\(taken == 1 ? "" : "s") in the larder\(day).")
             + (record.logHealthIDs.isEmpty ? "" : " Added ~\(logged.formatted()) kcal to your food\(day.isEmpty ? " today" : day).")
             + (entry == nil ? "" : " How was it? You can rate it below.")
         // Let the celebration play before the alert covers it.
@@ -367,7 +367,7 @@ struct RecipeView: View {
             if let entry, let cookedAt = entry.cookedAt {
                 HStack(spacing: 10) {
                     Label {
-                        Text("Cooked \(cookedAt.formatted(.dateTime.weekday(.wide)))")
+                        Text("Logged \(cookedAt.formatted(.dateTime.weekday(.wide)))")
                     } icon: {
                         // A small celebration when it's just been cooked (LARD-81).
                         Image(systemName: "checkmark.circle.fill")
@@ -407,7 +407,7 @@ struct RecipeView: View {
                     Button {
                         cooking = CookingSheetItem(changes: PantryDeduction.changes(for: ingredients, pantry: store.pantry))
                     } label: {
-                        Text("Cooked it")
+                        Text("Log it")
                             .font(.dm(.body).weight(.semibold))
                             .foregroundStyle(Color.onaccent)
                             .frame(maxWidth: .infinity, minHeight: 50)
@@ -416,7 +416,7 @@ struct RecipeView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                Text("\"Cooked it\" takes the ingredients out of your larder")
+                Text("\"Log it\" takes the ingredients out of your larder")
                     .font(.dm(.caption))
                     .foregroundStyle(.muted)
             }

@@ -190,7 +190,7 @@ struct PlanView: View {
             Button("Clear \(WeekPlan.clearable(store.plan, days: WeekPlan.days()).count) meals", role: .destructive) { clearWeek() }
             Button("Keep them", role: .cancel) {}
         } message: {
-            Text("Meals you haven't cooked come out of the plan and off the shopping list. Cooked meals stay. You can undo this for 10 seconds.")
+            Text("Meals you haven't logged come out of the plan and off the shopping list. Logged meals stay. You can undo this for 10 seconds.")
         }
         .alert("Use-by before the new day", isPresented: Binding(get: { pendingMove != nil }, set: { if !$0 { pendingMove = nil } }),
                presenting: pendingMove) { pending in
@@ -313,8 +313,8 @@ struct PlanView: View {
                         Text("Earlier")
                             .font(.dm(.subheadline).weight(.semibold))
                             .foregroundStyle(.ink)
-                        Text(notMarked == 0 ? "Last 2 weeks · all marked cooked"
-                                            : "Last 2 weeks · \(notMarked) not marked cooked")
+                        Text(notMarked == 0 ? "Last 2 weeks · all logged"
+                                            : "Last 2 weeks · \(notMarked) not logged")
                             .font(.dm(.caption))
                             .foregroundStyle(notMarked == 0 ? Color.muted : Color.warntext)
                     }
@@ -335,7 +335,7 @@ struct PlanView: View {
                 Text(entry.title)
                     .font(.dm(.subheadline))
                     .foregroundStyle(.ink)
-                Text("\(entry.slot.label) · \(entry.cookedAt == nil ? "Tap to mark cooked" : "Cooked")")
+                Text("\(entry.slot.label) · \(entry.cookedAt == nil ? "Tap to log" : "Logged")")
                     .font(.dm(.caption))
                     .foregroundStyle(entry.cookedAt == nil ? Color.muted : Color.accenttext)
             }
@@ -354,7 +354,7 @@ struct PlanView: View {
         .frame(minHeight: 46)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(entry.day.formatted(.dateTime.weekday(.wide).day())) \(entry.slot.singular): \(entry.title). \(entry.cookedAt == nil ? "Not marked cooked" : "Cooked")\(entry.recipe?.rating == .up ? ", liked" : entry.recipe?.rating == .down ? ", not liked" : "")")
+        .accessibilityLabel("\(entry.day.formatted(.dateTime.weekday(.wide).day())) \(entry.slot.singular): \(entry.title). \(entry.cookedAt == nil ? "Not logged" : "Logged")\(entry.recipe?.rating == .up ? ", liked" : entry.recipe?.rating == .down ? ", not liked" : "")")
     }
 
     /// "Build shopping list · 7 items": updates the list from the plan and opens the Shop tab.

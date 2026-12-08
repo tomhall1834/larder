@@ -4,7 +4,7 @@ import SwiftData
 import UserNotifications
 
 /// Schedules Larder's notifications and handles their buttons (LARD-139). Water and Log it run
-/// without opening the app; Cooked it, Plan it, Plan my week and Start open it where they belong.
+/// without opening the app; Log it on a meal with a recipe, Plan it, Plan my week and Start open it where they belong.
 @MainActor
 @Observable
 final class LarderNotifications: NSObject {
@@ -19,6 +19,8 @@ final class LarderNotifications: NSObject {
     }
 
     private(set) var destination: Destination?
+    /// The planned meal a "Log it" that opens the app is for.
+    private(set) var logEntry: UUID?
     private var household: HouseholdStore?
     private var container: ModelContainer?
     private var health: HealthModel?
@@ -31,6 +33,11 @@ final class LarderNotifications: NSObject {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         center.setNotificationCategories(Self.categories)
+    }
+
+    func takeLogEntry() -> UUID? {
+        defer { logEntry = nil }
+        return logEntry
     }
 
     func takeDestination() -> Destination? {
@@ -122,7 +129,8 @@ final class LarderNotifications: NSObject {
         let sets: [NotificationCategory: [UNNotificationAction]] = [
             .water: [action(.water250, "+250 ml"), action(.water500, "+500 ml")],
             .meal: [action(.logIt, "Log it"), action(.notToday, "Not today")],
-            .dinner: [action(.cookedIt, "Cooked it", opens: true), action(.logIt, "Log it"), action(.notToday, "Not today")],
+            // "Log it" opens the recipe's sheet so the larder is updated too (Tommy, 08/12).
+            .dinner: [action(.cookedIt, "Log it", opens: true), action(.notToday, "Not today")],
             .mealNoLog: [action(.notToday, "Not today")],
             .useBy: [action(.planIt, "Plan it", opens: true)],
             .planWeek: [action(.planWeek, "Plan my week", opens: true)],
@@ -139,7 +147,9 @@ final class LarderNotifications: NSObject {
         case .water500: await addWater(500, now: now)
         case .logIt: await logMeal(info: info, now: now)
         case .notToday: break
-        case .cookedIt: destination = Destination(tab: "today", action: .cookedIt)
+        case .cookedIt:
+            logEntry = info["entry"].flatMap(UUID.init(uuidString:))
+            destination = Destination(tab: "today", action: .cookedIt)
         case .planIt, .planWeek: destination = Destination(tab: "week", action: .planWeek)
         case .startSession: destination = Destination(tab: "fitness", action: .startSession)
         case nil:

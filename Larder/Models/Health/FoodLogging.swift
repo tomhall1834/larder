@@ -78,12 +78,20 @@ struct FoodCandidate: Equatable, Sendable {
     var detail: String?
     /// Where the amount starts, e.g. 50 g for a slice of bread. Nil: one portion, or 100 g.
     var startQuantity: Double? = nil
+    /// Set for scanned food, so logging it can find the same thing in the larder.
+    var barcode: String? = nil
 
     /// Default amount: one portion, or 100 g.
     var defaultQuantity: Double {
         if let startQuantity, startQuantity > 0 { return startQuantity }
         if case .per100 = amount { return 100 }
         return 1
+    }
+
+    func with(barcode: String) -> FoodCandidate {
+        var copy = self
+        copy.barcode = barcode
+        return copy
     }
 
     func nutrition(quantity: Double) -> Nutrition {

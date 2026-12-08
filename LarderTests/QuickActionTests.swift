@@ -46,10 +46,10 @@ import Testing
         #expect(MealCardAction.choose(slot: .dinner, entry: entry(.dinner), loggedCount: 1) == .logged)
     }
 
-    @Test func dinnerIsCookedItAndOtherMealsAreLogIt() {
+    @Test func aPlannedMealOpensTheSheetUntilTheLarderIsUpdated() {
         #expect(MealCardAction.choose(slot: .dinner, entry: entry(.dinner), loggedCount: 0) == .cookedIt)
-        #expect(MealCardAction.choose(slot: .lunch, entry: entry(.lunch), loggedCount: 0) == .logIt)
-        // Cooked but not logged (they skipped logging in Cooked it): Log it.
+        #expect(MealCardAction.choose(slot: .lunch, entry: entry(.lunch), loggedCount: 0) == .cookedIt)
+        // Cooked but not logged (they turned calories off in the sheet): Log it.
         #expect(MealCardAction.choose(slot: .dinner, entry: entry(.dinner, cooked: true), loggedCount: 0) == .logIt)
     }
 

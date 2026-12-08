@@ -9,11 +9,12 @@ struct SnackCard: View {
 
     @Environment(\.modelContext) private var context
     @Environment(HealthModel.self) private var health
+    @Environment(HouseholdStore.self) private var store
     @Query private var usuals: [Usual]
     @State private var showingQuiz = false
     @State private var showingLog = false
     /// Just logged, for a few seconds' Undo.
-    @State private var justLogged: (usual: Usual, entries: [FoodLogEntry])?
+    @State private var justLogged: (usual: Usual, entries: [FoodLogEntry], larder: [PantryItem])?
     @State private var problem = false
 
     private var quick: [Usual] { UsualBook.quickAdd(usuals) }
@@ -94,7 +95,7 @@ struct SnackCard: View {
 
     private func undoLine(_ usual: Usual) -> some View {
         HStack {
-            Text("Logged \(usual.name).")
+            Text(justLogged?.larder.isEmpty == false ? "Logged \(usual.name) and updated the larder." : "Logged \(usual.name).")
                 .font(.dm(.subheadline))
                 .foregroundStyle(.ink)
             Spacer()
@@ -113,16 +114,18 @@ struct SnackCard: View {
     private func log(_ usual: Usual, as meal: Meal) {
         do throws(UsualLogging.Failure) {
             let entries = try UsualLogging.log(usual, meal: meal, context: context, health: health)
-            withLarderAnimation { justLogged = (usual, entries) }
+            let larder = UsualLogging.takeFromLarder(usual, store: store)
+            withLarderAnimation { justLogged = (usual, entries, larder) }
         } catch {
             problem = true
         }
     }
 
     private func undo() {
-        guard let (usual, entries) = justLogged else { return }
+        guard let (usual, entries, larder) = justLogged else { return }
         withLarderAnimation { justLogged = nil }
         UsualLogging.undo(entries, of: usual, context: context, health: health)
+        if !larder.isEmpty { try? store.restore(larder) }
     }
 }
 
@@ -142,6 +145,7 @@ extension UsualLogging {
         .padding()
         .background(Color.bg)
         .environment(HealthModel.preview())
+        .environment(HouseholdStore.preview())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.light)
 }
@@ -151,6 +155,7 @@ extension UsualLogging {
         .padding()
         .background(Color.bg)
         .environment(HealthModel.preview())
+        .environment(HouseholdStore.preview())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
 }
@@ -160,5 +165,6 @@ extension UsualLogging {
         .padding()
         .background(Color.bg)
         .environment(HealthModel.preview())
+        .environment(HouseholdStore.preview())
         .modelContainer(PrivateStore.preview(withUsuals: false))
 }

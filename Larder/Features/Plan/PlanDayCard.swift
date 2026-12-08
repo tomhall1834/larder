@@ -229,7 +229,7 @@ private struct PlanMealRow: View {
             let state = writing.contains(recipe.id) ? "Writing the recipe…" : "Open to finish the recipe"
             return ([recipe.timeAndKcal, state].compactMap { $0 }.joined(separator: " · "), .muted)
         }
-        if entry.cookedAt != nil { return (["Cooked", recipe.kcalText].compactMap { $0 }.joined(separator: " · "), .accenttext) }
+        if entry.cookedAt != nil { return (["Logged", recipe.kcalText].compactMap { $0 }.joined(separator: " · "), .accenttext) }
         let need = RecipeMatching.needLine(recipe.ingredients, in: pantry)
         let time = recipe.timeAndKcal
         let text = [time, need].compactMap { $0 }.joined(separator: " · ")
@@ -265,7 +265,7 @@ struct NotCookedBanner: View {
                 Text("Not cooked?")
                     .font(.dm(.subheadline).weight(.semibold))
                     .foregroundStyle(.ink)
-                Text("\(entry.day.formatted(.dateTime.weekday(.wide)))'s \(entry.slot.singular), \(entry.title), isn't marked cooked.\(more > 0 ? " \(more) more after this." : "")")
+                Text("\(entry.day.formatted(.dateTime.weekday(.wide)))'s \(entry.slot.singular), \(entry.title), isn't logged.\(more > 0 ? " \(more) more after this." : "")")
                     .font(.dm(.subheadline))
                     .foregroundStyle(.ink2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -279,7 +279,7 @@ struct NotCookedBanner: View {
                         button("Pick a day", action: pickDay)
                     }
                     GridRow {
-                        button("Cooked it", action: cooked)
+                        button("Log it", action: cooked)
                         button("Skip it", action: skip)
                     }
                 }
@@ -297,7 +297,7 @@ struct NotCookedBanner: View {
             button("Move to today", primary: true, action: moveToToday)
         }
         button("Pick a day", action: pickDay)
-        button("Cooked it", action: cooked)
+        button("Log it", action: cooked)
         button("Skip it", action: skip)
     }
 

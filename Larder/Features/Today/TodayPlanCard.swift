@@ -84,7 +84,7 @@ struct TodayPlanCard: View {
             .buttonStyle(.plain)
             if let entry, let cook, canCook(slot, entry) {
                 Button { cook(entry) } label: {
-                    Text("Cooked it")
+                    Text("Log it")
                         .font(.dm(.caption).weight(.heavy))
                         .foregroundStyle(.accenttext)
                         .lineLimit(1)
@@ -116,7 +116,7 @@ struct TodayPlanCard: View {
         .accessibilityHint(entry?.recipe != nil ? "Opens the recipe" : "Plans a meal")
         .accessibilityAction { if let entry, entry.recipe != nil { open(entry) } else { swap(slot) } }
         .accessibilityAction(named: entry == nil ? "Plan" : "Swap") { swap(slot) }
-        .accessibilityAction(named: "Cooked it") { if let entry, let cook, canCook(slot, entry) { cook(entry) } }
+        .accessibilityAction(named: "Log it") { if let entry, let cook, canCook(slot, entry) { cook(entry) } }
     }
 
     private func canCook(_ slot: MealSlot, _ entry: PlanEntry) -> Bool {
@@ -138,7 +138,7 @@ struct TodayPlanCard: View {
         if recipe.isOutline {
             return writing.contains(recipe.id) ? "Writing the recipe…" : recipe.timeAndKcal
         }
-        if entry.cookedAt != nil { return ["Cooked", recipe.kcalText].compactMap { $0 }.joined(separator: " · ") }
+        if entry.cookedAt != nil { return ["Larder updated", recipe.kcalText].compactMap { $0 }.joined(separator: " · ") }
         let need = RecipeMatching.needLine(recipe.ingredients, in: pantry)
         return [recipe.timeAndKcal, need].compactMap { $0 }.joined(separator: " · ")
     }

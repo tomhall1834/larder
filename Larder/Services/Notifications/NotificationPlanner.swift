@@ -168,7 +168,8 @@ enum NotificationPlanner {
                       !(calendar.isDate(day, inSameDayAs: inputs.now) && inputs.loggedToday.contains(slot)),
                       let at = mealTimes[slot], let date = time(on: day, at.hour, at.minute, calendar) else { return nil }
                 let canLog = recipe.nutritionPerServing != nil
-                let category: NotificationCategory = slot == .dinner && !recipe.isOutline ? .dinner : canLog ? .meal : .mealNoLog
+                // A recipe goes through its sheet, so the larder is updated (Tommy, 08/12); an outline logs in place.
+                let category: NotificationCategory = !recipe.isOutline ? .dinner : canLog ? .meal : .mealNoLog
                 let when = slot == .dinner ? "tonight" : "for \(slot.singular)"
                 return PlannedNotification(
                     id: prefix + "meal." + key(day) + "." + slot.rawValue, kind: .meal, category: category, date: date,

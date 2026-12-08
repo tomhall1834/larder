@@ -25,13 +25,18 @@ import Testing
         return inputs
     }
 
-    @Test func aPlannedDinnerNotLoggedGetsCookedItLogItAndNotToday() {
+    @Test func aPlannedMealNotLoggedGetsLogItThatOpensTheSheet() {
         let entry = PlanEntry(day: day, slot: .dinner, recipe: pie)
         let notes = NotificationPlanner.plan(inputs(tuesday(9)) { $0.plan = [entry] }, calendar: calendar)
         let dinner = notes.first { $0.kind == .meal }
         #expect(dinner?.category == .dinner)
         #expect(dinner?.date == tuesday(20))
         #expect(dinner?.info["entry"] == entry.id.uuidString)
+        // Lunch with a recipe goes through the sheet too, so the larder is updated.
+        let lunch = PlanEntry(day: day, slot: .lunch, recipe: pie)
+        let lunchNotes = NotificationPlanner.plan(inputs(tuesday(9)) { $0.plan = [lunch] }, calendar: calendar)
+        let lunchCategory = lunchNotes.first { $0.kind == .meal }?.category
+        #expect(lunchCategory == .dinner)
     }
 
     @Test func loggedOrCookedMealsAreNotMentioned() {
