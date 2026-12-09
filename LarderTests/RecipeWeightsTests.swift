@@ -35,6 +35,17 @@ struct RecipeWeightsTests {
         #expect(Ingredient(name: "Stock", quantity: 1.5, unit: "l").recipeText(.imperial) == "Stock, 2.75 pints")
     }
 
+    @Test func wholeVegIsHowManyNotAWeight() {
+        #expect(Ingredient(name: "Onion", quantity: 300, unit: "g").recipeText(.metric) == "Onion, 2")
+        #expect(Ingredient(name: "Red pepper", quantity: 160, unit: "g").recipeText(.imperial) == "Red pepper, 1")
+        #expect(Ingredient(name: "Courgette", quantity: 100, unit: "g").recipeText(.metric) == "Courgette, 0.5")
+        #expect(Ingredient(name: "Onions", quantity: 2, unit: "count").recipeText(.metric) == "Onions, 2")
+        // Not whole ones: these keep their weight.
+        #expect(Ingredient(name: "Roasted peppers from a jar", quantity: 100, unit: "g").recipeText(.metric) == "Roasted peppers from a jar, 100 g")
+        #expect(Ingredient(name: "Cherry tomatoes", quantity: 150, unit: "g").recipeText(.metric) == "Cherry tomatoes, 150 g")
+        #expect(Ingredient(name: "Frozen sliced peppers", quantity: 200, unit: "g").recipeText(.metric) == "Frozen sliced peppers, 200 g")
+    }
+
     @Test func videoFramesSpreadThroughTheClip() {
         #expect(VideoFrames.times(seconds: 8, count: 4) == [1, 3, 5, 7])
         // A very short clip gives a frame a second at most.

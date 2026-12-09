@@ -85,12 +85,60 @@ enum PackWeights {
     }
 }
 
+/// Fruit and veg bought whole (Tommy, 09/12): a recipe says "Onions, 2", not "300 g", even when
+/// Claude wrote a weight. Usual UK sizes, used to turn grams back into how many.
+enum WholeItems {
+    private static let table: [(keys: [String], grams: Double)] = [
+        (["shallot"], 40),
+        (["spring onion"], 15),
+        (["onion"], 150),
+        (["pepper"], 160),
+        (["sweet potato"], 250),
+        (["carrot"], 80),
+        (["courgette"], 200),
+        (["aubergine"], 250),
+        (["leek"], 200),
+        (["parsnip"], 150),
+        (["lemon"], 100),
+        (["lime"], 65),
+        (["apple"], 150),
+        (["banana"], 120),
+        (["avocado"], 150),
+        (["orange"], 180),
+        (["cucumber"], 300),
+        (["celery"], 40),
+    ]
+    /// Whole tomatoes only: not cherry, tinned, chopped, sun-dried, purée or passata.
+    private static let tomatoes = ["tomato", "tomatoes", "vine tomatoes", "salad tomatoes", "large tomatoes", "beef tomatoes"]
+    /// Words that mean it isn't a whole one: jarred peppers, black pepper, chilli flakes, juice.
+    private static let notWhole = ["jar", "roasted", "black pepper", "white pepper", "peppercorn", "cayenne", "flakes",
+                                   "powder", "juice", "zest", "frozen", "dried", "puree", "purée", "paste", "sauce",
+                                   "chutney", "pickle", "fried onion", "pineapple", "chunks", "pepperoni", "lemongrass", "salt", "sliced", "chopped", "diced", "stir-fry", "mix"]
+
+    /// One's usual weight in grams, or nil if this isn't bought whole.
+    static func grams(of name: String) -> Double? {
+        let lower = name.lowercased()
+        if tomatoes.contains(lower) { return 100 }
+        guard !notWhole.contains(where: lower.contains) else { return nil }
+        return table.first { $0.keys.contains { lower.contains($0) } }?.grams
+    }
+}
+
 extension Ingredient {
-    /// The line in a recipe: weights in grams or pounds and ounces, and packs and tins as their
-    /// usual weight. Anything else (4 eggs, 1 tbsp, 2 slices) reads as `displayText`.
+    /// The line in a recipe: weights in grams or pounds and ounces, packs and tins as their usual
+    /// weight, and whole fruit and veg as how many. Anything else (4 eggs, 1 tbsp, 2 slices) reads
+    /// as `displayText`.
     func recipeText(_ system: WeightSystem) -> String {
+        if let count = wholeCount { return "\(name), \(count.formatted(.number.precision(.fractionLength(0...1))))" }
         guard let quantity, let (amount, isVolume) = metricAmount(quantity) else { return displayText }
         return "\(name), \(RecipeWeights.text(amount, isVolume: isVolume, system: system))"
+    }
+
+    /// How many, to the nearest half, for whole fruit and veg written as a weight.
+    var wholeCount: Double? {
+        guard let quantity, let (dimension, scale) = PantryUnits.measure(unit), dimension == .mass,
+              let each = WholeItems.grams(of: name) else { return nil }
+        return max(0.5, (quantity * scale / each * 2).rounded() / 2)
     }
 
     /// Grams or ml, or nil when this isn't a weight or volume we know.
