@@ -161,6 +161,8 @@ final class MealSwapModel {
 
     /// Puts the meal in the plan now, replacing what was there, and updates the shopping list.
     func apply(_ recipe: Recipe, to target: PlanTarget, store: HouseholdStore, ideas: IdeasModel) throws {
+        // Lunch is for one (Tommy, 09/12).
+        let recipe = MealServings.sized(recipe, for: target.slot, household: WeekDraftOptions.load(.standard).servings)
         try store.addToPlan(recipe, on: target.day, slot: target.slot)
         _ = try? store.updateShoppingFromPlan()
         guard recipe.isOutline else { return }
@@ -294,6 +296,21 @@ struct MealSwapSheet: View {
                     if let asked { Text("For “\(asked)”") } else if !fresh.isEmpty { Text("New ideas") }
                 }
                 Section {
+                    // Removing was only in Week's touch-and-hold menu (Tommy, 09/12).
+                    if let current, current.recipe != nil {
+                        Button("Remove from plan", systemImage: "trash", role: .destructive) {
+                            do {
+                                try withLarderAnimation { try store.removePlanEntry(current.id) }
+                                _ = try? store.updateShoppingFromPlan()
+                                Feedback.play(.move)
+                                dismiss()
+                            } catch {
+                                self.error = "Your plan wasn't changed. Please try again."
+                            }
+                        }
+                        .foregroundStyle(.dangertext)
+                        .frame(minHeight: 44)
+                    }
                     Button("Eating out or takeaway", systemImage: "fork.knife") {
                         do {
                             try store.skip(day: target.day, slot: target.slot)

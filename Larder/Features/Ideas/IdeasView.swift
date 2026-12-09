@@ -355,7 +355,8 @@ struct IdeasView: View {
 
     private func save(_ idea: Recipe, on day: Date, slot: MealSlot) {
         do {
-            try store.addToPlan(idea, on: day, slot: slot)
+            try store.addToPlan(MealServings.sized(idea, for: slot, household: WeekDraftOptions.load(.standard).servings),
+                                on: day, slot: slot)
             Feedback.play(.success)
             withLarderAnimation { added[idea.id] = day }
             if target != nil { dismiss() }

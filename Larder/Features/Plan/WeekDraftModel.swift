@@ -437,7 +437,11 @@ final class WeekDraftModel {
         sync()
         // The servings each day is planned at: double for a dinner with leftovers (LARD-83).
         let servings = options.servings
-        let wanted = Dictionary(uniqueKeysWithValues: days.map { ($0.id, isCookedDouble($0.id) ? servings * 2 : servings) })
+        // Lunch is for one (Tommy, 09/12).
+        let wanted = Dictionary(uniqueKeysWithValues: days.map { day in
+            let base = MealServings.servings(for: day.slot, household: servings)
+            return (day.id, isCookedDouble(day.id) ? servings * 2 : base)
+        })
         // One fetch per meal, however many days repeat it.
         var asked = Set<UUID>()
         let fetches = days.filter { !$0.removed && $0.recipe?.isOutline == true && asked.insert($0.recipe!.id).inserted }.map { day in

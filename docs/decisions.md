@@ -430,3 +430,8 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 ## 52. Planning a meal searches without Claude, and lists meals had before (Tommy, 09/12/2026)
 - The box in the plan/swap sheet searches as you type: meals had before, saved ideas and the recipe book, one per dish, by title, description and ingredients (`MealSwap.library`, `MealSwap.search`). Small typos still match, and partial matches show below full ones. Return only closes the keyboard; Claude is asked only with the "Ask Claude" button.
 - "Had before" lists past planned meals, most recent first, five with Show more (up to 30). Leftovers and thumbs-down meals are left out. Claude ideas only load by themselves when there are no past meals.
+
+## 53. Recipe book to 127; lunch for one; Remove from plan in view (Tommy, 09/12/2026)
+- The bundled recipe book goes from 37 to 127 recipes (21 breakfasts, 49 lunches, 62 dinners; some fit two meals), written into `tools/make_recipe_book.py` as before. The script now fails if a recipe's kcal is more than 12% off 4/4/9 of its macros.
+- Lunch is planned for one by default (`MealServings`): Plan my week, swaps and Add to plan scale a lunch to 1 serving as a new copy. Breakfast, dinner and leftovers keep the household's servings.
+- Remove from plan is in the swap sheet and in a recipe's Change menu, not only Week's touch-and-hold menu.

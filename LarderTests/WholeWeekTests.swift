@@ -95,8 +95,8 @@ import Testing
         #expect(asked.first { $0.0 == "Dinner 0" }?.1 == 4)
         #expect(asked.first { $0.0 == "Dinner 1" }?.1 == 2)
         #expect(store.plan.count == 6)
-        // Two toasties' worth, and nothing to buy for the leftovers.
-        #expect(store.shopping.first { $0.name == "Cheese toastie base" }?.quantity == 400)
+        // Two toasties' worth, each lunch for one (Tommy, 09/12), and nothing to buy for the leftovers.
+        #expect(store.shopping.first { $0.name == "Cheese toastie base" }?.quantity == 200)
         #expect(!store.shopping.contains { $0.name.hasPrefix("Leftover") })
     }
 

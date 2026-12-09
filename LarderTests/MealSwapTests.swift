@@ -177,3 +177,21 @@ import Testing
         #expect(MealSwap.search("fish", in: library).isEmpty)
     }
 }
+
+/// Lunch is for one by default (Tommy, 09/12).
+@Suite struct MealServingsTests {
+    private let pie = Recipe(title: "Chicken pie", servings: 2,
+                             ingredients: [Ingredient(name: "Chicken", quantity: 400, unit: "g")], method: ["Bake it."])
+
+    @Test func lunchIsScaledToOneAsANewCopy() {
+        let lunch = MealServings.sized(pie, for: .lunch, household: 2)
+        #expect(lunch.servings == 1)
+        #expect(lunch.ingredients.first?.quantity == 200)
+        #expect(lunch.id != pie.id)
+    }
+
+    @Test func dinnerAndBreakfastStayForTheHousehold() {
+        #expect(MealServings.sized(pie, for: .dinner, household: 2) == pie)
+        #expect(MealServings.servings(for: .breakfast, household: 2) == 2)
+    }
+}

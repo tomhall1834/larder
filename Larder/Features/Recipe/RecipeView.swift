@@ -96,8 +96,14 @@ struct RecipeView: View {
             }
             if let entry {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Swap") { swapping = PlanTarget(day: entry.day, slot: entry.slot) }
-                        .accessibilityHint("Pick a different meal for this day")
+                    // Swap, or take it out of the plan (Tommy, 09/12).
+                    Menu("Change") {
+                        Button("Swap for another meal", systemImage: "arrow.triangle.2.circlepath") {
+                            swapping = PlanTarget(day: entry.day, slot: entry.slot)
+                        }
+                        Button("Remove from plan", systemImage: "trash", role: .destructive) { removeFromPlan(entry) }
+                    }
+                    .accessibilityHint("Swap this meal or remove it from the plan")
                 }
             }
         }
@@ -131,6 +137,18 @@ struct RecipeView: View {
                 Button("Undo") { undo(lastCook) }
             }
             Button("OK") { message = nil; lastCook = nil }
+        }
+    }
+
+    private func removeFromPlan(_ entry: PlanEntry) {
+        do {
+            try withLarderAnimation { try store.removePlanEntry(entry.id) }
+            _ = try? store.updateShoppingFromPlan()
+            Feedback.play(.move)
+            dismiss()
+        } catch {
+            Feedback.play(.error)
+            message = "Your plan wasn't changed. Please try again."
         }
     }
 
