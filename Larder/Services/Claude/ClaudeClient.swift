@@ -65,15 +65,24 @@ struct ClaudeClient: Sendable {
     /// constrained to `schema` with structured outputs.
     func jsonReply(_ kind: ClaudeSpend.Kind, system: String, imageJPEG: Data, text: String, schemaJSON: Data,
                    effort: String = "medium", maxTokens: Int = 16_000) async throws(ClaudeError) -> String {
-        let request = try buildRequest(Options(model: ClaudeConfig.model(for: kind), system: system, image: imageJPEG, text: text, schemaJSON: schemaJSON,
+        let request = try buildRequest(Options(model: ClaudeConfig.model(for: kind), system: system, images: [imageJPEG], text: text, schemaJSON: schemaJSON,
                                                effort: effort, maxTokens: maxTokens))
         return try await send(kind, request)
     }
 
     /// Text-only version.
+    /// Several photos in one request (Tommy, 09/12): the frames of a video, read together so
+    /// the same thing in two frames is counted once.
+    func jsonReply(_ kind: ClaudeSpend.Kind, system: String, imagesJPEG: [Data], text: String, schemaJSON: Data,
+                   effort: String = "medium", maxTokens: Int = 16_000) async throws(ClaudeError) -> String {
+        let request = try buildRequest(Options(model: ClaudeConfig.model(for: kind), system: system, images: imagesJPEG, text: text, schemaJSON: schemaJSON,
+                                               effort: effort, maxTokens: maxTokens))
+        return try await send(kind, request)
+    }
+
     func jsonReply(_ kind: ClaudeSpend.Kind, system: String, text: String, schemaJSON: Data,
                    effort: String = "medium", maxTokens: Int = 16_000) async throws(ClaudeError) -> String {
-        let request = try buildRequest(Options(model: ClaudeConfig.model(for: kind), system: system, image: nil, text: text, schemaJSON: schemaJSON,
+        let request = try buildRequest(Options(model: ClaudeConfig.model(for: kind), system: system, images: [], text: text, schemaJSON: schemaJSON,
                                                effort: effort, maxTokens: maxTokens))
         return try await send(kind, request)
     }
@@ -85,7 +94,7 @@ struct ClaudeClient: Sendable {
     func streamJSONReply(_ kind: ClaudeSpend.Kind, system: String, text: String, schemaJSON: Data,
                          effort: String, maxTokens: Int = 16_000,
                          onText: @Sendable (String) async -> Void) async throws(ClaudeError) -> StreamResult {
-        let request = try buildRequest(Options(model: ClaudeConfig.model(for: kind), system: system, image: nil, text: text, schemaJSON: schemaJSON,
+        let request = try buildRequest(Options(model: ClaudeConfig.model(for: kind), system: system, images: [], text: text, schemaJSON: schemaJSON,
                                                effort: effort, maxTokens: maxTokens,
                                                stream: true, thinkingOff: true, cacheSystem: true))
         let started = ContinuousClock.now
@@ -141,7 +150,7 @@ struct ClaudeClient: Sendable {
     private struct Options {
         var model: String
         var system: String
-        var image: Data?
+        var images: [Data]
         var text: String
         var schemaJSON: Data
         var effort: String
@@ -163,7 +172,7 @@ struct ClaudeClient: Sendable {
 
         guard let schema = try? JSONSerialization.jsonObject(with: options.schemaJSON) else { throw .badResponse }
         var content: [[String: Any]] = []
-        if let image = options.image {
+        for image in options.images {
             content.append(["type": "image", "source": ["type": "base64", "media_type": "image/jpeg",
                                                         "data": image.base64EncodedString()]])
         }

@@ -63,6 +63,7 @@ targets:
         UIBackgroundModes: [remote-notification] # CloudKit change pushes
         NSCameraUsageDescription: Take photos of your fridge, freezer or a meal, and scan barcodes. Fridge and meal photos are sent to Claude to recognise the food.
         # Only shown if the app ever reads the library directly; today it uses PhotosPicker, which needs no permission.
+        NSMicrophoneUsageDescription: A video of your fridge or cupboards records sound too. Stockfit doesn't use it or send it anywhere; only still frames are sent to Claude.
         NSPhotoLibraryUsageDescription: Choose a photo of your fridge or a meal. The photo you choose is sent to Claude to recognise the food.
         NSHealthShareUsageDescription: Read your weight, height, age, sex, activity, steps and workouts to set a safe daily calorie target and track your training.
         NSHealthUpdateUsageDescription: Save the calories, protein, carbs and fat you log to Apple Health.

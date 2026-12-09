@@ -11,6 +11,9 @@ struct BatchView: View {
     @State private var making = false
     @State private var confirmingRemove = false
     @State private var problem: String?
+    /// Keeps the screen on while cooking, as on a recipe (Tommy, 09/12).
+    @State private var awake = ScreenAwake()
+    @AppStorage(WeightSystem.defaultsKey) private var system: WeightSystem = .metric
 
     private var batch: Batch? { store.batches.first { $0.id == batchID } }
 
@@ -25,6 +28,7 @@ struct BatchView: View {
             }
             .background(Color.bg)
             .navigationBarTitleDisplayMode(.inline)
+            .keepsScreenAwake(awake)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
@@ -78,6 +82,7 @@ struct BatchView: View {
                         .font(.dm(.caption))
                         .foregroundStyle(.muted)
                 }
+                RecipeControls(awake: awake)
                 if sizeClass == .regular {
                     HStack(alignment: .top, spacing: 20) {
                         VStack(alignment: .leading, spacing: 16) { when(batch); ingredients(batch) }
@@ -143,7 +148,7 @@ struct BatchView: View {
                         Image(systemName: symbol(status))
                             .foregroundStyle(colour(status))
                             .accessibilityHidden(true)
-                        Text(ingredient.displayText)
+                        Text(ingredient.recipeText(system))
                             .font(.dm(.subheadline))
                             .foregroundStyle(.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)

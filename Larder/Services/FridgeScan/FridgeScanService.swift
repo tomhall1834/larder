@@ -4,6 +4,16 @@ import UIKit
 /// Turns a photo into a list of items for the confirm screen.
 protocol FridgeScanService: Sendable {
     func scan(jpeg: Data, location: StorageLocation) async throws(FridgeScanError) -> ScanParseResult
+    /// Frames from one video, read together so something seen in several frames counts once.
+    func scan(frames: [Data], location: StorageLocation) async throws(FridgeScanError) -> ScanParseResult
+}
+
+extension FridgeScanService {
+    /// Services that only read single photos read the first frame.
+    func scan(frames: [Data], location: StorageLocation) async throws(FridgeScanError) -> ScanParseResult {
+        guard let first = frames.first else { throw .unreadable }
+        return try await scan(jpeg: first, location: location)
+    }
 }
 
 enum FridgeScanError: Error, Equatable {
@@ -25,14 +35,20 @@ struct ClaudeFridgeScanService: FridgeScanService {
     var client = ClaudeClient()
 
     func scan(jpeg: Data, location: StorageLocation) async throws(FridgeScanError) -> ScanParseResult {
+        try await read([jpeg], text: "This photo is of my \(location.title.lowercased()). List the food you can see.")
+    }
+
+    func scan(frames: [Data], location: StorageLocation) async throws(FridgeScanError) -> ScanParseResult {
+        try await read(frames, text: "These \(frames.count) photos are frames, in order, from one video panning across my \(location.title.lowercased()). The same item often shows in several frames: list each item once. List the food you can see.")
+    }
+
+    private func read(_ images: [Data], text: String) async throws(FridgeScanError) -> ScanParseResult {
         guard let prompt = Prompts.text("fridge-scan"), let schema = Prompts.data("fridge-scan.schema", ext: "json") else {
             throw .claude(.badResponse)
         }
         let reply: String
         do {
-            reply = try await client.jsonReply(.fridgeScan, system: prompt, imageJPEG: jpeg,
-                                               text: "This photo is of my \(location.title.lowercased()). List the food you can see.",
-                                               schemaJSON: schema)
+            reply = try await client.jsonReply(.fridgeScan, system: prompt, imagesJPEG: images, text: text, schemaJSON: schema)
         } catch {
             throw .claude(error)
         }
@@ -95,6 +111,8 @@ enum Prompts {
 enum ScanImage {
     /// Long edge in pixels. Enough to read labels; keeps uploads small and quick.
     static let maxLongEdge: CGFloat = 1600
+    /// A video sends several frames, so each is smaller to keep the request quick and cheap.
+    static let frameLongEdge: CGFloat = 1280
 
     /// Downscales (and bakes in orientation) then encodes as JPEG.
     static func jpeg(from image: UIImage, maxLongEdge: CGFloat = ScanImage.maxLongEdge, quality: CGFloat = 0.8) -> Data? {

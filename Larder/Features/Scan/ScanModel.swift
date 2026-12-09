@@ -22,8 +22,10 @@ final class ScanModel {
     private(set) var skipped = 0
     /// Photos still being read.
     private(set) var reading = 0
-    /// Photos that couldn't be read, for "Try again".
-    private(set) var failed: [UIImage] = []
+    /// Photos (or a video's frames) that couldn't be read, for "Try again".
+    private(set) var failed: [[UIImage]] = []
+    /// Videos in this scan; each also shows as one photo.
+    private(set) var videos = 0
     private var lastError: String?
 
     private let service: any FridgeScanService
@@ -47,48 +49,70 @@ final class ScanModel {
     /// Reads each photo, at the same time, and adds what's found to the list. The same thing in
     /// two photos is added up.
     func add(_ images: [UIImage]) {
-        for image in images {
-            photos.append(image)
-            guard let jpeg = ScanImage.jpeg(from: image) else {
-                failed.append(image)
-                lastError = "That photo couldn't be read. Try another one."
-                continue
-            }
-            reading += 1
-            let location = location
-            let service = service
-            let run = run
-            tasks.append(Task {
-                do throws(FridgeScanError) {
-                    let result = try await service.scan(jpeg: jpeg, location: location)
-                    guard run == self.run else { return }
-                    // Each photo's items stay where that photo was taken, so the fridge and then the
-                    // freezer can go in one scan. The picker sets where the next photo is.
-                    let found = result.items.map { item -> ScannedItem in
-                        var copy = item
-                        copy.location = copy.location ?? location
-                        return copy
-                    }
-                    items = ScanMerge.merge(items, found)
-                    skipped += result.skipped
-                } catch {
-                    guard run == self.run else { return }
-                    failed.append(image)
-                    lastError = error.message
-                }
-                reading -= 1
-                updatePhase()
-            })
-        }
+        for image in images { read([image]) }
         updatePhase()
     }
 
-    /// Reads the photos that failed again.
+    /// A video (Tommy, 09/12): its frames go to Claude together, so a jar seen in three frames is
+    /// one jar. The middle frame shows as its photo.
+    func addVideo(frames: [UIImage]) {
+        guard !frames.isEmpty else {
+            lastError = "That video couldn't be read. Try a photo instead."
+            updatePhase()
+            return
+        }
+        videos += 1
+        read(frames)
+        updatePhase()
+    }
+
+    private func read(_ frames: [UIImage]) {
+        photos.append(frames[frames.count / 2])
+        let jpegs = frames.compactMap { ScanImage.jpeg(from: $0, maxLongEdge: frames.count > 1 ? ScanImage.frameLongEdge : ScanImage.maxLongEdge) }
+        guard jpegs.count == frames.count else {
+            failed.append(frames)
+            lastError = frames.count > 1 ? "That video couldn't be read. Try another one." : "That photo couldn't be read. Try another one."
+            return
+        }
+        reading += 1
+        let location = location
+        let service = service
+        let run = run
+        tasks.append(Task {
+            do throws(FridgeScanError) {
+                let result = jpegs.count == 1
+                    ? try await service.scan(jpeg: jpegs[0], location: location)
+                    : try await service.scan(frames: jpegs, location: location)
+                guard run == self.run else { return }
+                // Each photo's items stay where that photo was taken, so the fridge and then the
+                // freezer can go in one scan. The picker sets where the next photo is.
+                let found = result.items.map { item -> ScannedItem in
+                    var copy = item
+                    copy.location = copy.location ?? location
+                    return copy
+                }
+                items = ScanMerge.merge(items, found)
+                skipped += result.skipped
+            } catch {
+                guard run == self.run else { return }
+                failed.append(frames)
+                lastError = error.message
+            }
+            reading -= 1
+            updatePhase()
+        })
+    }
+
+    /// Reads the photos and videos that failed again.
     func retryFailed() {
         let again = failed
         failed = []
-        photos.removeAll { photo in again.contains { $0 === photo } }
-        add(again)
+        for frames in again {
+            let shown = frames[frames.count / 2]
+            if let index = photos.firstIndex(where: { $0 === shown }) { photos.remove(at: index) }
+            read(frames)
+        }
+        updatePhase()
     }
 
     private func updatePhase() {
@@ -115,6 +139,7 @@ final class ScanModel {
         photos = []
         items = []
         failed = []
+        videos = 0
         skipped = 0
         reading = 0
         lastError = nil

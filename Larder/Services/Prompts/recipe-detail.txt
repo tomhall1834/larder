@@ -15,7 +15,7 @@ Give:
 - ingredients: every ingredient. For each one:
   - name: what it is, e.g. "Chicken thighs".
   - quantity: the amount for the whole recipe, or null for "to taste".
-  - unit: "count" for whole things (4 chicken thighs is quantity 4, unit "count"), "g", "kg", "ml", "l", "pack" for a whole packet or tin, "portion" for a portion of a homemade leftover, or a cooking measure such as "tbsp", "tsp", "sheet", "clove" or "pinch".
+  - unit: "count" for whole things (4 chicken thighs is quantity 4, unit "count"), "g", "kg", "ml", "l" for anything weighed or bought in a packet, tin, jar or bag (give its usual UK weight: a tin of chopped tomatoes is 400 "g", a tin of tuna 145 "g", a bag of spinach 200 "g", a tin of coconut milk 400 "ml"; never use "pack" or "tin" as the unit), "portion" for a portion of a homemade leftover, or a cooking measure such as "tbsp", "tsp", "sheet", "clove" or "pinch".
   - pantry_id: the id from the list (for example "p3") if the ingredient comes from that item, otherwise null. Only use ids that are on the list.
   - staple: true only for the staples listed above.
 - method: short step sentences, 3 to 8 steps, without numbers.

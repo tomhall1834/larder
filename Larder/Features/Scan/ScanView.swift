@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Scan: photo → Claude vision → confirm or edit → add to pantry.
 /// Folded it stacks the photo above the results; unfolded they sit side by side.
@@ -40,20 +41,31 @@ struct ScanView: View {
             guard !picked.isEmpty else { return }
             Task {
                 var images: [UIImage] = []
+                var unopened = 0
                 for item in picked {
-                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                    // Videos (Tommy, 09/12) are read as a handful of frames, all sent together.
+                    if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
+                        if let movie = try? await item.loadTransferable(type: PickedMovie.self) {
+                            await addVideo(movie.url)
+                        } else {
+                            unopened += 1
+                        }
+                    } else if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
                         images.append(image)
+                    } else {
+                        unopened += 1
                     }
                 }
-                if images.count < picked.count {
-                    saveError = picked.count - images.count == 1 ? "One photo couldn't be opened." : "\(picked.count - images.count) photos couldn't be opened."
+                if unopened > 0 {
+                    saveError = unopened == 1 ? "One photo or video couldn't be opened." : "\(unopened) photos or videos couldn't be opened."
                 }
                 model.add(images)
                 pickedPhotos = []
             }
         }
         .fullScreenCover(isPresented: $showingCamera) {
-            CameraPicker { image in model.scan(image) }
+            CameraPicker(onCapture: { image in model.scan(image) },
+                         onVideo: { url in Task { await addVideo(url) } })
                 .ignoresSafeArea()
         }
         .sheet(isPresented: $showingBarcode) {
@@ -113,8 +125,8 @@ struct ScanView: View {
                             .tint(.white)
                             .foregroundStyle(.white)
                     }
-                    if model.photos.count > 1 {
-                        Text("\(model.photos.count) photos")
+                    if model.photos.count > 1 || model.videos > 0 {
+                        Text(Self.countText(photos: model.photos.count - model.videos, videos: model.videos))
                             .font(.dm(.caption).weight(.semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 10)
@@ -156,12 +168,25 @@ struct ScanView: View {
 
     private var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
+    /// "3 photos", "1 video", "2 photos, 1 video".
+    static func countText(photos: Int, videos: Int) -> String {
+        [photos > 0 ? (photos == 1 ? "1 photo" : "\(photos) photos") : nil,
+         videos > 0 ? (videos == 1 ? "1 video" : "\(videos) videos") : nil]
+            .compactMap { $0 }.joined(separator: ", ")
+    }
+
+    private func addVideo(_ url: URL) async {
+        let frames = await VideoFrames.extract(from: url)
+        try? FileManager.default.removeItem(at: url)
+        model.addVideo(frames: frames)
+    }
+
     private var chooser: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Add from a photo")
                 .font(.larderSection)
                 .foregroundStyle(.ink)
-            Text("Take as many photos as you need. Claude lists what it can see and adds it all up; you check the list before anything is added.")
+            Text("Take as many photos as you need, or a slow video along each shelf. Claude reads the weights on the labels where it can, lists what it sees and adds it all up; you check the list before anything is added.")
                 .font(.dm(.subheadline))
                 .foregroundStyle(.muted)
             HStack(spacing: 10) {
@@ -172,8 +197,8 @@ struct ScanView: View {
                 .buttonStyle(.styleCFilled)
                 .disabled(!cameraAvailable)
 
-                PhotosPicker(selection: $pickedPhotos, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images) {
-                    Label("Choose photos", systemImage: "photo.on.rectangle")
+                PhotosPicker(selection: $pickedPhotos, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .any(of: [.images, .videos])) {
+                    Label("Photos or video", systemImage: "photo.on.rectangle")
                         .frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.styleCOutline)
@@ -265,17 +290,17 @@ struct ScanView: View {
                     }
                     AdaptiveStack(spacing: 10) {
                         Button { showingCamera = true } label: {
-                            Label("Add another photo", systemImage: "camera")
+                            Label("Add a photo or video", systemImage: "camera")
                                 .frame(minHeight: 44)
                         }
                         .disabled(!cameraAvailable)
-                        PhotosPicker(selection: $pickedPhotos, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images) {
+                        PhotosPicker(selection: $pickedPhotos, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .any(of: [.images, .videos])) {
                             Label("From photos", systemImage: "photo.on.rectangle")
                                 .frame(minHeight: 44)
                         }
                     }
                     .font(.dm(.subheadline).weight(.semibold))
-                    Text("Each photo adds to this list, and the same thing in two photos is added up. Take each shelf once.")
+                    Text("Each photo or video adds to this list, and the same thing in two photos is added up. Take each shelf once.")
                         .font(.dm(.footnote))
                         .foregroundStyle(.muted)
                     Button("Start again", systemImage: "arrow.counterclockwise") { model.retake() }
@@ -424,14 +449,21 @@ struct FlowLayout: Layout {
     }
 }
 
-/// Camera capture via UIImagePickerController (not available in the simulator).
+/// Camera capture via UIImagePickerController (not available in the simulator). Photos, or a
+/// video when `onVideo` is set.
 struct CameraPicker: UIViewControllerRepresentable {
     var onCapture: (UIImage) -> Void
+    var onVideo: ((URL) -> Void)?
     @Environment(\.dismiss) private var dismiss
 
     func makeUIViewController(context: Context) -> UIImagePickerController {
         let picker = UIImagePickerController()
         picker.sourceType = .camera
+        if onVideo != nil {
+            picker.mediaTypes = [UTType.image.identifier, UTType.movie.identifier]
+            picker.videoMaximumDuration = VideoFrames.maxSeconds
+            picker.videoQuality = .typeMedium
+        }
         picker.delegate = context.coordinator
         return picker
     }
@@ -446,7 +478,14 @@ struct CameraPicker: UIViewControllerRepresentable {
 
         func imagePickerController(_ picker: UIImagePickerController,
                                    didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            if let image = info[.originalImage] as? UIImage { parent.onCapture(image) }
+            if let url = info[.mediaURL] as? URL, let onVideo = parent.onVideo {
+                // The picker's copy goes when it closes, so keep our own.
+                let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                    .appendingPathExtension(url.pathExtension)
+                if (try? FileManager.default.copyItem(at: url, to: copy)) != nil { onVideo(copy) }
+            } else if let image = info[.originalImage] as? UIImage {
+                parent.onCapture(image)
+            }
             parent.dismiss()
         }
 
