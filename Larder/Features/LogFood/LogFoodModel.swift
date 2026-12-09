@@ -43,8 +43,9 @@ struct LogDraft: Equatable {
         return nil
     }
 
+    /// 0 kcal is fine: black coffee, tea, water, a diet drink (Tommy, 09/12).
     var isLoggable: Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && nutrition.roundedKcal > 0 && quantity > 0
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && nutrition.kcal >= 0 && quantity > 0
     }
 
     mutating func setQuantity(_ value: Double) {

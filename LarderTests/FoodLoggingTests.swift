@@ -166,13 +166,22 @@ struct LogDraftTests {
         #expect(draft.entry(meal: .breakfast).confidence == nil)
     }
 
-    @Test func nothingToLogWithoutANameOrCalories() {
+    @Test func nothingToLogWithoutAName() {
         var draft = LogDraft(wrap)
         draft.name = " "
         #expect(!draft.isLoggable)
         draft.name = "Wrap"
-        draft.kcalOverride = 0
+        draft.setQuantity(0)
         #expect(!draft.isLoggable)
+    }
+
+    /// Black coffee and water are 0 kcal and still loggable (Tommy, 09/12).
+    @Test func zeroCaloriesCanBeLogged() {
+        let coffee = CoFIDFood(code: "17-159", name: "Coffee, instant, made up with water", kcal: 0).candidate
+        #expect(LogDraft(coffee).isLoggable)
+        var draft = LogDraft(wrap)
+        draft.kcalOverride = 0
+        #expect(draft.isLoggable)
     }
 
     @Test func likelyMealByTimeOfDay() {

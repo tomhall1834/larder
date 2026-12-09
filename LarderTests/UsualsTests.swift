@@ -110,6 +110,8 @@ struct UsualDraftTests {
         #expect(draft.problem != nil)
         draft.kcal = 180
         #expect(draft.problem == nil)
+        draft.kcal = 0  // black coffee
+        #expect(draft.problem == nil)
     }
 
     @Test func combosNeedTwoPartsAndAddUp() {

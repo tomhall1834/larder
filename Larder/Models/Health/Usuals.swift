@@ -328,7 +328,7 @@ struct UsualDraft: Equatable {
         if kind == .combo {
             return parts.count < 2 ? "Pick at least two usuals for a combo." : nil
         }
-        guard let kcal, kcal > 0 else { return "Add the calories." }
+        guard let kcal, kcal >= 0 else { return "Add the calories." }
         if Double(kcal) > FoodLimits.maxKcal { return "That's more than \(Int(FoodLimits.maxKcal).formatted()) kcal." }
         return nil
     }
