@@ -35,6 +35,23 @@ import Testing
         #expect(found[1].amount == .per100(unit: "g"))
     }
 
+    /// Open Food Facts' search service answers with "hits" and brand tags (Tommy, 09/12: rum and
+    /// coke search failed on the old page).
+    @Test func searchServiceHitsAreRead() throws {
+        let json = """
+        {"hits": [
+          {"code": "5011007027087", "brands": ["xx:Havana Club"], "product_name": "Havana Club Cola",
+           "nutriments": {"energy-kcal_100g": 56, "carbohydrates_100g": 12}},
+          {"code": "9311866009320", "brands": ["xx:Bundaberg"], "product_name": "Rum & Coke",
+           "nutriments": {"sugars_100g": 0}}
+        ]}
+        """
+        let found = try OpenFoodFacts.candidates(fromSearch: Data(json.utf8))
+        #expect(found.map(\.name) == ["Havana Club Cola"])
+        #expect(found[0].detail?.hasPrefix("Havana Club") == true)
+        #expect(OpenFoodFacts.searchURL("rum and coke").host == "search.openfoodfacts.org")
+    }
+
     @Test func rememberedFoodsComeUpInSearch() {
         let weetabix = Usual(name: "Weetabix Original", kind: .meal, nutrition: Nutrition(kcal: 136), amount: "1 portion")
         let milk = Usual(name: "Milk, semi-skimmed", kind: .snack, nutrition: Nutrition(kcal: 70), amount: "150 ml")

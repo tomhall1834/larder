@@ -9,6 +9,8 @@ struct OpenFoodFacts: Sendable {
         case offline
         case badResponse
         case noNutrition
+        /// Name search refused or failing (Open Food Facts limits its old search page, 09/12).
+        case busy
 
         var message: String {
             switch self {
@@ -17,6 +19,7 @@ struct OpenFoodFacts: Sendable {
             case .offline: "Couldn't reach Open Food Facts. Check your connection and try again."
             case .badResponse: "Open Food Facts sent something unexpected. Try again, or add the item by hand."
             case .noNutrition: "Open Food Facts has this product but not its calories. Try searching for it instead."
+            case .busy: "Open Food Facts search is busy. Try again in a minute, or ask Claude."
             }
         }
     }
@@ -54,31 +57,47 @@ struct OpenFoodFacts: Sendable {
     func search(_ query: String, limit: Int = 12) async throws(LookupError) -> [FoodCandidate] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count >= 2 else { return [] }
+        // The search service first; the old search page (now limited to signed-in users at busy
+        // times, 09/12) only if that fails.
+        var offline = 0
+        for url in [Self.searchURL(text), Self.legacySearchURL(text)] {
+            var request = URLRequest(url: url, timeoutInterval: 20)
+            request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            guard let (data, response) = try? await session.data(for: request) else { offline += 1; continue }
+            guard (response as? HTTPURLResponse)?.statusCode == 200,
+                  let found = try? Self.candidates(fromSearch: data, limit: limit) else { continue }
+            return found
+        }
+        throw offline == 2 ? .offline : .busy
+    }
+
+    /// Open Food Facts' search service (search-a-licious).
+    static func searchURL(_ text: String) -> URL {
+        var components = URLComponents(string: "https://search.openfoodfacts.org/search")!
+        components.queryItems = [URLQueryItem(name: "q", value: String(text.prefix(60))),
+                                 URLQueryItem(name: "page_size", value: "24"),
+                                 URLQueryItem(name: "langs", value: "en"),
+                                 URLQueryItem(name: "fields", value: nutritionFields)]
+        return components.url!
+    }
+
+    static func legacySearchURL(_ text: String) -> URL {
         var components = URLComponents(string: "https://uk.openfoodfacts.org/cgi/search.pl")!
         components.queryItems = [URLQueryItem(name: "search_terms", value: String(text.prefix(60))),
                                  URLQueryItem(name: "search_simple", value: "1"),
                                  URLQueryItem(name: "action", value: "process"),
                                  URLQueryItem(name: "json", value: "1"),
                                  URLQueryItem(name: "page_size", value: "24"),
-                                 URLQueryItem(name: "fields", value: Self.nutritionFields)]
-        var request = URLRequest(url: components.url!, timeoutInterval: 20)
-        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await session.data(for: request)
-        } catch {
-            throw .offline
-        }
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw .badResponse }
-        return try Self.candidates(fromSearch: data, limit: limit)
+                                 URLQueryItem(name: "fields", value: nutritionFields)]
+        return components.url!
     }
 
     /// Products with calories from a name search, one per name. Pure, so it's tested.
     static func candidates(fromSearch data: Data, limit: Int = 12) throws(LookupError) -> [FoodCandidate] {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let products = object["products"] as? [[String: Any]] else { throw .badResponse }
+              // "hits" from the search service, "products" from the old search page.
+              let products = (object["hits"] ?? object["products"]) as? [[String: Any]] else { throw .badResponse }
         var seen = Set<String>()
         var result: [FoodCandidate] = []
         for product in products {
@@ -137,9 +156,21 @@ struct OpenFoodFacts: Sendable {
         let candidates = ["product_name_en", "product_name", "generic_name"]
             .compactMap { (product[$0] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) }
         if let name = candidates.first(where: { !$0.isEmpty }) { return String(name.prefix(80)) }
-        let brand = (product["brands"] as? String)?
-            .split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
-        return brand
+        return brand(from: product) ?? ""
+    }
+
+    /// The first brand: "Weetabix, Weetabix Ltd" from the old API, or ["xx:Bundaberg"] from the
+    /// search service, whose tags carry a language prefix.
+    static func brand(from product: [String: Any]) -> String? {
+        let first: Substring?
+        if let text = product["brands"] as? String { first = text.split(separator: ",").first }
+        else if let list = product["brands"] as? [String] { first = list.first.map { Substring($0) } }
+        else { first = nil }
+        guard var brand = first.map({ String($0).trimmingCharacters(in: .whitespaces) }), !brand.isEmpty else { return nil }
+        if let colon = brand.firstIndex(of: ":"), brand.distance(from: brand.startIndex, to: colon) == 2 {
+            brand = String(brand[brand.index(after: colon)...])
+        }
+        return brand.isEmpty ? nil : brand
     }
 
     /// Uses the structured product_quantity/unit fields when present, else parses
@@ -224,8 +255,7 @@ extension OpenFoodFacts {
         }
 
         let name = Self.name(from: product)
-        let brand = (product["brands"] as? String)?.split(separator: ",").first
-            .map { $0.trimmingCharacters(in: .whitespaces) }
+        let brand = brand(from: product)
         let displayName = name.isEmpty ? (source == .barcode ? "Scanned item" : "Food") : name
 
         if let perServing = nutrition("serving"), perServing.kcal > 0 {

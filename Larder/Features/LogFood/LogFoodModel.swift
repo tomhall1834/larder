@@ -186,7 +186,7 @@ final class LogFoodModel {
                 guard query.trimmingCharacters(in: .whitespacesAndNewlines) == text else { return }
                 brands = found
                 brandsQuery = text
-                if found.isEmpty { message = "Nothing with calories on Open Food Facts for “\(text)”." }
+                if found.isEmpty { message = "Nothing with calories on Open Food Facts for “\(text)”. Try asking Claude." }
             } catch {
                 message = error.message
             }
