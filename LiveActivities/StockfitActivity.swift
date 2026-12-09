@@ -6,7 +6,7 @@ import Foundation
 /// day's water and a shopping trip. One attributes type, so the extension has one configuration
 /// that lays each kind out. Compiled into the app and the LiveActivities extension.
 struct StockfitActivity: ActivityAttributes {
-    enum Kind: String, Codable, Hashable, Sendable {
+    enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
         case timer, workout, meal, water, shopping
     }
 
@@ -28,8 +28,16 @@ struct StockfitActivity: ActivityAttributes {
         /// The next shopping item, and its id for Got it.
         var next: String?
         var nextID: String?
+        /// The items left on a shopping trip, next first, so more of the list shows (Tommy, 09/12).
+        var items: [ShoppingLine]?
         /// A timer that has run out.
         var finished = false
+    }
+
+    /// One item left on a shopping trip.
+    struct ShoppingLine: Codable, Hashable, Sendable, Identifiable {
+        var id: String
+        var name: String
     }
 
     var kind: Kind

@@ -70,7 +70,33 @@ import UserNotifications
     @Test func trainingSkipsRestDays() {
         let sessions = [PlannedDay(date: day, kind: .walk), PlannedDay(date: tuesday(0, plusDays: 1), kind: .rest)]
         let notes = NotificationPlanner.plan(inputs(tuesday(7)) { $0.sessions = sessions }, calendar: calendar)
-        #expect(notes.filter { $0.kind == .training }.map(\.date) == [tuesday(8)])
+        // An hour before the default training time, 18:00 (Tommy, 09/12).
+        #expect(notes.filter { $0.kind == .training }.map(\.date) == [tuesday(17)])
+    }
+
+    @Test func remindersFollowTheTimesSet() {
+        var times = DayTimes()
+        times.dinner = 18 * 60 + 30
+        times.training = 7 * 60 + 30
+        let dinner = PlanEntry(day: day, slot: .dinner, recipe: pie)
+        let notes = NotificationPlanner.plan(inputs(tuesday(6)) {
+            $0.plan = [dinner]
+            $0.sessions = [PlannedDay(date: day, kind: .walk)]
+            $0.times = times
+        }, calendar: calendar)
+        // Dinner's reminder an hour after 18:30; training's an hour before 07:30, but not before 07:00.
+        #expect(notes.first { $0.kind == .meal }?.date == tuesday(19, 30))
+        #expect(notes.first { $0.kind == .training }?.date == tuesday(7))
+    }
+
+    @Test func dayTimesSaveAndLoad() {
+        let defaults = UserDefaults(suiteName: "DayTimesTests")!
+        defaults.removePersistentDomain(forName: "DayTimesTests")
+        #expect(DayTimes.load(defaults) == DayTimes())
+        var times = DayTimes()
+        times.set(12 * 60 + 15, for: .lunch)
+        times.save(defaults)
+        #expect(DayTimes.load(defaults).lunch == 12 * 60 + 15)
     }
 
     @Test func nothingInQuietHours() {

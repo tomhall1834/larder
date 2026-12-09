@@ -27,6 +27,27 @@ final class LiveActivityCenter {
 
     var isAllowed: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
+    /// Each kind can be switched off in Settings, Notifications (Tommy, 09/12). All on to start with.
+    static func isOn(_ kind: StockfitActivity.Kind, defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: defaultsKey(kind)) as? Bool ?? true
+    }
+
+    static func defaultsKey(_ kind: StockfitActivity.Kind) -> String { "liveActivities.\(kind.rawValue).on" }
+
+    /// A switch changed: ends that kind if it's off, then the caller reschedules.
+    func setOn(_ on: Bool, for kind: StockfitActivity.Kind) {
+        UserDefaults.standard.set(on, forKey: Self.defaultsKey(kind))
+        if !on { end(kind) }
+    }
+
+    /// The meal or training times changed: today's scheduled ones are ended so they start again at
+    /// the new time when the caller reschedules.
+    func timesChanged() {
+        end(.meal)
+        end(.workout)
+        UserDefaults.standard.removeObject(forKey: Self.scheduledKey)
+    }
+
     private func activities(_ kind: StockfitActivity.Kind) -> [Activity<StockfitActivity>] {
         Activity<StockfitActivity>.activities.filter { $0.attributes.kind == kind }
     }
@@ -37,7 +58,7 @@ final class LiveActivityCenter {
     func syncTimers(_ timers: [CookTimer], now: Date = .now) {
         let live = timers.filter { !$0.isFinished(at: now) || $0.isPaused }
             .sorted { $0.remaining(at: now) < $1.remaining(at: now) }
-        guard let first = live.first, isAllowed else {
+        guard let first = live.first, isAllowed, Self.isOn(.timer) else {
             end(.timer)
             return
         }
@@ -53,10 +74,14 @@ final class LiveActivityCenter {
 
     static let waterHours = 7..<21
 
-    /// Shows today's water from 07:00 to 21:00 while water reminders are on.
+    /// Whether the water activity is showing now: its switch is on, between 07:00 and 21:00.
+    func showsWater(now: Date = .now, calendar: Calendar = .current) -> Bool {
+        isAllowed && Self.isOn(.water) && Self.waterHours.contains(calendar.component(.hour, from: now))
+    }
+
+    /// Shows today's water from 07:00 to 21:00 while its switch is on (Tommy, 09/12).
     func syncWater(total: Int, target: Int, now: Date = .now, calendar: Calendar = .current) {
-        let on = NotificationKind.enabled().contains(.water)
-        guard on, isAllowed, Self.waterHours.contains(calendar.component(.hour, from: now)) else {
+        guard showsWater(now: now, calendar: calendar) else {
             end(.water)
             return
         }
@@ -71,6 +96,9 @@ final class LiveActivityCenter {
     // MARK: Shopping trip (LARD-150)
 
     var isShopping: Bool { !activities(.shopping).isEmpty }
+
+    /// As many as fit on the Lock Screen, in two columns.
+    static let shoppingLines = 6
 
     func startShopping() { syncShopping(start: true) }
 
@@ -88,7 +116,8 @@ final class LiveActivityCenter {
         let state = StockfitActivity.ContentState(
             title: "Shopping", detail: "Next: \(next.name)",
             progress: all.isEmpty ? nil : Double(all.count - left.count) / Double(all.count),
-            value: "\(left.count) of \(all.count) left", next: next.name, nextID: next.id.uuidString)
+            value: "\(left.count) of \(all.count) left", next: next.name, nextID: next.id.uuidString,
+            items: left.prefix(Self.shoppingLines).map { .init(id: $0.id.uuidString, name: $0.name) })
         upsert(.shopping, key: "shopping", state: state, staleDate: Date.now.addingTimeInterval(3 * 3600))
     }
 
@@ -100,22 +129,19 @@ final class LiveActivityCenter {
 
     // MARK: Meals and workouts, scheduled (LARD-147, LARD-148)
 
-    static let mealHours: [MealSlot: Int] = [.breakfast: 8, .lunch: 13, .dinner: 19]
-    static let workoutHour = 18
-
     /// Schedules today's planned meals and session that haven't happened yet. Run whenever the app
     /// comes and goes, like the notifications.
-    func scheduleDay(plan: [PlanEntry], loggedToday: Set<MealSlot>, sessions: [PlannedDay],
+    func scheduleDay(plan: [PlanEntry], loggedToday: Set<MealSlot>, sessions: [PlannedDay], times: DayTimes = .load(),
                      now: Date = .now, calendar: Calendar = .current) {
         guard isAllowed else { return }
         let today = calendar.startOfDay(for: now)
 
         // Meals: one each, from its time for an hour, ended once logged.
         var wanted: Set<String> = []
-        for (slot, hour) in Self.mealHours {
+        for slot in MealSlot.allCases where Self.isOn(.meal) {
             guard let entry = PlanMoves.entry(plan, day: today, slot: slot, calendar: calendar),
                   let recipe = entry.recipe, entry.cookedAt == nil, !loggedToday.contains(slot),
-                  let start = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: today),
+                  let start = DayTimes.date(times.minutes(for: slot), on: today, calendar: calendar),
                   start.addingTimeInterval(3600) > now else { continue }
             let key = entry.id.uuidString
             wanted.insert(key)
@@ -131,9 +157,10 @@ final class LiveActivityCenter {
             Task { await Self.endActivity(id) }
         }
 
-        // Workout: today's session, at 18:00 unless it's later already.
+        // Workout: today's session, at the training time unless it's later already.
         let session = sessions.first { calendar.isDate($0.date, inSameDayAs: now) && !$0.kind.isRest }
-        guard let session, let start = calendar.date(bySettingHour: Self.workoutHour, minute: 0, second: 0, of: today) else {
+        guard let session, Self.isOn(.workout),
+              let start = DayTimes.date(times.training, on: today, calendar: calendar) else {
             end(.workout)
             return
         }

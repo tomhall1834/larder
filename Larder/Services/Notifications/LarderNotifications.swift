@@ -63,21 +63,19 @@ final class LarderNotifications: NSObject {
         inputs.loggedToday = Set(logged.compactMap { MealSlot(rawValue: $0.meal) })
         inputs.sessions = sessions(context: context, now: now)
         inputs.shoppingCount = household.shopping.filter { !$0.isDismissed && $0.boughtAt == nil }.count
+        inputs.times = DayTimes.load(defaults)
 
-        // Live Activities (LARD-147 to LARD-149) don't depend on notification permission.
+        // Live Activities (LARD-147 to LARD-149) don't depend on notification permission; each has
+        // its own switch (Tommy, 09/12).
         let activities = LiveActivityCenter.shared
-        if inputs.enabled.contains(.meal) || inputs.enabled.contains(.training) {
-            activities.scheduleDay(plan: inputs.enabled.contains(.meal) ? household.plan : [],
-                                   loggedToday: inputs.loggedToday,
-                                   sessions: inputs.enabled.contains(.training) ? inputs.sessions : [], now: now)
-        }
+        activities.scheduleDay(plan: household.plan, loggedToday: inputs.loggedToday, sessions: inputs.sessions,
+                               times: inputs.times, now: now)
         activities.refreshWater(context: context, now: now)
 
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
-        if includeWater, !(activities.isAllowed && NotificationKind.enabled(in: defaults).contains(.water)
-                             && LiveActivityCenter.waterHours.contains(Calendar.current.component(.hour, from: now))) {
+        if includeWater, !activities.showsWater(now: now) {
             let water = (try? context.fetch(FetchDescriptor<WaterEntry>(
                 predicate: #Predicate { $0.loggedAt >= start && $0.loggedAt < end }))) ?? []
             let target = defaults.object(forKey: "water.targetMl") as? Int ?? WaterPlan.defaultTargetMl
@@ -266,12 +264,19 @@ final class LarderNotifications: NSObject {
 }
 
 extension LarderNotifications: UNUserNotificationCenterDelegate {
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    /// The completion handler goes back on the main thread. The async form of this method finished
+    /// on a background thread, and UIKit aborted the app on every tap (Tommy, 09/12: tapping a
+    /// notification didn't open the app; crash logs showed the assertion).
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping @Sendable () -> Void) {
         let action = response.actionIdentifier
         let info = response.notification.request.content.userInfo.reduce(into: [String: String]()) { result, pair in
             if let key = pair.key as? String, let value = pair.value as? String { result[key] = value }
         }
-        await handle(action: action, info: info)
+        Task { @MainActor in
+            await LarderNotifications.shared.handle(action: action, info: info)
+            completionHandler()
+        }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,

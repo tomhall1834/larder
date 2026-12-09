@@ -189,15 +189,46 @@ private struct LockScreenView: View {
                 Lead(kind: kind, state: state)
                     .font(.title2.monospacedDigit().weight(.semibold))
             }
-            if let progress = state.progress {
+            // The list takes the progress bar's place on a trip: the Lock Screen gives 160 pt.
+            if let progress = state.progress, !showsList {
                 ProgressView(value: progress).tint(Color.accent)
                     .accessibilityLabel(state.value ?? "")
             }
-            if kind != .timer {
+            if showsList, let items = state.items {
+                ShoppingLines(items: items)
+            } else if kind != .timer {
                 Actions(kind: kind, key: key, info: info, state: state)
             }
         }
         .foregroundStyle(Color.onband)
-        .padding(16)
+        .padding(showsList ? 12 : 16)
+    }
+
+    private var showsList: Bool { kind == .shopping && state.items?.isEmpty == false }
+}
+
+/// More of the list on the Lock Screen (Tommy, 09/12): what's left, next first, in two columns.
+/// Each one ticks off without opening the app.
+private struct ShoppingLines: View {
+    let items: [StockfitActivity.ShoppingLine]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                  alignment: .leading, spacing: 4) {
+            ForEach(items) { item in
+                Button(intent: GotShoppingItemIntent(item: item.id)) {
+                    Label {
+                        Text(item.name).lineLimit(1)
+                    } icon: {
+                        Image(systemName: "circle").foregroundStyle(Color.accent)
+                    }
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Got \(item.name)")
+            }
+        }
     }
 }

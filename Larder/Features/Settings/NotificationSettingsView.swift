@@ -7,6 +7,13 @@ struct NotificationSettingsView: View {
     @State private var status: UNAuthorizationStatus = .notDetermined
     @State private var enabled = NotificationKind.enabled()
     @State private var testsSent: Int?
+    @State private var times = DayTimes.load()
+    @State private var activitiesOn = Dictionary(uniqueKeysWithValues: Self.activityKinds.map {
+        ($0, LiveActivityCenter.isOn($0))
+    })
+
+    /// The Live Activities with a switch; a shopping trip starts only when you tap I'm shopping.
+    static let activityKinds: [StockfitActivity.Kind] = [.meal, .workout, .water, .timer]
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
 
@@ -30,6 +37,46 @@ struct NotificationSettingsView: View {
                          : "Stockfit asks once. You can change your mind in iPhone Settings.")
                 }
             }
+            // When this person eats and trains (Tommy, 09/12): reminders and Live Activities follow it.
+            Section {
+                ForEach(MealSlot.allCases, id: \.self) { slot in
+                    timeRow(slot.singular.capitalized, minutes: Binding(
+                        get: { times.minutes(for: slot) }, set: { times.set($0, for: slot) }))
+                }
+                timeRow("Training", minutes: $times.training)
+            } header: {
+                Text("Your day")
+            } footer: {
+                Text("A meal's Live Activity starts at its time, and a reminder comes an hour later if it isn't logged. Training's reminder comes an hour before.")
+            }
+            .listRowBackground(Color.surface)
+            .onChange(of: times) { _, new in
+                new.save()
+                LiveActivityCenter.shared.timesChanged()
+                Task { await LarderNotifications.shared.reschedule() }
+            }
+
+            Section {
+                ForEach(Self.activityKinds, id: \.self) { kind in
+                    Toggle(isOn: Binding(get: { activitiesOn[kind] ?? true }, set: { on in
+                        activitiesOn[kind] = on
+                        LiveActivityCenter.shared.setOn(on, for: kind)
+                        Task { await LarderNotifications.shared.reschedule() }
+                    })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Self.activityTitle(kind)).font(.dm(.body)).foregroundStyle(.ink)
+                            Text(Self.activityDetail(kind)).font(.dm(.caption)).foregroundStyle(.muted)
+                        }
+                    }
+                    .frame(minHeight: 44)
+                }
+            } header: {
+                Text("Live Activities")
+            } footer: {
+                Text("On the Lock Screen and in the Dynamic Island. A shopping trip shows when you tap I'm shopping.")
+            }
+            .listRowBackground(Color.surface)
+
             Section {
                 ForEach(NotificationKind.allCases) { kind in
                     Toggle(isOn: binding(kind)) {
@@ -40,6 +87,8 @@ struct NotificationSettingsView: View {
                     }
                     .frame(minHeight: 44)
                 }
+            } header: {
+                Text("Notifications")
             } footer: {
                 Text("Quiet from 9 pm to 7 am, and never more than \(NotificationPlanner.dailyLimit) a day. +250 ml works without opening Stockfit; Log it opens the meal so the larder is updated too.")
             }
@@ -80,6 +129,36 @@ struct NotificationSettingsView: View {
                 if on, status == .notDetermined { await LarderNotifications.shared.requestPermission(); await load() }
                 await LarderNotifications.shared.reschedule()
             }
+        }
+    }
+
+    private func timeRow(_ title: String, minutes: Binding<Int>) -> some View {
+        DatePicker(selection: Binding(
+            get: { DayTimes.date(minutes.wrappedValue, on: .now) ?? .now },
+            set: { minutes.wrappedValue = DayTimes.minutes(of: $0) }
+        ), displayedComponents: .hourAndMinute) {
+            Text(title).font(.dm(.body)).foregroundStyle(.ink)
+        }
+        .frame(minHeight: 44)
+    }
+
+    static func activityTitle(_ kind: StockfitActivity.Kind) -> String {
+        switch kind {
+        case .meal: "Planned meals"
+        case .workout: "Training"
+        case .water: "Water"
+        case .timer: "Cook timers"
+        case .shopping: "Shopping trip"
+        }
+    }
+
+    static func activityDetail(_ kind: StockfitActivity.Kind) -> String {
+        switch kind {
+        case .meal: "From the meal's time for an hour, with Log it."
+        case .workout: "From your training time, with Start and Done."
+        case .water: "7 am to 9 pm, with quick add buttons."
+        case .timer: "The timer finishing soonest, while you cook."
+        case .shopping: "Your list while you shop."
         }
     }
 

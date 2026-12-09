@@ -435,3 +435,9 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - The bundled recipe book goes from 37 to 127 recipes (21 breakfasts, 49 lunches, 62 dinners; some fit two meals), written into `tools/make_recipe_book.py` as before. The script now fails if a recipe's kcal is more than 12% off 4/4/9 of its macros.
 - Lunch is planned for one by default (`MealServings`): Plan my week, swaps and Add to plan scale a lunch to 1 serving as a new copy. Breakfast, dinner and leftovers keep the household's servings.
 - Remove from plan is in the swap sheet and in a recipe's Change menu, not only Week's touch-and-hold menu.
+
+## 54. Your day times; Live Activity switches; notification taps (Tommy, 09/12/2026)
+- Tapping a notification crashed the app: the async `didReceive` delegate finished off the main thread and UIKit asserted. It now uses the completion-handler form and calls it on the main actor.
+- Settings, Notifications has "Your day": breakfast, lunch, dinner and training times (`DayTimes`, kept on this phone; defaults 08:00, 13:00, 19:00, 18:00). A meal's Live Activity starts at its time and its "not logged" reminder comes an hour later; training's reminder comes an hour before (not before 07:00) and its Live Activity starts at the time. Breakfast and lunch reminders move from 10:00 and 14:30 to 09:00 and 14:00 by default; dinner stays at 20:00.
+- Each Live Activity (planned meals, training, water, cook timers) has its own switch, all on to start with. They no longer depend on the notification switches. A shopping trip only starts from I'm shopping.
+- The shopping trip's Lock Screen view lists up to six items left, in two columns, each ticked off with a tap, in place of the progress bar.

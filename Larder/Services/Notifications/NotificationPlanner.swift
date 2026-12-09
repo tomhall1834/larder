@@ -21,10 +21,10 @@ enum NotificationKind: String, CaseIterable, Identifiable, Sendable {
     var detail: String {
         switch self {
         case .water: "Add a glass straight from the notification."
-        case .meal: "Log it or say not today, without opening the app."
+        case .meal: "An hour after the meal's time, if it isn't logged."
         case .useBy: "The morning before something's use-by date."
         case .planWeek: "Sunday at 5 pm."
-        case .training: "The morning of a planned session."
+        case .training: "An hour before your training time."
         case .shopping: "Saturday at 9 am, if there's anything on it."
         }
     }
@@ -96,6 +96,8 @@ struct NotificationInputs: Sendable {
     var enabled: Set<NotificationKind> = Set(NotificationKind.allCases)
     /// Things left to buy, for the weekly reminder (LARD-151).
     var shoppingCount = 0
+    /// When this person eats and trains (Tommy, 09/12).
+    var times = DayTimes()
 }
 
 /// Works out the next two days' notifications, plus Sunday's "plan next week" (LARD-139). Pure, so it's tested.
@@ -108,7 +110,6 @@ enum NotificationPlanner {
     /// Every identifier starts with this, so rescheduling replaces only Larder's own.
     static let prefix = "larder."
 
-    static let mealTimes: [MealSlot: (hour: Int, minute: Int)] = [.breakfast: (10, 0), .lunch: (14, 30), .dinner: (20, 0)]
     static let morning = (hour: 8, minute: 0)
     static let planWeekTime = (weekday: 1, hour: 17) // Sunday
     static let shoppingTime = (weekday: 7, hour: 9) // Saturday (LARD-151)
@@ -128,8 +129,10 @@ enum NotificationPlanner {
         if inputs.enabled.contains(.training) {
             for session in inputs.sessions where !session.kind.isRest {
                 let day = calendar.startOfDay(for: session.date)
+                // An hour before training, but not inside quiet hours (Tommy, 09/12).
+                let at = max(inputs.times.training - DayTimes.trainingReminderLead, quietEnd * 60)
                 guard day == today || day == tomorrow,
-                      let date = time(on: day, morning.hour, morning.minute, calendar) else { continue }
+                      let date = DayTimes.date(at, on: day, calendar: calendar) else { continue }
                 result.append(PlannedNotification(
                     id: prefix + "training." + key(day), kind: .training, category: .training, date: date,
                     title: "Today: \(session.title)", body: session.subtitle))
@@ -184,7 +187,8 @@ enum NotificationPlanner {
                 guard let entry = PlanMoves.entry(inputs.plan, day: day, slot: slot, calendar: calendar),
                       let recipe = entry.recipe, entry.cookedAt == nil,
                       !(calendar.isDate(day, inSameDayAs: inputs.now) && inputs.loggedToday.contains(slot)),
-                      let at = mealTimes[slot], let date = time(on: day, at.hour, at.minute, calendar) else { return nil }
+                      let date = DayTimes.date(inputs.times.minutes(for: slot) + DayTimes.logReminderDelay,
+                                               on: day, calendar: calendar) else { return nil }
                 let canLog = recipe.nutritionPerServing != nil
                 // A recipe goes through its sheet, so the larder is updated (Tommy, 08/12); an outline logs in place.
                 let category: NotificationCategory = !recipe.isOutline ? .dinner : canLog ? .meal : .mealNoLog
