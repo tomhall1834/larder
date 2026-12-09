@@ -1303,6 +1303,194 @@ Turkey meatball traybake | dinner | 35 | 520 | 40 | 44 | 18 | Turkey meatballs r
 - Olive oil; 1; tbsp; staple
 > Roll the mince with the oregano into small balls.
 > Toss with the gnocchi, sliced pepper, tomatoes and oil and roast at 200°C for 25 minutes.
+
+Banana and peanut butter overnight oats | breakfast | 5 | 420 | 17 | 56 | 14 | Oats soaked with milk, banana and a swirl of peanut butter
+- Rolled oats; 100; g
+- Milk; 300; ml
+- Bananas; 1; count
+- Peanut butter; 2; tbsp
+> Mash half the banana and stir it into the oats and milk with the peanut butter.
+> Leave in the fridge overnight and top with the rest of the banana, sliced.
+
+Banana bread slice with yoghurt | breakfast | 5 | 340 | 11 | 48 | 11 | A thick slice of banana bread with Greek yoghurt and berries
+- Banana bread; 2; slices
+- Greek yoghurt; 150; g
+- Frozen berries; 100; g
+> Toast the banana bread lightly.
+> Serve with the yoghurt and berries.
+
+Banana and cinnamon yoghurt bowl | breakfast | 5 | 300 | 18 | 40 | 7 | Greek yoghurt, sliced banana, cinnamon and a few oats
+- Greek yoghurt; 300; g
+- Bananas; 2; count
+- Rolled oats; 30; g
+- Ground cinnamon; 1; tsp
+- Honey; 1; tsp
+> Spoon the yoghurt into bowls.
+> Top with sliced banana, oats, cinnamon and honey.
+
+Banana protein shake | breakfast | 5 | 390 | 30 | 46 | 8 | Milk, banana, protein powder and oats, blended
+- Milk; 500; ml
+- Bananas; 2; count
+- Protein powder; 40; g
+- Rolled oats; 30; g
+> Blend everything until smooth and serve straight away.
+
+Banana French toast | breakfast | 15 | 430 | 18 | 58 | 14 | Eggy bread with caramelised banana
+- Eggs; 3; count
+- Milk; 60; ml
+- Wholemeal bread; 4; slices
+- Bananas; 2; count
+- Butter; 10; g
+- Ground cinnamon; 1; tsp
+> Beat the eggs, milk and cinnamon and soak the bread in it.
+> Fry the bread in the butter for 2 to 3 minutes a side, then fry the sliced banana for a minute.
+> Serve the toast topped with the banana.
+
+Chocolate banana porridge | breakfast | 10 | 390 | 15 | 60 | 9 | Porridge with cocoa and banana
+- Porridge oats; 100; g
+- Milk; 400; ml
+- Bananas; 1; count
+- Cocoa powder; 1; tbsp
+> Cook the oats in the milk with the cocoa for 4 to 5 minutes.
+> Top with sliced banana.
+
+
+Avocado and egg toast | breakfast | 10 | 420 | 18 | 30 | 25 | Smashed avocado and a poached egg on sourdough
+- Sourdough bread; 2; slices
+- Avocado; 1; count
+- Eggs; 2; count
+- Lemon; 0.5; count
+- Chilli flakes; 1; pinch
+> Poach the eggs for 3 minutes.
+> Mash the avocado with lemon juice, spread on the toast and top with the eggs and chilli.
+
+Greek yoghurt with honey and walnuts | breakfast | 5 | 310 | 18 | 22 | 17 | Thick yoghurt, honey and toasted walnuts
+- Greek yoghurt; 300; g
+- Walnuts; 30; g
+- Honey; 2; tsp
+> Spoon the yoghurt into bowls and top with the walnuts and honey.
+
+Apple and cinnamon porridge | breakfast | 10 | 360 | 13 | 58 | 8 | Porridge with grated apple and cinnamon
+- Porridge oats; 100; g
+- Milk; 400; ml
+- Apple; 1; count
+- Ground cinnamon; 1; tsp
+> Cook the oats in the milk for 4 to 5 minutes with half the apple, grated.
+> Top with the rest of the apple and the cinnamon.
+
+Granola with milk and berries | breakfast | 5 | 380 | 13 | 54 | 12 | Crunchy granola, cold milk and berries
+- Granola; 100; g
+- Milk; 300; ml
+- Frozen berries; 100; g
+> Pour the granola into bowls with the milk and top with the berries.
+
+
+
+Tuna mayo jacket potato | lunch | 70 | 450 | 30 | 55 | 12 | Baked potato with tuna, sweetcorn and light mayo
+- Baking potato; 1; count
+- Tinned tuna; 1; tin
+- Sweetcorn; 50; g
+- Light mayonnaise; 1; tbsp
+> Bake the potato at 200°C for an hour, or microwave for 8 minutes then crisp in the oven.
+> Mix the tuna, sweetcorn and mayo and pile into the potato.
+
+Hummus and falafel wrap | lunch | 10 | 470 | 16 | 58 | 19 | Falafel, hummus and salad in a wrap
+- Tortilla wraps; 1; count
+- Falafel; 4; count
+- Hummus; 2; tbsp
+- Little gem lettuce; 0.5; count
+- Tomatoes; 1; count
+> Warm the falafel.
+> Spread the wrap with hummus, add the falafel and salad and roll up.
+
+Egg mayo sandwich | lunch | 10 | 400 | 20 | 34 | 20 | Chopped egg and light mayo with cress on wholemeal
+- Eggs; 2; count
+- Light mayonnaise; 1; tbsp
+- Wholemeal bread; 2; slices
+- Cress; 1; tbsp
+> Hard-boil the eggs for 9 minutes, cool and chop.
+> Mix with the mayo and cress and fill the sandwich.
+
+Chicken Caesar salad | lunch | 15 | 430 | 40 | 18 | 22 | Chicken, romaine, parmesan and croutons with a light dressing
+- Cooked chicken breast; 150; g
+- Romaine lettuce; 1; count
+- Parmesan; 15; g
+- Croutons; 20; g
+- Caesar dressing; 1; tbsp
+> Toss the torn lettuce with the dressing.
+> Top with sliced chicken, parmesan and croutons.
+
+
+Tomato soup with cheese toast | lunch | 15 | 410 | 16 | 50 | 16 | Tomato soup and a slice of cheese on toast
+- Tomato soup; 1; tin
+- Wholemeal bread; 2; slices
+- Mature cheddar; 40; g
+> Heat the soup.
+> Grill the cheese on the toast and serve on the side.
+
+Leftover chicken noodle soup | lunch | 15 | 380 | 30 | 44 | 8 | Quick broth with noodles, chicken and greens
+- Chicken stock cube; 1; count
+- Egg noodles; 100; g
+- Cooked chicken breast; 120; g
+- Pak choi; 1; count
+- Soy sauce; 1; tbsp
+> Bring 800 ml of water to the boil with the stock cube and soy.
+> Add the noodles for 4 minutes, then the chicken and pak choi for 2 more.
+
+
+Quinoa and roast veg bowl | lunch | 30 | 440 | 14 | 58 | 16 | Quinoa with roasted peppers, courgette and feta
+- Quinoa; 120; g
+- Red pepper; 1; count
+- Courgette; 1; count
+- Feta; 60; g
+- Olive oil; 1; tbsp; staple
+> Roast the chopped pepper and courgette in the oil at 200°C for 25 minutes.
+> Cook the quinoa for 15 minutes, then top with the veg and crumbled feta.
+
+Banana and peanut butter wrap | lunch | 5 | 410 | 13 | 54 | 16 | A quick wrap with peanut butter, banana and a drizzle of honey
+- Tortilla wraps; 1; count
+- Peanut butter; 1; tbsp
+- Bananas; 1; count
+- Honey; 1; tsp
+> Spread the wrap with peanut butter, add the banana and honey, and roll up.
+
+Turkey and cranberry sandwich | lunch | 5 | 390 | 30 | 46 | 9 | Sliced turkey, cranberry sauce and spinach on wholemeal
+- Wholemeal bread; 2; slices
+- Sliced turkey; 80; g
+- Cranberry sauce; 1; tbsp
+- Spinach; 20; g
+> Fill the bread with the turkey, cranberry and spinach.
+
+
+Beef chilli with rice | dinner | 40 | 620 | 40 | 70 | 18 | Lean mince chilli with kidney beans and rice
+- Lean beef mince; 300; g
+- Kidney beans; 1; tin
+- Tinned chopped tomatoes; 1; count
+- Onion; 1; count
+- Chilli powder; 2; tsp
+- Basmati rice; 150; g
+> Brown the mince with the chopped onion, then add the chilli powder.
+> Add the tomatoes and beans and simmer for 25 minutes.
+> Serve with the cooked rice.
+
+Baked cod with potatoes and peas | dinner | 35 | 480 | 38 | 52 | 12 | Lemony baked cod with new potatoes and peas
+- Cod fillets; 2; count
+- New potatoes; 400; g
+- Frozen peas; 150; g
+- Lemon; 1; count
+- Olive oil; 1; tbsp; staple
+> Boil the potatoes for 15 minutes.
+> Bake the cod with lemon and oil at 200°C for 12 minutes, and cook the peas for 3.
+
+
+Pesto pasta with chicken | dinner | 20 | 620 | 42 | 66 | 20 | Penne with pesto, chicken and cherry tomatoes
+- Penne; 200; g
+- Chicken breasts; 2; count
+- Green pesto; 2; tbsp
+- Cherry tomatoes; 150; g
+> Cook the pasta.
+> Fry the sliced chicken for 8 minutes, then toss with the pasta, pesto and halved tomatoes.
+
 """
 
 MEALS = {"breakfast", "lunch", "dinner"}

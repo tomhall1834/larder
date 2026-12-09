@@ -7660,5 +7660,1107 @@
   "proteinG": 40.0,
   "carbsG": 44.0,
   "fatG": 18.0
+ },
+ {
+  "id": "4f7c593f-4526-5835-a7a2-7091acef4a7d",
+  "title": "Banana and peanut butter overnight oats",
+  "minutes": 5,
+  "kcalPerServing": 420,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "33842824-0ec8-5302-b5b7-a6d2aa02a326",
+    "name": "Rolled oats",
+    "quantity": 100.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "8f4f8aea-bba1-56c0-9701-f940c81c7916",
+    "name": "Milk",
+    "quantity": 300.0,
+    "unit": "ml",
+    "isStaple": false
+   },
+   {
+    "id": "d461ae9e-2d2b-5abc-8337-6617484f8063",
+    "name": "Bananas",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "4654630e-47ea-543a-942c-d27d20623853",
+    "name": "Peanut butter",
+    "quantity": 2.0,
+    "unit": "tbsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Mash half the banana and stir it into the oats and milk with the peanut butter.",
+   "Leave in the fridge overnight and top with the rest of the banana, sliced."
+  ],
+  "pitch": "Oats soaked with milk, banana and a swirl of peanut butter",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 17.0,
+  "carbsG": 56.0,
+  "fatG": 14.0
+ },
+ {
+  "id": "8eb1df20-1ee5-564b-92eb-3a89da11488b",
+  "title": "Banana bread slice with yoghurt",
+  "minutes": 5,
+  "kcalPerServing": 340,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "4b2e8f7b-7ea1-543e-8e7b-f9db35811865",
+    "name": "Banana bread",
+    "quantity": 2.0,
+    "unit": "slices",
+    "isStaple": false
+   },
+   {
+    "id": "d6f022d9-c351-529b-a098-43ea81a32cee",
+    "name": "Greek yoghurt",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "bc8433a5-250f-54c5-8ae3-ca20d5ab0338",
+    "name": "Frozen berries",
+    "quantity": 100.0,
+    "unit": "g",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Toast the banana bread lightly.",
+   "Serve with the yoghurt and berries."
+  ],
+  "pitch": "A thick slice of banana bread with Greek yoghurt and berries",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 11.0,
+  "carbsG": 48.0,
+  "fatG": 11.0
+ },
+ {
+  "id": "b64124d3-57c3-54e9-818b-74227c0da9a9",
+  "title": "Banana and cinnamon yoghurt bowl",
+  "minutes": 5,
+  "kcalPerServing": 300,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "0ab55652-5979-5e6c-8d3f-614c7653dec1",
+    "name": "Greek yoghurt",
+    "quantity": 300.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "a7d851c6-71d2-5fc1-a514-eee06b9a68f1",
+    "name": "Bananas",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "5f94a000-e678-5534-9c96-020725d33a62",
+    "name": "Rolled oats",
+    "quantity": 30.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "08585f8f-7e26-5d29-988b-7fafad3be92b",
+    "name": "Ground cinnamon",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": false
+   },
+   {
+    "id": "b37c9a86-a07c-5e26-bc90-ebcb2605a118",
+    "name": "Honey",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Spoon the yoghurt into bowls.",
+   "Top with sliced banana, oats, cinnamon and honey."
+  ],
+  "pitch": "Greek yoghurt, sliced banana, cinnamon and a few oats",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 18.0,
+  "carbsG": 40.0,
+  "fatG": 7.0
+ },
+ {
+  "id": "8787cc09-fed4-53ab-ac9c-250e0c5fdde2",
+  "title": "Banana protein shake",
+  "minutes": 5,
+  "kcalPerServing": 390,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "d700beb6-88ca-597c-8fd0-817534880503",
+    "name": "Milk",
+    "quantity": 500.0,
+    "unit": "ml",
+    "isStaple": false
+   },
+   {
+    "id": "ae47f97b-703f-563e-8162-e4aa323e6dfa",
+    "name": "Bananas",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "7bd3df2c-baf7-547c-830c-e782d3ac5701",
+    "name": "Protein powder",
+    "quantity": 40.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "7e48fe67-ba9a-5e18-bc83-52cab97a6222",
+    "name": "Rolled oats",
+    "quantity": 30.0,
+    "unit": "g",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Blend everything until smooth and serve straight away."
+  ],
+  "pitch": "Milk, banana, protein powder and oats, blended",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 30.0,
+  "carbsG": 46.0,
+  "fatG": 8.0
+ },
+ {
+  "id": "6f4c75b1-de78-545c-8c90-c380e6bfbde9",
+  "title": "Banana French toast",
+  "minutes": 15,
+  "kcalPerServing": 430,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "947adb41-35d5-5db5-88a2-bc582062ae82",
+    "name": "Eggs",
+    "quantity": 3.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "1689f232-bb3e-5e42-a441-efd0ffb4ab70",
+    "name": "Milk",
+    "quantity": 60.0,
+    "unit": "ml",
+    "isStaple": false
+   },
+   {
+    "id": "f6d6bbd7-de80-5be5-83ca-b15c84a50976",
+    "name": "Wholemeal bread",
+    "quantity": 4.0,
+    "unit": "slices",
+    "isStaple": false
+   },
+   {
+    "id": "db02d5f6-6895-59cb-ae44-980ecc8815f3",
+    "name": "Bananas",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "5741fcf4-5920-59ad-aa9a-7365c40cc491",
+    "name": "Butter",
+    "quantity": 10.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "7c23e6af-d30b-555d-8ce5-82acaee04d10",
+    "name": "Ground cinnamon",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Beat the eggs, milk and cinnamon and soak the bread in it.",
+   "Fry the bread in the butter for 2 to 3 minutes a side, then fry the sliced banana for a minute.",
+   "Serve the toast topped with the banana."
+  ],
+  "pitch": "Eggy bread with caramelised banana",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 18.0,
+  "carbsG": 58.0,
+  "fatG": 14.0
+ },
+ {
+  "id": "219d0ae8-9f85-58ac-a5d6-45b579067c95",
+  "title": "Chocolate banana porridge",
+  "minutes": 10,
+  "kcalPerServing": 390,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "98d5f8cd-7300-5c6c-9bf0-679de1970351",
+    "name": "Porridge oats",
+    "quantity": 100.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "15469cbc-03d6-51e6-9fed-2c237853b9ec",
+    "name": "Milk",
+    "quantity": 400.0,
+    "unit": "ml",
+    "isStaple": false
+   },
+   {
+    "id": "9765ff46-cc20-57aa-8715-f9f3141c07df",
+    "name": "Bananas",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "56199b0c-c1ce-59a2-addb-a3049fb270aa",
+    "name": "Cocoa powder",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Cook the oats in the milk with the cocoa for 4 to 5 minutes.",
+   "Top with sliced banana."
+  ],
+  "pitch": "Porridge with cocoa and banana",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 15.0,
+  "carbsG": 60.0,
+  "fatG": 9.0
+ },
+ {
+  "id": "b1d6dc8a-1702-5c2f-b1d0-0d389fd031ef",
+  "title": "Avocado and egg toast",
+  "minutes": 10,
+  "kcalPerServing": 420,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "731e38c3-538f-5bf6-a510-c2859167e2f4",
+    "name": "Sourdough bread",
+    "quantity": 2.0,
+    "unit": "slices",
+    "isStaple": false
+   },
+   {
+    "id": "3c6a039a-b003-594d-80f8-1b28ffb28552",
+    "name": "Avocado",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "e27b0571-4dc8-54c8-a3e7-25bab247a6a9",
+    "name": "Eggs",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "359d681d-fabd-55ab-8127-eb6b357cf231",
+    "name": "Lemon",
+    "quantity": 0.5,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "ccd8d210-a955-51dc-af85-77b8c74d7212",
+    "name": "Chilli flakes",
+    "quantity": 1.0,
+    "unit": "pinch",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Poach the eggs for 3 minutes.",
+   "Mash the avocado with lemon juice, spread on the toast and top with the eggs and chilli."
+  ],
+  "pitch": "Smashed avocado and a poached egg on sourdough",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 18.0,
+  "carbsG": 30.0,
+  "fatG": 25.0
+ },
+ {
+  "id": "80c67990-ae77-58ff-9c4d-90a42b1c00af",
+  "title": "Greek yoghurt with honey and walnuts",
+  "minutes": 5,
+  "kcalPerServing": 310,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "75169419-e9ab-5f42-afa5-66d5f1dffe84",
+    "name": "Greek yoghurt",
+    "quantity": 300.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "7e0ded97-c874-52a8-8514-0113786fb584",
+    "name": "Walnuts",
+    "quantity": 30.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "52c946a5-4636-5a7e-bd75-637868a3a83a",
+    "name": "Honey",
+    "quantity": 2.0,
+    "unit": "tsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Spoon the yoghurt into bowls and top with the walnuts and honey."
+  ],
+  "pitch": "Thick yoghurt, honey and toasted walnuts",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 18.0,
+  "carbsG": 22.0,
+  "fatG": 17.0
+ },
+ {
+  "id": "b3b9b13d-7b23-5eba-923e-84d77952bee1",
+  "title": "Apple and cinnamon porridge",
+  "minutes": 10,
+  "kcalPerServing": 360,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "84367312-ecba-5299-bc2c-f9ebf1936511",
+    "name": "Porridge oats",
+    "quantity": 100.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "036e9161-5dbd-519c-9eef-9f9013da4ec2",
+    "name": "Milk",
+    "quantity": 400.0,
+    "unit": "ml",
+    "isStaple": false
+   },
+   {
+    "id": "b76a3cb7-0564-5487-bfb3-8af0c0946842",
+    "name": "Apple",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "9f3a058c-0aa8-564d-b200-ef9119d8b6ab",
+    "name": "Ground cinnamon",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Cook the oats in the milk for 4 to 5 minutes with half the apple, grated.",
+   "Top with the rest of the apple and the cinnamon."
+  ],
+  "pitch": "Porridge with grated apple and cinnamon",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 13.0,
+  "carbsG": 58.0,
+  "fatG": 8.0
+ },
+ {
+  "id": "2829ab7b-eef2-50e8-a0cc-31548c6252a3",
+  "title": "Granola with milk and berries",
+  "minutes": 5,
+  "kcalPerServing": 380,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "3b7287df-a809-55ea-8e13-2c876de3b3da",
+    "name": "Granola",
+    "quantity": 100.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "5d4944d8-cacc-5a1e-ad1b-f5d5c86eda97",
+    "name": "Milk",
+    "quantity": 300.0,
+    "unit": "ml",
+    "isStaple": false
+   },
+   {
+    "id": "8f5d0ae1-1aa0-5b98-bde0-fcd4d012363b",
+    "name": "Frozen berries",
+    "quantity": 100.0,
+    "unit": "g",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Pour the granola into bowls with the milk and top with the berries."
+  ],
+  "pitch": "Crunchy granola, cold milk and berries",
+  "mealTypes": [
+   "breakfast"
+  ],
+  "proteinG": 13.0,
+  "carbsG": 54.0,
+  "fatG": 12.0
+ },
+ {
+  "id": "5cdf10e1-e8c9-5512-87ba-a42af8790355",
+  "title": "Tuna mayo jacket potato",
+  "minutes": 70,
+  "kcalPerServing": 450,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "193a3c53-a7f4-54d7-b22b-126b8038cee8",
+    "name": "Baking potato",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "57d80006-1790-5a84-b2bc-36cc68c6ab85",
+    "name": "Tinned tuna",
+    "quantity": 1.0,
+    "unit": "tin",
+    "isStaple": false
+   },
+   {
+    "id": "0ba77ac0-6f20-533f-813b-b404f53db28e",
+    "name": "Sweetcorn",
+    "quantity": 50.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "d9bebad5-57d3-5f6a-94f8-f4dd89798932",
+    "name": "Light mayonnaise",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Bake the potato at 200°C for an hour, or microwave for 8 minutes then crisp in the oven.",
+   "Mix the tuna, sweetcorn and mayo and pile into the potato."
+  ],
+  "pitch": "Baked potato with tuna, sweetcorn and light mayo",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 30.0,
+  "carbsG": 55.0,
+  "fatG": 12.0
+ },
+ {
+  "id": "49a99478-4d71-5257-aa4e-d5d3c721afd6",
+  "title": "Hummus and falafel wrap",
+  "minutes": 10,
+  "kcalPerServing": 470,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "79981cec-8544-5d9d-ae03-3b28cccb95f5",
+    "name": "Tortilla wraps",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "eeffec3b-1e8c-596c-baf1-fc97d7334253",
+    "name": "Falafel",
+    "quantity": 4.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "261bb455-69dc-58c2-aa05-f4b0f5841776",
+    "name": "Hummus",
+    "quantity": 2.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "16923b14-9c90-5b5d-a192-715b51e75a63",
+    "name": "Little gem lettuce",
+    "quantity": 0.5,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "1023f794-ea47-53a4-bb9f-3b9a61c2e87d",
+    "name": "Tomatoes",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Warm the falafel.",
+   "Spread the wrap with hummus, add the falafel and salad and roll up."
+  ],
+  "pitch": "Falafel, hummus and salad in a wrap",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 16.0,
+  "carbsG": 58.0,
+  "fatG": 19.0
+ },
+ {
+  "id": "74adaf22-86c4-5417-89a4-2bc0190669b5",
+  "title": "Egg mayo sandwich",
+  "minutes": 10,
+  "kcalPerServing": 400,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "62af43b7-5bd0-5389-9ce5-83f04d0d7efa",
+    "name": "Eggs",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "38f0e333-7c3e-5d62-aa06-fb8799467f5a",
+    "name": "Light mayonnaise",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "4da2bba7-c683-5305-8467-73e5be4fbccc",
+    "name": "Wholemeal bread",
+    "quantity": 2.0,
+    "unit": "slices",
+    "isStaple": false
+   },
+   {
+    "id": "7fa95898-4a8e-5678-8bc4-1a0254a37dbc",
+    "name": "Cress",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Hard-boil the eggs for 9 minutes, cool and chop.",
+   "Mix with the mayo and cress and fill the sandwich."
+  ],
+  "pitch": "Chopped egg and light mayo with cress on wholemeal",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 20.0,
+  "carbsG": 34.0,
+  "fatG": 20.0
+ },
+ {
+  "id": "c791edc8-d88f-5dc6-bbdf-bf7759bcf01a",
+  "title": "Chicken Caesar salad",
+  "minutes": 15,
+  "kcalPerServing": 430,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "d9542c40-7d89-56e1-b669-86cccf2551bf",
+    "name": "Cooked chicken breast",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "d7803966-40af-5c60-9133-e0f7c9472610",
+    "name": "Romaine lettuce",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "76bb7210-cc5c-5db8-adff-2925c2d7d674",
+    "name": "Parmesan",
+    "quantity": 15.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "bd504a88-8d45-551c-9284-c6661d9d0758",
+    "name": "Croutons",
+    "quantity": 20.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "8b0739cb-b210-5a2b-b4e2-8831f2415775",
+    "name": "Caesar dressing",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Toss the torn lettuce with the dressing.",
+   "Top with sliced chicken, parmesan and croutons."
+  ],
+  "pitch": "Chicken, romaine, parmesan and croutons with a light dressing",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 40.0,
+  "carbsG": 18.0,
+  "fatG": 22.0
+ },
+ {
+  "id": "6d97358b-9ed6-56ea-ae82-c06fdfd8cb2f",
+  "title": "Tomato soup with cheese toast",
+  "minutes": 15,
+  "kcalPerServing": 410,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "692525bd-c434-5603-a23c-107b89231f61",
+    "name": "Tomato soup",
+    "quantity": 1.0,
+    "unit": "tin",
+    "isStaple": false
+   },
+   {
+    "id": "c8fc5a6e-6ac0-5f85-b528-c6813605750d",
+    "name": "Wholemeal bread",
+    "quantity": 2.0,
+    "unit": "slices",
+    "isStaple": false
+   },
+   {
+    "id": "5e2cc976-5ef4-5307-bb19-e2b0f5e5762d",
+    "name": "Mature cheddar",
+    "quantity": 40.0,
+    "unit": "g",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Heat the soup.",
+   "Grill the cheese on the toast and serve on the side."
+  ],
+  "pitch": "Tomato soup and a slice of cheese on toast",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 16.0,
+  "carbsG": 50.0,
+  "fatG": 16.0
+ },
+ {
+  "id": "fc4ef81b-87b7-532c-91d9-eee9123a0eb8",
+  "title": "Leftover chicken noodle soup",
+  "minutes": 15,
+  "kcalPerServing": 380,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "36621be5-70a3-5bd1-b873-17fe76f808b8",
+    "name": "Chicken stock cube",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "68c3625e-7a8b-5111-bf2c-d1d91f705583",
+    "name": "Egg noodles",
+    "quantity": 100.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "0c7ae95c-45fa-579d-a83d-76a9a69c6081",
+    "name": "Cooked chicken breast",
+    "quantity": 120.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "4d0815de-cf5b-51d4-b5c9-cd30ba394ec0",
+    "name": "Pak choi",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "08557a35-8200-5e5c-b395-320978c4eb83",
+    "name": "Soy sauce",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Bring 800 ml of water to the boil with the stock cube and soy.",
+   "Add the noodles for 4 minutes, then the chicken and pak choi for 2 more."
+  ],
+  "pitch": "Quick broth with noodles, chicken and greens",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 30.0,
+  "carbsG": 44.0,
+  "fatG": 8.0
+ },
+ {
+  "id": "2fc07421-4076-54ac-8711-7baa9d0a057d",
+  "title": "Quinoa and roast veg bowl",
+  "minutes": 30,
+  "kcalPerServing": 440,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "db96dcf9-4374-54f4-8c5b-2a58371445e9",
+    "name": "Quinoa",
+    "quantity": 120.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "faf25fb4-2554-5d7b-b76c-7a766d61f11c",
+    "name": "Red pepper",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "d5ad3d18-b7eb-541f-b339-541eb1739dc1",
+    "name": "Courgette",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "4e1775d6-7ebd-585a-9614-6f63f51031b1",
+    "name": "Feta",
+    "quantity": 60.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "ca7aa3ce-e730-52bb-8659-ffa9383aa898",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Roast the chopped pepper and courgette in the oil at 200°C for 25 minutes.",
+   "Cook the quinoa for 15 minutes, then top with the veg and crumbled feta."
+  ],
+  "pitch": "Quinoa with roasted peppers, courgette and feta",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 14.0,
+  "carbsG": 58.0,
+  "fatG": 16.0
+ },
+ {
+  "id": "48d720e5-17fb-5e97-8bce-69de9b425317",
+  "title": "Banana and peanut butter wrap",
+  "minutes": 5,
+  "kcalPerServing": 410,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "f5bd1695-b4ab-5f51-a87d-32fd2c15dc03",
+    "name": "Tortilla wraps",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "5eb68c84-7657-57d6-b0e0-c5449f5ea0be",
+    "name": "Peanut butter",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "b1419ef2-f448-5de7-adc4-af4f3e77d47a",
+    "name": "Bananas",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "0c28f330-1253-531b-a774-3845c02eab9d",
+    "name": "Honey",
+    "quantity": 1.0,
+    "unit": "tsp",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Spread the wrap with peanut butter, add the banana and honey, and roll up."
+  ],
+  "pitch": "A quick wrap with peanut butter, banana and a drizzle of honey",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 13.0,
+  "carbsG": 54.0,
+  "fatG": 16.0
+ },
+ {
+  "id": "0dde677f-f866-51e3-8d82-c37dbc002e2f",
+  "title": "Turkey and cranberry sandwich",
+  "minutes": 5,
+  "kcalPerServing": 390,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "67d1f50c-4228-5278-91bb-36282fb1fd48",
+    "name": "Wholemeal bread",
+    "quantity": 2.0,
+    "unit": "slices",
+    "isStaple": false
+   },
+   {
+    "id": "6d7f71f7-5553-5a07-b8a2-b7655c62b387",
+    "name": "Sliced turkey",
+    "quantity": 80.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "f3068c48-f000-59eb-8b3c-5d2710903c4f",
+    "name": "Cranberry sauce",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "ffffa2d5-2ef6-5edb-a4b3-3126c2b1257b",
+    "name": "Spinach",
+    "quantity": 20.0,
+    "unit": "g",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Fill the bread with the turkey, cranberry and spinach."
+  ],
+  "pitch": "Sliced turkey, cranberry sauce and spinach on wholemeal",
+  "mealTypes": [
+   "lunch"
+  ],
+  "proteinG": 30.0,
+  "carbsG": 46.0,
+  "fatG": 9.0
+ },
+ {
+  "id": "14d98e51-4c0e-5b49-ae5b-70c6cf390bcb",
+  "title": "Beef chilli with rice",
+  "minutes": 40,
+  "kcalPerServing": 620,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "8ed20832-6c7c-51ed-b163-8efce2b7fad7",
+    "name": "Lean beef mince",
+    "quantity": 300.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "02b85aea-f895-50b2-8008-6628d1544114",
+    "name": "Kidney beans",
+    "quantity": 1.0,
+    "unit": "tin",
+    "isStaple": false
+   },
+   {
+    "id": "01713000-1c93-5604-8de3-15d1bd78b7bc",
+    "name": "Tinned chopped tomatoes",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "67b2b25b-1fab-5a61-bf23-33710eaabc85",
+    "name": "Onion",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "3ddacbfa-363a-56f5-9efa-873980592752",
+    "name": "Chilli powder",
+    "quantity": 2.0,
+    "unit": "tsp",
+    "isStaple": false
+   },
+   {
+    "id": "679db208-f3ed-55bd-ba5d-9b27e300ebf3",
+    "name": "Basmati rice",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Brown the mince with the chopped onion, then add the chilli powder.",
+   "Add the tomatoes and beans and simmer for 25 minutes.",
+   "Serve with the cooked rice."
+  ],
+  "pitch": "Lean mince chilli with kidney beans and rice",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 40.0,
+  "carbsG": 70.0,
+  "fatG": 18.0
+ },
+ {
+  "id": "06a7bd3d-e6b1-5b4b-a077-faa25a3607d0",
+  "title": "Baked cod with potatoes and peas",
+  "minutes": 35,
+  "kcalPerServing": 480,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "c5ed449a-1a70-5fc5-b88e-b824d29679f2",
+    "name": "Cod fillets",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "ded579e7-ddbc-5477-84de-84a860fe4f5f",
+    "name": "New potatoes",
+    "quantity": 400.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "28b6afbe-ed44-585f-8d23-88305be8ab09",
+    "name": "Frozen peas",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "0d8916ac-132d-5ef8-a862-703bf9667ebf",
+    "name": "Lemon",
+    "quantity": 1.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "732ea436-250c-50eb-b546-0504d02b3150",
+    "name": "Olive oil",
+    "quantity": 1.0,
+    "unit": "tbsp",
+    "isStaple": true
+   }
+  ],
+  "method": [
+   "Boil the potatoes for 15 minutes.",
+   "Bake the cod with lemon and oil at 200°C for 12 minutes, and cook the peas for 3."
+  ],
+  "pitch": "Lemony baked cod with new potatoes and peas",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 38.0,
+  "carbsG": 52.0,
+  "fatG": 12.0
+ },
+ {
+  "id": "dc8ee076-6030-5fc2-a96d-3afc2dd99dfa",
+  "title": "Pesto pasta with chicken",
+  "minutes": 20,
+  "kcalPerServing": 620,
+  "servings": 2,
+  "ingredients": [
+   {
+    "id": "1c5a7f86-7816-5761-8887-830b7df3bccf",
+    "name": "Penne",
+    "quantity": 200.0,
+    "unit": "g",
+    "isStaple": false
+   },
+   {
+    "id": "62ff0914-880d-5567-83a4-ff9b5459955b",
+    "name": "Chicken breasts",
+    "quantity": 2.0,
+    "unit": "count",
+    "isStaple": false
+   },
+   {
+    "id": "cfcab546-c401-579b-b63c-210b9db0ff78",
+    "name": "Green pesto",
+    "quantity": 2.0,
+    "unit": "tbsp",
+    "isStaple": false
+   },
+   {
+    "id": "ba887bb2-603a-5cce-b5d0-849ef8f1fb51",
+    "name": "Cherry tomatoes",
+    "quantity": 150.0,
+    "unit": "g",
+    "isStaple": false
+   }
+  ],
+  "method": [
+   "Cook the pasta.",
+   "Fry the sliced chicken for 8 minutes, then toss with the pasta, pesto and halved tomatoes."
+  ],
+  "pitch": "Penne with pesto, chicken and cherry tomatoes",
+  "mealTypes": [
+   "dinner"
+  ],
+  "proteinG": 42.0,
+  "carbsG": 66.0,
+  "fatG": 20.0
  }
 ]

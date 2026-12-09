@@ -210,6 +210,13 @@ struct MealSwapSheet: View {
     @State private var picked: [String] = []
     @FocusState private var typing: Bool
     @State private var logging = false
+    /// Plain foods matching the search, from UK CoFID then Open Food Facts (Tommy, 09/12).
+    @State private var foods: [FoodCandidate] = []
+    @State private var foodsShown = 10
+    @State private var brandsSearched: String?
+    @State private var searchingBrands = false
+    @State private var foodMessage: String?
+    @State private var planningFood: PlanFoodChoice?
 
     private var week: [Date] { WeekPlan.days() }
     private var title: String {
@@ -255,6 +262,7 @@ struct MealSwapSheet: View {
                     } header: {
                         Text("Your meals and recipe book")
                     }
+                    foodsSection
                 }
                 if searchText.isEmpty, asked == nil || !picked.isEmpty, !known.isEmpty {
                     Section("Suggested") {
@@ -345,6 +353,13 @@ struct MealSwapSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
+            .task(id: searchText) { await searchFoods() }
+            .sheet(item: $planningFood) { choice in
+                PlanFoodSheet(food: choice.food, slot: target.slot) { recipe in
+                    planningFood = nil
+                    pick(recipe, opens: false)
+                }
+            }
             .sheet(isPresented: $logging) {
                 LogFoodView(method: .search, meal: Meal(rawValue: target.slot.rawValue)) { dismiss() }
             }
@@ -414,6 +429,81 @@ struct MealSwapSheet: View {
         Task { await load(wish: text) }
     }
 
+    // MARK: Foods (Tommy, 09/12)
+
+    @ViewBuilder
+    private var foodsSection: some View {
+        Section {
+            ForEach(Array(foods.prefix(foodsShown).enumerated()), id: \.offset) { index, food in
+                Button { planningFood = PlanFoodChoice(id: index, food: food) } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(food.name).font(.dm(.headline)).foregroundStyle(.ink)
+                        Text([food.detail?.components(separatedBy: " · ").first, PlanFood.perText(food)]
+                            .compactMap { $0 }.joined(separator: " · "))
+                            .font(.dm(.caption)).foregroundStyle(.muted)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityHint("Choose how much, then plan it")
+            }
+            if foods.count > foodsShown {
+                Button("Show \(min(10, foods.count - foodsShown)) more") { withLarderAnimation { foodsShown += 10 } }
+                    .foregroundStyle(.accenttext)
+                    .frame(minHeight: 44)
+            }
+            if brandsSearched != searchText {
+                Button { Task { await searchBrands() } } label: {
+                    if searchingBrands {
+                        Label { Text("Searching Open Food Facts…") } icon: { ProgressView() }
+                    } else {
+                        Label("Search brands on Open Food Facts", systemImage: "magnifyingglass")
+                    }
+                }
+                .foregroundStyle(.accenttext)
+                .frame(minHeight: 44)
+                .disabled(searchingBrands || searchText.count < 2)
+            }
+            if let foodMessage {
+                Text(foodMessage).font(.dm(.subheadline)).foregroundStyle(.muted)
+            }
+        } header: {
+            Text("Foods")
+        } footer: {
+            Text("Plain foods and snacks from UK CoFID, and branded ones from Open Food Facts. Planned with nothing to cook.")
+        }
+    }
+
+    private func searchFoods() async {
+        let text = searchText
+        foodsShown = 10
+        foodMessage = nil
+        guard text.count >= 2 else { foods = []; return }
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+        let found = await CoFIDDatabase.shared.search(text, limit: 60)
+        guard !Task.isCancelled, text == searchText else { return }
+        foods = found.map(\.candidate)
+        if foods.isEmpty { foodMessage = "No plain foods called that. Try brands." }
+    }
+
+    private func searchBrands() async {
+        let text = searchText
+        searchingBrands = true
+        defer { searchingBrands = false }
+        do throws(OpenFoodFacts.LookupError) {
+            let found = try await OpenFoodFacts().search(text, limit: 30)
+            guard text == searchText else { return }
+            brandsSearched = text
+            let known = Set(foods.map { $0.name.lowercased() })
+            foods += found.filter { !known.contains($0.name.lowercased()) }
+            foodMessage = found.isEmpty ? "Nothing with calories on Open Food Facts for “\(text)”." : nil
+        } catch {
+            foodMessage = error.message
+        }
+    }
+
     private func load(wish: String?) async {
         loading = true
         error = nil
@@ -452,11 +542,12 @@ struct MealSwapSheet: View {
         .accessibilityHint(current?.recipe != nil ? "Swaps it in now" : "Plans it now")
     }
 
-    private func pick(_ recipe: Recipe) {
+    /// A food has nothing to cook, so it doesn't open a recipe page.
+    private func pick(_ recipe: Recipe, opens: Bool = true) {
         do {
             try withLarderAnimation { try swap.apply(recipe, to: target, store: store, ideas: ideas) }
             Feedback.play(.success)
-            if let entry = PlanMoves.entry(store.plan, day: target.day, slot: target.slot) { opened(entry) }
+            if opens, let entry = PlanMoves.entry(store.plan, day: target.day, slot: target.slot) { opened(entry) }
             dismiss()
         } catch {
             Feedback.play(.error)
@@ -465,3 +556,9 @@ struct MealSwapSheet: View {
     }
 }
 
+
+/// A food row tapped, for the amount sheet.
+struct PlanFoodChoice: Identifiable {
+    let id: Int
+    let food: FoodCandidate
+}

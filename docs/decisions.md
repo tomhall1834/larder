@@ -441,3 +441,7 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - Settings, Notifications has "Your day": breakfast, lunch, dinner and training times (`DayTimes`, kept on this phone; defaults 08:00, 13:00, 19:00, 18:00). A meal's Live Activity starts at its time and its "not logged" reminder comes an hour later; training's reminder comes an hour before (not before 07:00) and its Live Activity starts at the time. Breakfast and lunch reminders move from 10:00 and 14:30 to 09:00 and 14:00 by default; dinner stays at 20:00.
 - The water Live Activity ends once the day's target is reached. Each Live Activity (planned meals, training, water, cook timers) has its own switch, all on to start with. They no longer depend on the notification switches. A shopping trip only starts from I'm shopping.
 - The shopping trip's Lock Screen view lists up to six items left, in two columns, each ticked off with a tap, in place of the progress bar.
+
+## 55. Foods in plan search; recipe book to 149 (Tommy, 09/12/2026)
+- Planning a meal also searches plain foods: UK CoFID (bundled) as you type, ten at a time with Show more, and Open Food Facts brands on request. A food is planned as a one-line recipe for one person with "Nothing to cook." as its method, so it isn't sent to Claude, logs from the plan, goes on the shopping list and is sized for the household like any meal. Picking one doesn't open a recipe page.
+- 22 more recipes in the book (149), mostly simple breakfasts and lunches; banana is now in 11.
