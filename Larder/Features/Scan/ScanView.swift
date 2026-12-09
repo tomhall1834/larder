@@ -34,6 +34,7 @@ struct ScanView: View {
             }
         }
         .background(Color.bg)
+        .navyStatusArea()
         .tint(.accent)
         .onChange(of: pickedPhotos) { _, picked in
             guard !picked.isEmpty else { return }

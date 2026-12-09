@@ -105,10 +105,16 @@ struct RootView: View {
         .overlay(alignment: .bottom) {
             VStack(spacing: 0) {
                 if !actions.isEmpty {
+                    // A short fade, so cards scrolling under the bar end cleanly (Design 09/12).
+                    LinearGradient(colors: [Color.bg.opacity(0), Color.bg], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 16)
+                        .allowsHitTesting(false)
+                    // Unfolded, the bar spans the content column, lined up with the cards, and its
+                    // background runs to the bottom edge, as there's no tab bar under it.
                     QuickActionBar(actions: actions) { quickActions.send($0) }
-                        .frame(maxWidth: 640)
+                        .frame(maxWidth: sizeClass == .regular ? .infinity : 640)
                         .frame(maxWidth: .infinity)
-                        .background(Color.bg.ignoresSafeArea(edges: .horizontal))
+                        .background(Color.bg.ignoresSafeArea(edges: sizeClass == .regular ? [.horizontal, .bottom] : .horizontal))
                 }
                 // Folded: the bottom tabs. Unfolded, the rail takes their place.
                 if sizeClass != .regular { StyleCTabBar(selection: $tab) }

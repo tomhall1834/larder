@@ -49,6 +49,10 @@ targets:
         UILaunchScreen: # the Stockfit S on navy, as the icon (LARD-134)
           UIColorName: launch
           UIImageName: LaunchMark
+        # Light status bar text everywhere: every screen has the navy band (or navy fill) at the
+        # top, in light and dark (Design 09/12: the clock read dark on navy).
+        UIViewControllerBasedStatusBarAppearance: false
+        UIStatusBarStyle: UIStatusBarStyleLightContent
         UIAppFonts: [DMSans.ttf, DMSerifDisplay-Regular.ttf] # style C (LARD-135), SIL OFL, licences beside them
         CKSharingSupported: true
         UIBackgroundModes: [remote-notification] # CloudKit change pushes

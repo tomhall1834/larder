@@ -50,34 +50,34 @@ struct LogFoodView: View {
         NavigationStack {
             ScrollView {
                 Group {
+                    // Search and the photo, barcode and plan options come first (Tommy, 09/12); what's
+                    // logged already and the usuals follow.
                     if sizeClass == .regular {
-                        VStack(alignment: .leading, spacing: 16) {
-                            LoggedMealSection(meal: meal, day: day ?? .now)
-                            usualChips
-                            HStack(alignment: .top, spacing: 24) {
-                                VStack(alignment: .leading, spacing: 16) { methods; panel }
-                                VStack(alignment: .leading, spacing: 16) {
-                                    basketList
-                                    result
-                                    larderSection
-                                    if model.draft != nil || !model.basket.isEmpty { saveToggle }
-                                    if showsAccuracyNote { accuracyNote }
-                                }
+                        HStack(alignment: .top, spacing: 24) {
+                            VStack(alignment: .leading, spacing: 16) { methods; panel }
+                            VStack(alignment: .leading, spacing: 16) {
+                                basketList
+                                result
+                                larderSection
+                                if model.draft != nil || !model.basket.isEmpty { saveToggle }
+                                if showsAccuracyNote { accuracyNote }
+                                LoggedMealSection(meal: meal, day: day ?? .now)
+                                usualChips
                             }
                         }
                     } else {
                         VStack(alignment: .leading, spacing: 16) {
-                            if model.draft == nil {
-                                LoggedMealSection(meal: meal, day: day ?? .now)
-                                usualChips
-                            }
                             methods
-                            basketList
                             if model.draft == nil { panel }
+                            basketList
                             result
                             larderSection
                             if model.draft != nil || !model.basket.isEmpty { saveToggle }
                             if showsAccuracyNote { accuracyNote }
+                            if model.draft == nil {
+                                LoggedMealSection(meal: meal, day: day ?? .now)
+                                usualChips
+                            }
                         }
                     }
                 }
@@ -372,6 +372,7 @@ struct LogFoodView: View {
                 TextField("Search foods, e.g. porridge", text: $model.query)
                     .focused($focus, equals: .search)
                     .submitLabel(.search)
+                    .onSubmit { model.searchNow(hasOwnMatches: !UsualBook.search(model.query, in: usuals).isEmpty) }
                     .autocorrectionDisabled()
                     .frame(minHeight: 44)
             }

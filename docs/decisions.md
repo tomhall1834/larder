@@ -402,3 +402,9 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 
 ## 47. Brand search uses Open Food Facts' search service (Tommy, 09/12/2026)
 - The old `cgi/search.pl` page now answers busy times with a "users with an account" page (503), so brand search failed about one time in three. Brand search asks `search.openfoodfacts.org/search` first (answers in `hits`, brands as tags like `xx:Bundaberg`) and only falls back to the old page. If both fail, the message says search is busy and suggests asking Claude. Barcode lookups are unchanged.
+
+## 48. Light status bar on the navy band; Return searches; Log food leads with search (Design LARD-145, Tommy, 09/12/2026)
+- The status bar is always light (`UIStatusBarStyleLightContent`), and the navy band fills the top inset and, when unfolded, the camera column's trailing inset. Full-screen views without a band (Scan, Welcome) use `navyStatusArea()`. Content stays clear of the camera column: that gap is the safe area, not padding.
+- The quick action bar fades content above it, and spans the full width when unfolded.
+- Return in Log food searches CoFID at once; if nothing matches and none of your usuals do, it searches brands too.
+- Log food puts the search, scan and photo methods first; logged items and usual chips come last. Unfolded, methods sit on the left and the basket and results on the right.

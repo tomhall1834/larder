@@ -199,7 +199,7 @@ struct QuickActionBar: View {
                 .accessibilityHint(action.hint)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 20) // the same as the screens' content, so the edges line up
         .padding(.top, 10)
         .padding(.bottom, 8)
         // Fills the side strip the folded Duo keeps for its camera and status bar.
@@ -295,6 +295,34 @@ struct StyleCTabBar: View {
 
     private func select(_ id: String) {
         withAnimation(Animation.larder(reduceMotion)) { selection = id }
+    }
+}
+
+// MARK: Status area
+
+extension View {
+    /// Navy under the status bar for a full-screen view with no title band (Welcome, Scan): the
+    /// status text is always light (Design 09/12). Folded that's the strip across the top;
+    /// unfolded, the camera column down the right.
+    func navyStatusArea() -> some View { modifier(NavyStatusArea()) }
+}
+
+private struct NavyStatusArea: ViewModifier {
+    func body(content: Content) -> some View {
+        content.overlay {
+            GeometryReader { proxy in
+                let insets = proxy.safeAreaInsets
+                ZStack(alignment: .topTrailing) {
+                    Color.band.frame(height: insets.top).frame(maxWidth: .infinity)
+                    Color.band.frame(width: insets.trailing).frame(maxHeight: .infinity)
+                }
+                .frame(width: proxy.size.width + insets.leading + insets.trailing,
+                       height: proxy.size.height + insets.top + insets.bottom, alignment: .topTrailing)
+                .offset(x: -insets.leading, y: -insets.top)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 }
 

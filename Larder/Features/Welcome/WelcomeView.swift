@@ -77,6 +77,7 @@ struct WelcomeView: View {
                 .transition(.opacity)
             }
             .background(Color.bg)
+            .navyStatusArea()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if step != .hello {

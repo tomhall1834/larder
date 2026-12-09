@@ -249,6 +249,20 @@ final class LogFoodModel {
         }
     }
 
+    /// The keyboard's Search key (Tommy, 09/12): search the food list now, not after the pause,
+    /// and if it has nothing, go on to brands. `hasOwnMatches` is the person's usuals matching.
+    func searchNow(hasOwnMatches: Bool) {
+        searchTask?.cancel()
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 2 else { return }
+        searchTask = Task {
+            let found = await CoFIDDatabase.shared.search(query)
+            guard !Task.isCancelled else { return }
+            results = found
+            if found.isEmpty, !hasOwnMatches, brands.isEmpty { searchBrands() }
+        }
+    }
+
     /// Tonight's plan and anything else planned today, one serving each.
     nonisolated static func planCandidates(_ plan: [PlanEntry], on day: Date = .now, calendar: Calendar = .current) -> [FoodCandidate] {
         plan.filter { calendar.isDate($0.day, inSameDayAs: day) }
