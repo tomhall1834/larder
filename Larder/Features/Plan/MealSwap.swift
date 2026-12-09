@@ -19,6 +19,60 @@ enum MealSwap {
                                         exclude: exclude, guide: guide, limit: limit, now: now, calendar: calendar)
     }
 
+    /// A meal from before, with when it was last planned (Tommy, 09/12).
+    struct Past: Identifiable, Equatable {
+        let recipe: Recipe
+        let lastDay: Date
+        var id: Recipe.ID { recipe.id }
+    }
+
+    /// Meals planned before the target day, most recent first, one per dish. Leftovers and
+    /// thumbs-down meals are left out.
+    static func hadBefore(plan: [PlanEntry], before day: Date, calendar: Calendar = .current) -> [Past] {
+        let start = calendar.startOfDay(for: day)
+        let disliked = WeekDrafter.disliked(plan)
+        var seen: Set<String> = []
+        return plan.filter { $0.day < start }
+            .sorted { $0.day > $1.day }
+            .compactMap { entry -> Past? in
+                guard let recipe = entry.recipe, !Leftovers.isLeftover(recipe) else { return nil }
+                let key = WeekDrafter.key(recipe.title)
+                guard !disliked.contains(key), seen.insert(key).inserted else { return nil }
+                return Past(recipe: recipe, lastDay: entry.day)
+            }
+    }
+
+    /// Everything that can be planned without Claude: meals had before, saved ideas and the recipe
+    /// book, one per dish, each with where it's from.
+    static func library(plan: [PlanEntry], savedIdeas: [Recipe], book: [Recipe], before day: Date,
+                        calendar: Calendar = .current) -> [(recipe: Recipe, source: String)] {
+        let disliked = WeekDrafter.disliked(plan)
+        var seen: Set<String> = []
+        var result: [(recipe: Recipe, source: String)] = []
+        func add(_ recipe: Recipe, _ source: String) {
+            let key = WeekDrafter.key(recipe.title)
+            guard !Leftovers.isLeftover(recipe), !disliked.contains(key), seen.insert(key).inserted else { return }
+            result.append((recipe, source))
+        }
+        for past in hadBefore(plan: plan, before: day, calendar: calendar) {
+            add(past.recipe, "Had " + past.lastDay.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+        }
+        for idea in savedIdeas { add(idea, "Saved idea") }
+        for recipe in book { add(recipe, "Recipe book") }
+        return result
+    }
+
+    /// Recipes whose title, description or ingredients contain every word typed.
+    static func search(_ query: String, in library: [(recipe: Recipe, source: String)]) -> [(recipe: Recipe, source: String)] {
+        let words = RecipeMatching.normalised(query).split(separator: " ").map(String.init)
+        guard !words.isEmpty else { return [] }
+        return library.filter { option in
+            let text = RecipeMatching.normalised(([option.recipe.title, option.recipe.pitch ?? ""]
+                                                  + option.recipe.ingredients.map(\.name)).joined(separator: " "))
+            return words.allSatisfy { text.contains($0) }
+        }
+    }
+
     /// Titles of the meals planned in the week, so Claude doesn't suggest them again.
     static func plannedTitles(_ plan: [PlanEntry], week: [Date], calendar: Calendar = .current) -> [String] {
         plan.filter { entry in week.contains { calendar.isDate($0, inSameDayAs: entry.day) } }
@@ -106,6 +160,10 @@ struct MealSwapSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var known: [(recipe: Recipe, reason: DraftReason)] = []
+    /// Meals had before, and everything searchable without Claude (Tommy, 09/12).
+    @State private var past: [MealSwap.Past] = []
+    @State private var library: [(recipe: Recipe, source: String)] = []
+    @State private var showingAllPast = false
     @State private var fresh: [Recipe] = []
     @State private var loading = false
     @State private var error: String?
@@ -148,13 +206,39 @@ struct MealSwapSheet: View {
                 Section {
                     askBox
                 } footer: {
-                    Text("Say what you fancy, like “something with salmon” or “a quick curry”, and Claude suggests three.")
+                    Text("Type to search your meals and recipe book. Ask sends it to Claude for three new ideas, like “a quick curry”.")
                 }
-                if asked == nil || !picked.isEmpty, !known.isEmpty {
-                    Section("Your meals and recipe book") {
+                if !searchText.isEmpty {
+                    let matches = MealSwap.search(searchText, in: library)
+                    Section {
+                        ForEach(matches.prefix(20), id: \.recipe.id) { option in row(option.recipe, reason: option.source) }
+                        if matches.isEmpty {
+                            Text("Nothing in your meals or recipe book. Ask Claude for ideas instead.")
+                                .font(.dm(.subheadline)).foregroundStyle(.muted)
+                        }
+                    } header: {
+                        Text("Your meals and recipe book")
+                    }
+                }
+                if searchText.isEmpty, asked == nil || !picked.isEmpty, !known.isEmpty {
+                    Section("Suggested") {
                         ForEach(known, id: \.recipe.id) { option in
                             row(option.recipe, reason: option.reason.title)
                         }
+                    }
+                }
+                if searchText.isEmpty, asked == nil, !past.isEmpty {
+                    Section {
+                        ForEach(past.prefix(showingAllPast ? 30 : 5)) { meal in
+                            row(meal.recipe, reason: "Last had " + meal.lastDay.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
+                        }
+                        if past.count > 5, !showingAllPast {
+                            Button("Show \(min(past.count, 30) - 5) more") { withLarderAnimation { showingAllPast = true } }
+                                .foregroundStyle(.accenttext)
+                                .frame(minHeight: 44)
+                        }
+                    } header: {
+                        Text("Had before")
                     }
                 }
                 Section {
@@ -218,25 +302,31 @@ struct MealSwapSheet: View {
                                        plan: store.plan, savedIdeas: ideas.savedIdeas(pantry: store.pantry),
                                        book: store.recipeBook, pantry: store.pantry,
                                        guide: WeekDraftOptions.load(.standard).guide, week: week, limit: 5)
-                if known.count < 3 { await load(wish: nil) }
+                past = MealSwap.hadBefore(plan: store.plan, before: target.day)
+                library = MealSwap.library(plan: store.plan, savedIdeas: ideas.savedIdeas(pantry: store.pantry),
+                                           book: store.recipeBook, before: target.day)
+                if known.count < 3, past.isEmpty { await load(wish: nil) }
             }
         }
         .presentationDetents([.medium, .large])
     }
 
+    /// What's typed, trimmed: it searches as you type (Tommy, 09/12).
+    private var searchText: String { wish.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private var askBox: some View {
         HStack(spacing: 8) {
-            Image(systemName: "text.bubble")
+            Image(systemName: "magnifyingglass")
                 .foregroundStyle(.muted)
                 .accessibilityHidden(true)
-            TextField("What do you fancy?", text: $wish)
+            TextField("Search or ask Claude", text: $wish)
                 .focused($typing)
                 .submitLabel(.go)
                 .onSubmit(ask)
                 .foregroundStyle(.ink)
-                .accessibilityLabel("What do you fancy?")
+                .accessibilityLabel("Search your meals or ask Claude")
             if !wish.trimmingCharacters(in: .whitespaces).isEmpty {
-                Button("Ask", action: ask)
+                Button("Ask Claude", action: ask)
                     .font(.dm(.subheadline).weight(.semibold))
                     .foregroundStyle(.accenttext)
                     .buttonStyle(.pressable(tinted: true))

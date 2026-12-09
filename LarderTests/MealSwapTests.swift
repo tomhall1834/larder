@@ -133,3 +133,35 @@ import Testing
         #expect(RootView.tab(for: "nonsense") == "today")
     }
 }
+
+/// Planning a meal searches your meals and recipe book, and lists meals had before (Tommy, 09/12).
+@Suite struct MealSwapSearchTests {
+    private let calendar = Calendar(identifier: .gregorian)
+    private func day(_ offset: Int) -> Date {
+        calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: Date(timeIntervalSince1970: 1_800_000_000)))!
+    }
+    private func recipe(_ title: String, _ ingredients: [String] = []) -> Recipe {
+        Recipe(title: title, ingredients: ingredients.map { Ingredient(name: $0) }, method: [])
+    }
+
+    @Test func hadBeforeIsMostRecentFirstOncePerDish() {
+        let plan = [PlanEntry(day: day(-5), slot: .dinner, recipe: recipe("Chicken pie")),
+                    PlanEntry(day: day(-2), slot: .dinner, recipe: recipe("Beef chilli")),
+                    PlanEntry(day: day(-1), slot: .lunch, recipe: recipe("Chicken Pie")),
+                    PlanEntry(day: day(1), slot: .dinner, recipe: recipe("Fish tacos"))]
+        let past = MealSwap.hadBefore(plan: plan, before: day(0), calendar: calendar)
+        #expect(past.map(\.recipe.title) == ["Chicken Pie", "Beef chilli"])
+        #expect(past.first?.lastDay == day(-1))
+    }
+
+    @Test func searchFindsTitlesAndIngredientsAcrossSources() {
+        let plan = [PlanEntry(day: day(-3), slot: .dinner, recipe: recipe("Beef chilli", ["mince", "kidney beans"]))]
+        let library = MealSwap.library(plan: plan, savedIdeas: [recipe("Salmon traybake", ["salmon", "potatoes"])],
+                                       book: [recipe("Beef chilli"), recipe("Salmon teriyaki", ["salmon"])],
+                                       before: day(0), calendar: calendar)
+        #expect(library.count == 3) // the book's chilli is the one had before
+        #expect(MealSwap.search("salmon", in: library).map(\.recipe.title) == ["Salmon traybake", "Salmon teriyaki"])
+        #expect(MealSwap.search("kidney", in: library).first?.source.hasPrefix("Had") == true)
+        #expect(MealSwap.search("  ", in: library).isEmpty)
+    }
+}

@@ -426,3 +426,7 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - No server. `LiveActivityCenter` starts them from the app: cook timers follow `CookTimers`; water runs 07:00 to 21:00 while water reminders are on (and replaces the water notification then); a shopping trip runs from "I'm shopping" on the list until it's empty. Meals (08:00, 13:00, 19:00, for an hour) and the day's workout (18:00, since sessions have no time) are scheduled with iOS 26's start date each time the app comes and goes. Before iOS 26 they only start once it's time and the app is open.
 - Buttons that need no app run as `LiveActivityIntent`s in the app's process: +250/+500/+750 ml, Got it, and workout Done. Log it and Start open the app through `stockfit://` links.
 - Weekly shopping reminder: Saturday 09:00 when the list has anything on it, with Open list and Send to Reminders. It can be switched off in Settings, Notifications.
+
+## 52. Planning a meal searches without Claude, and lists meals had before (Tommy, 09/12/2026)
+- The box in the plan/swap sheet searches as you type: meals had before, saved ideas and the recipe book, one per dish, by title, description and ingredients (`MealSwap.library`, `MealSwap.search`). "Ask Claude" sends the same words to Claude for three new ideas.
+- "Had before" lists past planned meals, most recent first, five with Show more (up to 30). Leftovers and thumbs-down meals are left out. Claude ideas only load by themselves when there are no past meals.
