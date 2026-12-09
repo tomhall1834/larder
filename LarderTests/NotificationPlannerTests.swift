@@ -89,6 +89,13 @@ import UserNotifications
         #expect(notes.first { $0.kind == .training }?.date == tuesday(7))
     }
 
+    @Test @MainActor func waterActivityGoesAtTheTarget() {
+        #expect(!LiveActivityCenter.waterDone(total: 1_750, target: 2_000))
+        #expect(LiveActivityCenter.waterDone(total: 2_000, target: 2_000))
+        #expect(LiveActivityCenter.waterDone(total: 2_250, target: 2_000))
+        #expect(!LiveActivityCenter.waterDone(total: 0, target: 0))
+    }
+
     @Test func dayTimesSaveAndLoad() {
         let defaults = UserDefaults(suiteName: "DayTimesTests")!
         defaults.removePersistentDomain(forName: "DayTimesTests")

@@ -74,14 +74,17 @@ final class LiveActivityCenter {
 
     static let waterHours = 7..<21
 
+    static func waterDone(total: Int, target: Int) -> Bool { target > 0 && total >= target }
+
     /// Whether the water activity is showing now: its switch is on, between 07:00 and 21:00.
     func showsWater(now: Date = .now, calendar: Calendar = .current) -> Bool {
         isAllowed && Self.isOn(.water) && Self.waterHours.contains(calendar.component(.hour, from: now))
     }
 
     /// Shows today's water from 07:00 to 21:00 while its switch is on (Tommy, 09/12).
+    /// It goes once the day's target is reached (Tommy, 09/12).
     func syncWater(total: Int, target: Int, now: Date = .now, calendar: Calendar = .current) {
-        guard showsWater(now: now, calendar: calendar) else {
+        guard showsWater(now: now, calendar: calendar), !Self.waterDone(total: total, target: target) else {
             end(.water)
             return
         }
