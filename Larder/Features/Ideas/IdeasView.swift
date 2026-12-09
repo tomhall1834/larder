@@ -34,19 +34,28 @@ struct IdeasView: View {
     /// The idea whose full recipe is being fetched so it can go in the plan (LARD-72).
     @State private var adding: Recipe.ID?
 
+    @FocusState private var askFocused: Bool
     private let columns = [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)]
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                header
-                askBox
-                askSection
-                filterChips
-                content
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    header
+                    askBox
+                    askSection
+                    filterChips
+                    content
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+            // Asking puts the keyboard away and scrolls to the answers (Tommy, 09/12).
+            .onChange(of: model.asked) { _, asked in
+                guard asked != nil else { return }
+                askFocused = false
+                withAnimation(.larder(reduceMotion)) { proxy.scrollTo(Self.askResultsID, anchor: .top) }
+            }
         }
         .background(Color.bg)
         .navigationTitle("")
@@ -104,6 +113,7 @@ struct IdeasView: View {
                 .accessibilityHidden(true)
             TextField("Ask for a recipe, e.g. sourdough bread", text: text)
                 .submitLabel(.search)
+                .focused($askFocused)
                 .onSubmit { model.ask(pantry: store.pantry) }
                 .foregroundStyle(.ink)
                 .accessibilityLabel("Ask for a recipe")
@@ -120,6 +130,8 @@ struct IdeasView: View {
         .frame(minHeight: 48)
         .styleCCard(padding: 0)
     }
+
+    private static let askResultsID = "askResults"
 
     @ViewBuilder
     private var askSection: some View {
@@ -188,6 +200,7 @@ struct IdeasView: View {
                     .foregroundStyle(.ink)
                     .padding(.top, 8)
             }
+            .id(Self.askResultsID)
         }
     }
 

@@ -63,6 +63,7 @@ struct RootView: View {
     /// Larder or Shopping list, inside the Larder tab.
     @SceneStorage("larder.mode") private var larderMode = LarderMode.larder.rawValue
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalBarEdge) private var verticalBarEdge
     @Environment(HouseholdStore.self) private var store
     @Environment(MealSwapModel.self) private var mealSwap
     @Environment(QuickActions.self) private var quickActions
@@ -74,6 +75,7 @@ struct RootView: View {
     @State private var showingWelcome = false
     /// The quick actions and tab bar's height, for each tab's bottom inset.
     @State private var barsHeight: CGFloat = 110
+    @State private var safeInsets = EdgeInsets()
 
     private var actions: [QuickAction] {
         switch tab {
@@ -128,15 +130,31 @@ struct RootView: View {
     }
 
     var body: some View {
-        // Unfolded (regular width): a side rail instead of the bottom bar (LARD-145). The TabView
-        // keeps its place in the HStack, so the selected tab and each tab's state survive fold and
-        // unfold.
+        // Unfolded (regular width): a side rail instead of the bottom bar, in the system's vertical
+        // bar column, trailing unless the system says leading (LARD-145, HIG). The TabView keeps its
+        // place in the HStack, so the selected tab and each tab's state survive fold and unfold.
+        // The tabs keep their safe area, so lists and search bars keep their margins. The rail is
+        // drawn from a full-window layer over the system column, and a spacer keeps the tabs clear
+        // of any part of it that's wider than the column.
         HStack(spacing: 0) {
-            if sizeClass == .regular {
-                StyleCSideRail(selection: $tab)
-                    .zIndex(1) // Above a day sliding across on Today.
-            }
+            if showsRail, railEdge == .leading { railSpace }
             tabs
+            if showsRail, railEdge == .trailing { railSpace }
+        }
+        .background {
+            Color.clear.onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { safeInsets = $0 }
+        }
+        .overlay {
+            // A full-window row: the rail sits at its edge, as wide as the column (or 84 pt).
+            if showsRail {
+                HStack(spacing: 0) {
+                    if railEdge == .trailing { Spacer(minLength: 0) }
+                    StyleCSideRail(selection: $tab, edge: railEdge, width: railWidth)
+                        .padding(.bottom, safeInsets.bottom)
+                    if railEdge == .leading { Spacer(minLength: 0) }
+                }
+                .ignoresSafeArea()
+            }
         }
         .environment(\.openTab, { name in
             if let mode = RootView.larderMode(for: name) { larderMode = mode.rawValue }
@@ -180,6 +198,15 @@ struct RootView: View {
             Text(mealSwap.failure ?? "")
         }
     }
+
+    private var showsRail: Bool { sizeClass == .regular }
+    private var railEdge: HorizontalEdge { verticalBarEdge.railEdge }
+    /// The system column on the rail's edge, from the safe area.
+    private var railColumn: CGFloat { railEdge == .leading ? safeInsets.leading : safeInsets.trailing }
+    /// As wide as the column, or 84 pt if that's wider.
+    private var railWidth: CGFloat { max(84, railColumn) }
+    /// The part of the rail inside the safe area.
+    private var railSpace: some View { Color.clear.frame(width: max(0, railWidth - railColumn)) }
 
     private func openDestination() {
         guard let destination = notifications.takeDestination() else { return }

@@ -14,6 +14,14 @@ struct PlanView: View {
     @SceneStorage("plan.earlier") private var showingEarlier = false
 
     @State private var route: RecipeRoute?
+    /// The meal just swapped in, opened once the swap sheet has gone (Tommy, 09/12).
+    @State private var swapped: RecipeRoute?
+
+    private func openSwapped() {
+        guard let swapped else { return }
+        self.swapped = nil
+        route = swapped
+    }
     /// The meal being swapped or planned (LARD-88).
     @State private var swapping: PlanTarget?
     @State private var exerciseDate: Date?
@@ -118,6 +126,9 @@ struct PlanView: View {
         return WithTraining(dates: days) { training in ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 header(days)
+                // Batches to make, and made ones ready for meals (prep and bake, Tommy 07/12); at the
+                // top since Tommy, 09/12.
+                PrepBakeCard()
                 // Days within and above target (Tommy, 09/12); a day opens on Today.
                 TargetDaysCard()
                 if let first = missed.first {
@@ -152,9 +163,6 @@ struct PlanView: View {
                     .foregroundStyle(.muted)
                     .padding(.horizontal, 4)
 
-                // Batches to make, and made ones ready for meals (prep and bake, Tommy 07/12).
-                PrepBakeCard()
-
                 footer(days)
 
                 earlierSection
@@ -179,8 +187,10 @@ struct PlanView: View {
         .scrollContentBackground(.hidden)
         .clearOfTabBars()
         .sheet(isPresented: $planningBatch) { PlanBatchSheet() }
-        .sheet(item: $swapping) { target in
-            MealSwapSheet(target: target, current: PlanMoves.entry(store.plan, day: target.day, slot: target.slot))
+        .sheet(item: $swapping, onDismiss: openSwapped) { target in
+            MealSwapSheet(target: target, current: PlanMoves.entry(store.plan, day: target.day, slot: target.slot)) { entry in
+                if let recipe = entry.recipe { swapped = RecipeRoute(recipe: recipe, planEntry: entry.id) }
+            }
         }
         .sheet(item: $moving) { entry in
             MoveMealSheet(entry: entry, days: days, plan: store.plan, pantry: store.pantry) { moves in

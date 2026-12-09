@@ -3,8 +3,9 @@ import OSLog
 import SwiftData
 import UserNotifications
 
-/// Schedules Larder's notifications and handles their buttons (LARD-139). Water and Log it run
-/// without opening the app; Log it on a meal with a recipe, Plan it, Plan my week and Start open it where they belong.
+/// Schedules Larder's notifications and handles their buttons (LARD-139). Every button but "Not today"
+/// opens the app where it belongs, so you see what it did (Tommy, 09/12): water and a quick Log it are
+/// saved first, then Today opens.
 @MainActor
 @Observable
 final class LarderNotifications: NSObject {
@@ -161,15 +162,15 @@ final class LarderNotifications: NSObject {
     // MARK: Buttons
 
     static let categories: Set<UNNotificationCategory> = {
-        func action(_ id: NotificationAction, _ title: String, opens: Bool = false) -> UNNotificationAction {
+        func action(_ id: NotificationAction, _ title: String, opens: Bool = true) -> UNNotificationAction {
             UNNotificationAction(identifier: id.rawValue, title: title, options: opens ? [.foreground] : [])
         }
         let sets: [NotificationCategory: [UNNotificationAction]] = [
             .water: [action(.water250, "+250 ml"), action(.water500, "+500 ml")],
-            .meal: [action(.logIt, "Log it"), action(.notToday, "Not today")],
+            .meal: [action(.logIt, "Log it"), action(.notToday, "Not today", opens: false)],
             // "Log it" opens the recipe's sheet so the larder is updated too (Tommy, 08/12).
-            .dinner: [action(.cookedIt, "Log it", opens: true), action(.notToday, "Not today")],
-            .mealNoLog: [action(.notToday, "Not today")],
+            .dinner: [action(.cookedIt, "Log it"), action(.notToday, "Not today", opens: false)],
+            .mealNoLog: [action(.notToday, "Not today", opens: false)],
             .useBy: [action(.planIt, "Plan it", opens: true)],
             .planWeek: [action(.planWeek, "Plan my week", opens: true)],
             .training: [action(.startSession, "Start", opens: true)],
@@ -181,9 +182,15 @@ final class LarderNotifications: NSObject {
     func handle(action: String, info: [String: String], now: Date = .now) async {
         let kind = info["kind"].flatMap(NotificationKind.init(rawValue:))
         switch NotificationAction(rawValue: action) {
-        case .water250: await addWater(250, now: now)
-        case .water500: await addWater(500, now: now)
-        case .logIt: await logMeal(info: info, now: now)
+        case .water250:
+            await addWater(250, now: now)
+            destination = Destination(tab: "today", action: nil)
+        case .water500:
+            await addWater(500, now: now)
+            destination = Destination(tab: "today", action: nil)
+        case .logIt:
+            await logMeal(info: info, now: now)
+            destination = Destination(tab: "today", action: nil)
         case .notToday: break
         case .cookedIt:
             logEntry = info["entry"].flatMap(UUID.init(uuidString:))

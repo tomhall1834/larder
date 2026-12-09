@@ -73,7 +73,7 @@ struct UsualEditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .pinnedConfirm) {
                     Button("Save", action: save).disabled(draft.problem != nil)
                 }
             }

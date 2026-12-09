@@ -10,6 +10,8 @@ struct RecipeView: View {
     @Environment(\.modelContext) private var privateContext
     @Environment(HealthModel.self) private var health
     @Environment(IdeasModel.self) private var ideasModel
+    @Environment(MealSwapModel.self) private var swapModel
+    @Environment(\.tabBarsHeight) private var barsHeight
     @Environment(\.dismiss) private var dismiss
     /// The full recipe, once fetched for a short idea (LARD-72).
     @State private var full: Recipe?
@@ -21,6 +23,8 @@ struct RecipeView: View {
     @State private var servings: Int
     @State private var cooking: CookingSheetItem?
     @State private var swapping: PlanTarget?
+    /// The planned meal shown; a swap moves it to the new meal (Tommy, 09/12).
+    @State private var planEntryID: PlanEntry.ID?
     @State private var message: String?
     /// Keeps the screen on while cooking (LARD-77).
     @State private var awake = ScreenAwake()
@@ -32,9 +36,10 @@ struct RecipeView: View {
     init(route: RecipeRoute) {
         self.route = route
         _servings = State(initialValue: route.recipe.servings)
+        _planEntryID = State(initialValue: route.planEntry)
     }
 
-    private var entry: PlanEntry? { route.planEntry.flatMap { id in store.plan.first { $0.id == id } } }
+    private var entry: PlanEntry? { planEntryID.flatMap { id in store.plan.first { $0.id == id } } }
     private var recipe: Recipe { entry?.recipe ?? full ?? route.recipe }
     private var ingredients: [Ingredient] { recipe.ingredients(forServings: servings) }
 
@@ -57,11 +62,15 @@ struct RecipeView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
-        .safeAreaInset(edge: .bottom) {
+        // The quick actions and tab bar are drawn over the tab, and a pushed page doesn't get their
+        // inset, so the cooked bar sits above them and the method's last steps scroll clear of both
+        // (Tommy, 09/12).
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 TimerTray()
                 if !recipe.isOutline { cookedBar.dynamicTypeSize(...DynamicTypeSize.accessibility1) }
             }
+            .padding(.bottom, barsHeight)
         }
         .task {
             await loadFullRecipe()
@@ -92,11 +101,22 @@ struct RecipeView: View {
                 }
             }
         }
-        // Swaps straight away (LARD-88); this meal has gone from the plan, so go back to it.
+        // Swaps straight away (LARD-88), and this page shows the new meal, its recipe filling in
+        // as Claude writes it (Tommy, 09/12). If the meal has gone from the plan, go back.
         .sheet(item: $swapping, onDismiss: {
-            if route.planEntry != nil, entry == nil { dismiss() }
+            if planEntryID != nil, entry == nil { dismiss() }
         }) { target in
-            MealSwapSheet(target: target, current: entry)
+            MealSwapSheet(target: target, current: entry) { swapped in
+                planEntryID = swapped.id
+                full = nil
+                detailError = nil
+                if let recipe = swapped.recipe { servings = recipe.servings }
+            }
+        }
+        .task(id: planEntryID) { if planEntryID != route.planEntry { await loadFullRecipe() } }
+        // If the background write stopped without a recipe, this page asks for it itself.
+        .onChange(of: swapModel.writing.contains(recipe.id)) { _, writing in
+            if !writing, recipe.isOutline { Task { await loadFullRecipe() } }
         }
         .sheet(item: $cooking) { item in
             CookedItSheet(changes: item.changes,
@@ -218,6 +238,8 @@ struct RecipeView: View {
     /// Fetches the ingredients and method for a short idea, once (the ideas model saves it).
     private func loadFullRecipe() async {
         guard recipe.isOutline else { return }
+        // A swapped-in idea is already being written in the background (MealSwapModel).
+        guard !swapModel.writing.contains(recipe.id) else { return }
         detailError = nil
         do throws(MealIdeasError) {
             var loaded = try await ideasModel.fullRecipe(recipe, pantry: store.pantry)
@@ -695,6 +717,7 @@ private struct IngredientRow: View {
     NavigationStack { RecipeView(route: RecipeRoute(recipe: Recipe.samples[0])) }
         .environment(HouseholdStore.preview())
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(HealthModel.preview())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.light)
@@ -704,6 +727,7 @@ private struct IngredientRow: View {
     NavigationStack { RecipeView(route: RecipeRoute(recipe: Recipe.samples[0])) }
         .environment(HouseholdStore.preview())
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(HealthModel.preview())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
@@ -718,6 +742,7 @@ private struct IngredientRow: View {
         .environment(HouseholdStore.preview())
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero),
                                 details: FixtureRecipeDetailService(delay: .seconds(3600))))
+        .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(HealthModel.preview())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)

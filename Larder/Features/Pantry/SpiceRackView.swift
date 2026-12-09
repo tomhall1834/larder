@@ -236,7 +236,7 @@ struct StaplePicker: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Not now") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .pinnedConfirm) {
                     Button(picked.isEmpty ? "Done" : "Add \(picked.count)") {
                         add(options.filter { picked.contains($0) })
                         dismiss()

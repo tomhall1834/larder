@@ -312,9 +312,11 @@ private struct NavyStatusArea: ViewModifier {
         content.overlay {
             GeometryReader { proxy in
                 let insets = proxy.safeAreaInsets
-                ZStack(alignment: .topTrailing) {
-                    Color.band.frame(height: insets.top).frame(maxWidth: .infinity)
-                    Color.band.frame(width: insets.trailing).frame(maxHeight: .infinity)
+                // The top inset, and the vertical bar column on whichever side the system puts it.
+                ZStack {
+                    Color.band.frame(height: insets.top).frame(maxHeight: .infinity, alignment: .top)
+                    Color.band.frame(width: insets.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    Color.band.frame(width: insets.trailing).frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .frame(width: proxy.size.width + insets.leading + insets.trailing,
                        height: proxy.size.height + insets.top + insets.bottom, alignment: .topTrailing)
@@ -328,11 +330,19 @@ private struct NavyStatusArea: ViewModifier {
 
 // MARK: Side rail
 
-/// The same five tabs down the left side when the Duo is unfolded (LARD-145): Week, Larder, Today
-/// and Fitness from the top, Settings at the bottom. Folded, `StyleCTabBar` is used instead.
+/// The five tabs down the side when the Duo is unfolded (LARD-145). Apple puts the vertical bar on
+/// the trailing edge (HIG "Designing for iPhone Duo"), under the status bar and camera, so the rail
+/// sits in that column on whichever edge the system reports, navy like the title band so the light
+/// status bar stays readable. Week, Larder, Today and Fitness from the top, Settings at the bottom.
+/// Folded, `StyleCTabBar` is used instead.
 struct StyleCSideRail: View {
     @Binding var selection: String
+    var edge: HorizontalEdge = .trailing
+    /// The rail's whole width, the system column included (see RootView).
+    var width: CGFloat = 84
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How far the camera reaches down the column, from its reserved region (iOS 27.1+).
+    @State private var reservedTop: CGFloat = 0
 
     private var top: [StyleCTabBar.Item] { StyleCTabBar.items.filter { $0.id != "settings" } }
     private var bottom: [StyleCTabBar.Item] { StyleCTabBar.items.filter { $0.id == "settings" } }
@@ -345,13 +355,18 @@ struct StyleCSideRail: View {
             Spacer(minLength: 12)
             ForEach(bottom) { tab($0) }
         }
-        .padding(.vertical, 12)
+        .padding(.top, reservedTop + 12)
+        .padding(.bottom, 12)
         .padding(.horizontal, 6)
-        .frame(width: 84)
+        .frame(width: width)
+        .frame(maxHeight: .infinity)
         .background {
-            Color.surface
-                .overlay(alignment: .trailing) { Rectangle().fill(Color.linestrong).frame(width: StyleC.border) }
-                .ignoresSafeArea(edges: [.top, .bottom, .leading])
+            Color.band
+                .overlay(alignment: edge == .trailing ? .leading : .trailing) {
+                    Rectangle().fill(Color.linestrong).frame(width: StyleC.border)
+                }
+                .background(ReservedTopReader { reservedTop = $0 })
+                .ignoresSafeArea()
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .sensoryFeedback(.selection, trigger: selection)
@@ -364,13 +379,13 @@ struct StyleCSideRail: View {
                 Image(systemName: item.symbol)
                     .font(.system(size: 21, weight: selected ? .semibold : .regular))
                     .frame(width: 52, height: 32)
-                    .background(selected ? Color.accenttint : Color.clear, in: .capsule)
+                    .background(selected ? Color.onband.opacity(0.16) : Color.clear, in: .capsule)
                 Text(item.title)
                     .font(.dm(.caption2).weight(selected ? .heavy : .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(selected ? Color.accenttext : Color.muted)
+            .foregroundStyle(Color.onband.opacity(selected ? 1 : 0.7))
             .frame(maxWidth: .infinity, minHeight: 56)
             .contentShape(.rect)
         }
@@ -391,7 +406,7 @@ struct StyleCSideRail: View {
                     .background(Color.accent, in: .circle)
                 Text(item.title)
                     .font(.dm(.caption2).weight(.heavy))
-                    .foregroundStyle(selected ? Color.accenttext : Color.muted)
+                    .foregroundStyle(Color.onband.opacity(selected ? 1 : 0.7))
             }
             .frame(maxWidth: .infinity, minHeight: 56)
             .contentShape(.rect)

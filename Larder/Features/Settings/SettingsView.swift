@@ -45,7 +45,7 @@ struct SettingsView: View {
             .toolbar(isTab ? .hidden : .automatic, for: .navigationBar)
             .toolbar {
                 if !isTab {
-                    ToolbarItem(placement: .confirmationAction) {
+                    ToolbarItem(placement: .pinnedConfirm) {
                         Button("Done") { dismiss() }
                     }
                 }
@@ -63,7 +63,7 @@ struct SettingsView: View {
                 NavigationStack {
                     NotificationSettingsView()
                         .toolbar {
-                            ToolbarItem(placement: .confirmationAction) { Button("Done") { showingNotifications = false } }
+                            ToolbarItem(placement: .pinnedConfirm) { Button("Done") { showingNotifications = false } }
                         }
                 }
             }

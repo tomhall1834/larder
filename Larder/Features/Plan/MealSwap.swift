@@ -97,6 +97,8 @@ struct MealSwapSheet: View {
     let target: PlanTarget
     /// What's planned there now, if anything.
     var current: PlanEntry?
+    /// Called with the planned meal after a pick, so the caller can open its recipe (Tommy, 09/12).
+    var opened: (PlanEntry) -> Void = { _ in }
 
     @Environment(HouseholdStore.self) private var store
     @Environment(IdeasModel.self) private var ideas
@@ -305,6 +307,7 @@ struct MealSwapSheet: View {
         do {
             try withLarderAnimation { try swap.apply(recipe, to: target, store: store, ideas: ideas) }
             Feedback.play(.success)
+            if let entry = PlanMoves.entry(store.plan, day: target.day, slot: target.slot) { opened(entry) }
             dismiss()
         } catch {
             Feedback.play(.error)

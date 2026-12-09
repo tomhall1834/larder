@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UserNotifications
 @testable import Larder
 
 /// Notifications (LARD-139): what's planned, quiet hours, the daily limit and each switch.
@@ -108,5 +109,17 @@ import Testing
         defaults.set(true, forKey: NotificationKind.water.defaultsKey)
         defaults.set(false, forKey: NotificationKind.meal.defaultsKey)
         #expect(NotificationKind.enabled(in: defaults) == [.water, .useBy, .planWeek, .training])
+    }
+}
+
+/// Every notification button but "Not today" opens the app (Tommy, 09/12).
+@Suite struct NotificationButtonTests {
+    @Test @MainActor func buttonsOpenTheAppExceptNotToday() {
+        let actions = LarderNotifications.categories.flatMap(\.actions)
+        #expect(!actions.isEmpty)
+        for action in actions {
+            let opens = action.options.contains(.foreground)
+            #expect(opens == (action.identifier != NotificationAction.notToday.rawValue), "\(action.identifier)")
+        }
     }
 }

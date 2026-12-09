@@ -408,3 +408,15 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - The quick action bar fades content above it, and spans the full width when unfolded.
 - Return in Log food searches CoFID at once; if nothing matches and none of your usuals do, it searches brands too.
 - Log food puts the search, scan and photo methods first; logged items and usual chips come last. Unfolded, methods sit on the left and the basket and results on the right.
+
+## 49. The rail goes in the Duo's vertical bar column, on the system's edge (LARD-145 correction, Design and Tommy, 09/12/2026)
+- Apple's HIG for iPhone Duo puts the vertical bar (status bar, camera, tabs, toolbar) on the trailing edge. The rail now fills that column, below the camera: it reads `UITraitCollection.verticalBarEdge` (iOS 27.1, bridged to SwiftUI as `\.verticalBarEdge`) and goes trailing unless the system says leading. `UIView.reservedRegions(kind: .occlusion)` tells it how far down the camera reaches.
+- The rail is navy (`band`/`onband`), so the light status bar above it stays readable and it joins the title band.
+- We keep our own rail, not the system TabView: the system bar can't carry Style C's red Today circle, and the custom bar already keeps state across fold and unfold.
+- The quick-action bar stays at the bottom of the content column with its labels, not in the vertical bar. Apple says not to mix icon-only and labelled items there, and "Plan week" or "Log food" as bare icons would be harder to read.
+- Sheets' Done, Save and Log buttons use `topBarPinnedTrailing` on iOS 27 (`.pinnedConfirm`). Task screens are sheets, which already cover the rail, so there's nothing to minimise.
+
+## 50. Notification buttons open the app; build number bumped for the icon (Tommy, 09/12/2026)
+- Every button but "Not today" now opens the app (`.foreground`): +250 ml, +500 ml and a quick Log it save first, then Today opens, so you can see what happened. This replaces §39's "run without opening the app".
+- iOS shows notification buttons only when you press and hold the notification (or swipe left and tap View). Apps can't show them on the collapsed banner.
+- Notifications showed the old placeholder icon because iOS caches it per build number, and that had stayed at 1 since LA-9. It's now 2. Bump it whenever the icon changes.

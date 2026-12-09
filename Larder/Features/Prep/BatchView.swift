@@ -267,7 +267,7 @@ struct MadeItSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Done", action: save) }
+                ToolbarItem(placement: .pinnedConfirm) { Button("Done", action: save) }
             }
             .onChange(of: location) { _, value in useBy = Batches.suggestedUseBy(value, madeOn: .now) }
             .onAppear {
@@ -342,7 +342,7 @@ struct PlanBatchMealSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Add", action: add) }
+                ToolbarItem(placement: .pinnedConfirm) { Button("Add", action: add) }
             }
             .alert("Couldn't plan that", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                 Button("OK") {}

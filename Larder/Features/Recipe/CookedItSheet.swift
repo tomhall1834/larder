@@ -131,7 +131,7 @@ struct CookedItSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .pinnedConfirm) {
                     Button("Log it") {
                         onConfirm(Confirmation(changes: changes, date: date, logIt: canLog && logIt, portions: portions,
                                                low: staples.filter { low.contains($0.id) }))

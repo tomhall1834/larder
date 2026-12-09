@@ -84,7 +84,7 @@ struct WelcomeView: View {
                         Button("Back") { move(to: step.rawValue - 1) }
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .pinnedConfirm) {
                     Button("Skip all") { finish() }
                         .accessibilityHint("Goes straight to Today. You can do all of this later.")
                 }

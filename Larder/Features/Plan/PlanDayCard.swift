@@ -383,7 +383,7 @@ struct MoveMealSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .pinnedConfirm) {
                     Button("Move") { if let moves { onMove(moves) } }
                         .disabled(moves?.isEmpty ?? true)
                 }

@@ -105,7 +105,7 @@ struct PantryItemEditor: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .pinnedConfirm) {
                     Button(mode == .add ? "Add" : "Done") {
                         var item = draft
                         item.name = trimmedName

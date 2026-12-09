@@ -130,6 +130,14 @@ private struct TodayDayView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(MealSwapModel.self) private var swap
     @State private var route: RecipeRoute?
+    /// The meal just swapped in, opened once the swap sheet has gone (Tommy, 09/12).
+    @State private var swapped: RecipeRoute?
+
+    private func openSwapped() {
+        guard let swapped else { return }
+        self.swapped = nil
+        route = swapped
+    }
     @State private var swapping: PlanTarget?
     @State private var exerciseDate: Date?
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -212,8 +220,10 @@ private struct TodayDayView: View {
             .sheet(isPresented: $showingBalance) { balanceSheet }
             .refreshable { await health.refresh() }
             .sheet(isPresented: $showingLog) { LogFoodView(day: day) }
-            .sheet(item: $swapping) { target in
-                MealSwapSheet(target: target, current: PlanMoves.entry(store.plan, day: target.day, slot: target.slot))
+            .sheet(item: $swapping, onDismiss: openSwapped) { target in
+                MealSwapSheet(target: target, current: PlanMoves.entry(store.plan, day: target.day, slot: target.slot)) { entry in
+                    if let recipe = entry.recipe { swapped = RecipeRoute(recipe: recipe, planEntry: entry.id) }
+                }
             }
             .navigationDestination(item: $route) { RecipeView(route: $0) }
             .navigationDestination(item: $exerciseDate) { TrainingDayScreen(date: $0) }
@@ -502,7 +512,7 @@ private struct TodayDayView: View {
             .navigationTitle("Today's balance")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { showingBalance = false } }
+                ToolbarItem(placement: .pinnedConfirm) { Button("Done") { showingBalance = false } }
             }
             .navigationDestination(item: $exerciseDate) { TrainingDayScreen(date: $0) }
         }
