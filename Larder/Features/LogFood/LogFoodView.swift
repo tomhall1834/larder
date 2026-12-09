@@ -34,9 +34,13 @@ struct LogFoodView: View {
     /// After logging, e.g. to close the plan sheet it was opened from too.
     private var onLogged: (() -> Void)?
 
+    /// The day it's logged on: today, or a past day from Today's ‹ (Tommy, 09/12).
+    private let day: Date?
+
     init(model: LogFoodModel = LogFoodModel(), method: LogMethod = .photo, meal: Meal? = nil,
-         onLogged: (() -> Void)? = nil) {
+         day: Date? = nil, onLogged: (() -> Void)? = nil) {
         _model = State(initialValue: model)
+        self.day = day.flatMap { Calendar.current.isDateInToday($0) ? nil : $0 }
         _method = State(initialValue: method)
         _meal = State(initialValue: meal ?? Meal.likely())
         self.onLogged = onLogged
@@ -48,7 +52,7 @@ struct LogFoodView: View {
                 Group {
                     if sizeClass == .regular {
                         VStack(alignment: .leading, spacing: 16) {
-                            LoggedMealSection(meal: meal)
+                            LoggedMealSection(meal: meal, day: day ?? .now)
                             usualChips
                             HStack(alignment: .top, spacing: 24) {
                                 VStack(alignment: .leading, spacing: 16) { methods; panel }
@@ -64,7 +68,7 @@ struct LogFoodView: View {
                     } else {
                         VStack(alignment: .leading, spacing: 16) {
                             if model.draft == nil {
-                                LoggedMealSection(meal: meal)
+                                LoggedMealSection(meal: meal, day: day ?? .now)
                                 usualChips
                             }
                             methods
@@ -82,7 +86,8 @@ struct LogFoodView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Color.bg)
-            .navigationTitle("Log \(meal.rawValue)")
+            .navigationTitle(day.map { "Log \(meal.rawValue), \($0.formatted(.dateTime.weekday(.abbreviated).day().locale(Locale(identifier: "en_GB"))))" }
+                             ?? "Log \(meal.rawValue)")
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -341,7 +346,7 @@ struct LogFoodView: View {
     }
 
     private var planPanel: some View {
-        let candidates = LogFoodModel.planCandidates(store.plan)
+        let candidates = LogFoodModel.planCandidates(store.plan, on: day ?? .now)
         return VStack(spacing: 0) {
             if candidates.isEmpty {
                 Text("Nothing planned for today with calories worked out. Try a photo or search.")
@@ -750,9 +755,10 @@ struct LogFoodView: View {
         let items = model.items
         guard !items.isEmpty, model.draft.map(\.isLoggable) != false else { return }
         let now = Date.now
+        let at = loggedAt
         let entries = items.map { item in
             // Only the draft can carry the photo; basket items had theirs cleared.
-            item.entry(meal: meal, at: now, photo: item == model.draft ? model.photo : nil)
+            item.entry(meal: meal, at: at, photo: item == model.draft ? model.photo : nil)
         }
         entries.forEach(context.insert)
         if saveAsUsual {
@@ -780,10 +786,13 @@ struct LogFoodView: View {
         onLogged?()
     }
 
+    /// Now, or the meal's usual time on a past day.
+    private var loggedAt: Date { day.map { FoodLogDay.logTime(on: $0, meal: meal) } ?? .now }
+
     /// Stays open, so the new line shows under Logged today.
     private func log(_ usual: Usual, count: Int) {
         do throws(UsualLogging.Failure) {
-            try UsualLogging.log(usual, meal: meal, context: context, health: health, count: count)
+            try UsualLogging.log(usual, meal: meal, context: context, health: health, at: loggedAt, count: count)
             UsualLogging.takeFromLarder(usual, store: store, count: count)
             Feedback.play(.tick)
         } catch {

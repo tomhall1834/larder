@@ -9,8 +9,24 @@ import SwiftUI
 struct TitleBand: View {
     let title: String
     var subtitle: String?
+    /// Buttons on the right of the band, e.g. Today's ‹ › for past days.
+    var trailing: AnyView?
 
     var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            heading
+            if let trailing { trailing }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 12)
+        .background(Color.band.ignoresSafeArea(edges: [.top, .horizontal]))
+        // The band never takes over the screen at the largest text sizes.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    private var heading: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .font(.larderTitle)
@@ -24,12 +40,6 @@ struct TitleBand: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 12)
-        .background(Color.band.ignoresSafeArea(edges: [.top, .horizontal]))
-        // The band never takes over the screen at the largest text sizes.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 
@@ -37,6 +47,12 @@ extension View {
     /// Pins the style C title band above the screen's content.
     func titleBand(_ title: String, subtitle: String? = nil) -> some View {
         safeAreaInset(edge: .top, spacing: 0) { TitleBand(title: title, subtitle: subtitle) }
+    }
+
+    /// The band with buttons on its right.
+    func titleBand<Trailing: View>(_ title: String, subtitle: String? = nil,
+                                   @ViewBuilder trailing: () -> Trailing) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) { TitleBand(title: title, subtitle: subtitle, trailing: AnyView(trailing())) }
     }
 }
 

@@ -13,8 +13,12 @@ struct LoggedMealSection: View {
     @Environment(HouseholdStore.self) private var store
     @Query private var usuals: [Usual]
 
+    /// Nil for today.
+    private let pastDay: Date?
+
     init(meal: Meal, day: Date = .now) {
         self.meal = meal
+        pastDay = Calendar.current.isDateInToday(day) ? nil : day
         let range = FoodLogDay.range(for: day)
         let start = range.lowerBound, end = range.upperBound, raw = meal.rawValue
         _entries = Query(filter: #Predicate<FoodLogEntry> { $0.loggedAt >= start && $0.loggedAt < end && $0.meal == raw },
@@ -25,7 +29,7 @@ struct LoggedMealSection: View {
         if !entries.isEmpty || deleted != nil {
             VStack(alignment: .leading, spacing: 8) {
                 AdaptiveStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text("LOGGED TODAY")
+                    Text(pastDay.map { "LOGGED \($0.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(Locale(identifier: "en_GB"))).uppercased())" } ?? "LOGGED TODAY")
                         .font(.dm(.caption).weight(.semibold))
                         .tracking(0.5)
                         .foregroundStyle(.muted)
@@ -107,7 +111,7 @@ struct LoggedMealSection: View {
         guard let latest = group.max(by: { $0.loggedAt < $1.loggedAt }) else { return }
         if count > group.count {
             let more = latest.copy()
-            more.loggedAt = .now
+            more.loggedAt = pastDay.map { _ in latest.loggedAt.addingTimeInterval(60) } ?? .now
             more.photoJPEG = nil
             withLarderAnimation { context.insert(more) }
             do { try context.save() } catch { context.rollback(); return }

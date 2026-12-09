@@ -16,6 +16,8 @@ struct LarderApp: App {
     @State private var watchLink = WatchLink()
     // The bar above the tab bar (LARD-135).
     @State private var quickActions = QuickActions()
+    // Which day Today shows, so the Week tab can open a past day there.
+    @State private var todayNavigation = TodayNavigation()
     private let privateStore: ModelContainer
 
     init() {
@@ -44,6 +46,7 @@ struct LarderApp: App {
                 .environment(health)
                 .environment(watchLink)
                 .environment(quickActions)
+                .environment(todayNavigation)
                 .modelContainer(privateStore)
                 .task { watchLink.start(container: privateStore) }
         }
@@ -206,6 +209,7 @@ struct RootView: View {
         .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(HealthModel.preview())
         .environment(QuickActions())
+        .environment(TodayNavigation())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.light)
 }
@@ -218,6 +222,7 @@ struct RootView: View {
         .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(HealthModel.preview())
         .environment(QuickActions())
+        .environment(TodayNavigation())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
 }

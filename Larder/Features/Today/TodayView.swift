@@ -9,12 +9,32 @@ import SwiftUI
 /// fixed to the day the tab was first made, so yesterday's food counted as eaten until a relaunch.
 struct TodayView: View {
     @State private var day = FoodLogDay.start(of: .now)
+    /// 0 is today; ‹ steps back a day (Tommy, 09/12).
+    @Environment(TodayNavigation.self) private var navigation
+    private var daysBack: Int {
+        get { navigation.daysBack }
+        nonmutating set { navigation.daysBack = newValue }
+    }
+    /// Back to today after a while away, so the app never opens on an old day.
+    @State private var leftAt: Date?
     @Environment(\.scenePhase) private var scenePhase
 
+    private var shown: Date { FoodLogDay.day(daysBack, before: day) }
+
     var body: some View {
-        TodayDayView(day: day)
-            .id(day)
-            .onChange(of: scenePhase) { _, phase in if phase == .active { moveOn() } }
+        TodayDayView(day: shown, today: day, daysBack: Binding(get: { navigation.daysBack },
+                                                               set: { navigation.daysBack = $0 }))
+            .id(shown)
+            .onChange(of: scenePhase) { _, phase in
+                switch phase {
+                case .active:
+                    if let leftAt, Date.now.timeIntervalSince(leftAt) > 30 * 60 { daysBack = 0 }
+                    leftAt = nil
+                    moveOn()
+                case .background: leftAt = .now
+                default: break
+                }
+            }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
                 moveOn()
             }
@@ -27,7 +47,12 @@ struct TodayView: View {
 
     private func moveOn() {
         let now = FoodLogDay.start(of: .now)
-        if now != day { day = now }
+        guard now != day else { return }
+        // A past day stays on screen when midnight passes; today moves on.
+        if daysBack > 0 {
+            daysBack = min(daysBack + FoodLogDay.daysBack(from: day, to: now), FoodLogDay.daysBack)
+        }
+        day = now
     }
 }
 
@@ -45,10 +70,55 @@ enum FoodLogDay {
         let range = range(for: date, calendar: calendar)
         return all.filter { range.contains($0.loggedAt) }
     }
+
+    // MARK: Past days (Tommy, 09/12)
+
+    /// How far back Today's ‹ goes.
+    static let daysBack = 365
+
+    /// The day `days` before `today`.
+    static func day(_ days: Int, before today: Date, calendar: Calendar = .current) -> Date {
+        calendar.date(byAdding: .day, value: -days, to: calendar.startOfDay(for: today)) ?? today
+    }
+
+    /// Whole days from `date` back to `today`, never below 0.
+    static func daysBack(from date: Date, to today: Date, calendar: Calendar = .current) -> Int {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
+                                           to: calendar.startOfDay(for: today)).day ?? 0
+        return min(max(days, 0), daysBack)
+    }
+
+    /// When food logged for a day goes in: now for today; otherwise that day at the meal's usual
+    /// time (snacks at 15:00), so a forgotten breakfast lands on the right day and in Health.
+    static func logTime(on day: Date, meal: Meal, now: Date = .now, calendar: Calendar = .current) -> Date {
+        guard !calendar.isDate(day, inSameDayAs: now) else { return now }
+        let hour: Int
+        switch meal {
+        case .breakfast: hour = MealSlot.breakfast.hour
+        case .lunch: hour = MealSlot.lunch.hour
+        case .dinner: hour = MealSlot.dinner.hour
+        case .snack: hour = 15
+        }
+        let time = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day) ?? day
+        return min(time, now)
+    }
+
+    /// "Today", "Yesterday", or the weekday.
+    static func title(for day: Date, today: Date, calendar: Calendar = .current) -> String {
+        switch daysBack(from: day, to: today, calendar: calendar) {
+        case 0: "Today"
+        case 1: "Yesterday"
+        default: day.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_GB")))
+        }
+    }
 }
 
 private struct TodayDayView: View {
     let day: Date
+    let today: Date
+    @Binding var daysBack: Int
+    private var isToday: Bool { daysBack == 0 }
+    @State private var pickingDay = false
 
     @Environment(HealthModel.self) private var health
     @Environment(HouseholdStore.self) private var store
@@ -73,8 +143,10 @@ private struct TodayDayView: View {
     @State private var loggingMeal: Meal?
     @Environment(\.modelContext) private var context
 
-    init(day: Date) {
+    init(day: Date, today: Date, daysBack: Binding<Int>) {
         self.day = day
+        self.today = today
+        _daysBack = daysBack
         let range = FoodLogDay.range(for: day)
         let start = range.lowerBound, end = range.upperBound
         _logged = Query(filter: #Predicate<FoodLogEntry> { $0.loggedAt >= start && $0.loggedAt < end },
@@ -82,10 +154,12 @@ private struct TodayDayView: View {
     }
 
     private var goal: GoalRecord? { goals.first }
-    /// Today's target from today's Watch burn (LARD-110); the saved target until there's data.
+    /// Today's target from today's Watch burn (LARD-110); the saved target until there's data,
+    /// and on past days.
     private var target: TodayTarget? {
-        goal.map { CalorieTarget.today($0.todayGoal, activeKcal: health.snapshot.todayActiveKcal) }
+        goal.map { CalorieTarget.today($0.todayGoal, activeKcal: activeKcal) }
     }
+    private var activeKcal: Double? { isToday ? health.snapshot.todayActiveKcal : nil }
     private var eaten: Int { logged.reduce(0) { $0 + $1.kcal } }
 
     var body: some View {
@@ -110,8 +184,10 @@ private struct TodayDayView: View {
             }
             .clearOfTabBars()
             .background(Color.bg)
-            .titleBand("Today", subtitle: "\(day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "en_GB")))) · \(healthLine)")
+            .simultaneousGesture(daySwipe)
+            .titleBand(FoodLogDay.title(for: day, today: today), subtitle: subtitle) { dayButtons }
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $pickingDay) { dayPicker }
             .onQuickAction([.logFood, .snack, .cookedIt]) { action in
                 switch action {
                 case .logFood: showingLog = true
@@ -125,11 +201,11 @@ private struct TodayDayView: View {
                     }
                 }
             }
-            .sheet(isPresented: $showingSnack) { LogFoodView(method: .search, meal: .snack) }
-            .sheet(item: $loggingMeal) { meal in LogFoodView(method: .search, meal: meal) }
+            .sheet(isPresented: $showingSnack) { LogFoodView(method: .search, meal: .snack, day: day) }
+            .sheet(item: $loggingMeal) { meal in LogFoodView(method: .search, meal: meal, day: day) }
             .sheet(isPresented: $showingBalance) { balanceSheet }
             .refreshable { await health.refresh() }
-            .sheet(isPresented: $showingLog) { LogFoodView() }
+            .sheet(isPresented: $showingLog) { LogFoodView(day: day) }
             .sheet(item: $swapping) { target in
                 MealSwapSheet(target: target, current: PlanMoves.entry(store.plan, day: target.day, slot: target.slot))
             }
@@ -141,6 +217,95 @@ private struct TodayDayView: View {
             if phase == .active { Task { await health.refresh() } }
         }
     }
+
+    // MARK: Past days (Tommy, 09/12)
+
+    private var subtitle: String {
+        let date = day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "en_GB")))
+        if isToday { return "\(date) · \(healthLine)" }
+        // "Monday" is already the title, so just the date under it.
+        return FoodLogDay.daysBack(from: day, to: today) > 1
+            ? day.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "en_GB"))) : date
+    }
+
+    /// ‹ for the day before, › for the day after, and Today to come back. Tapping the date in the
+    /// middle picks one from a calendar.
+    private var dayButtons: some View {
+        HStack(spacing: 2) {
+            Button { step(1) } label: {
+                Image(systemName: "chevron.left").frame(width: 44, height: 44)
+            }
+            .disabled(daysBack >= FoodLogDay.daysBack)
+            .accessibilityLabel("Day before")
+            Button { pickingDay = true } label: {
+                Image(systemName: "calendar").frame(width: 36, height: 44)
+            }
+            .accessibilityLabel("Pick a day")
+            if isToday {
+                Image(systemName: "chevron.right").frame(width: 44, height: 44).hidden()
+            } else {
+                Button { step(-1) } label: {
+                    Image(systemName: "chevron.right").frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Day after")
+            }
+        }
+        .font(.dm(.headline).weight(.semibold))
+        .foregroundStyle(Color.onband)
+        .buttonStyle(.plain)
+    }
+
+    private func step(_ days: Int) {
+        let next = min(max(daysBack + days, 0), FoodLogDay.daysBack)
+        guard next != daysBack else { return }
+        Feedback.play(.tick)
+        daysBack = next
+    }
+
+    /// A sideways swipe moves a day, as the arrows do: right for the day before.
+    private var daySwipe: some Gesture {
+        DragGesture(minimumDistance: 30)
+            .onEnded { drag in
+                let x = drag.translation.width, y = drag.translation.height
+                guard abs(x) > 80, abs(x) > abs(y) * 2 else { return }
+                step(x > 0 ? 1 : -1)
+            }
+    }
+
+    private var dayPicker: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                DatePicker("Day", selection: Binding(
+                    get: { day },
+                    set: { picked in
+                        daysBack = FoodLogDay.daysBack(from: picked, to: today)
+                        pickingDay = false
+                    }),
+                    in: FoodLogDay.day(FoodLogDay.daysBack, before: today)...today,
+                    displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
+                    .tint(.accent)
+                if !isToday {
+                    Button("Back to today") { daysBack = 0; pickingDay = false }
+                        .buttonStyle(.styleCFilled)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(20)
+            .background(Color.bg)
+            .navigationTitle("Pick a day")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { pickingDay = false } }
+            }
+        }
+        .tint(.accent)
+        .presentationDetents([.large])
+    }
+
+    /// Food logged from a past day goes in on that day.
+    private var logTime: (Meal) -> Date { { FoodLogDay.logTime(on: day, meal: $0) } }
 
     private var healthLine: String {
         switch health.status {
@@ -166,7 +331,7 @@ private struct TodayDayView: View {
                               if let recipe = entry.recipe { route = RecipeRoute(recipe: recipe, planEntry: entry.id, startCooking: true) }
                           },
                           openExercise: { exerciseDate = $0.date },
-                          showsMeals: false)
+                          showsMeals: false, isToday: isToday)
         }
     }
 
@@ -176,9 +341,9 @@ private struct TodayDayView: View {
     @ViewBuilder
     private var ringCard: some View {
         if let goal {
-            let target = CalorieTarget.today(goal.todayGoal, activeKcal: health.snapshot.todayActiveKcal)
+            let target = CalorieTarget.today(goal.todayGoal, activeKcal: activeKcal)
             let balance = DayBalance(target: target.kcal, eaten: eaten)
-            Button { showingBalance = true } label: {
+            Button { if isToday { showingBalance = true } } label: {
                 AdaptiveStack(spacing: 16) {
                     ZStack {
                         Circle().stroke(Color.accenttint, lineWidth: 11)
@@ -205,9 +370,15 @@ private struct TodayDayView: View {
                     .accessibilityLabel(balance.spokenLabel)
                     VStack(alignment: .leading, spacing: 8) {
                         macroRows
-                        Text("Tap for today's balance")
-                            .font(.dm(.caption).weight(.bold))
-                            .foregroundStyle(.accenttext)
+                        if isToday {
+                            Text("Tap for today's balance")
+                                .font(.dm(.caption).weight(.bold))
+                                .foregroundStyle(.accenttext)
+                        } else {
+                            Text("\(eaten.formatted()) kcal logged of \(target.kcal.formatted())")
+                                .font(.dm(.caption))
+                                .foregroundStyle(.muted)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -216,7 +387,8 @@ private struct TodayDayView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Shows what you've burned and eaten today")
+            .allowsHitTesting(isToday)
+            .accessibilityHint(isToday ? "Shows what you've burned and eaten today" : "")
         } else {
             Button { openTab("settings"); quickActions.send(.editGoal) } label: {
                 VStack(alignment: .leading, spacing: 6) {
@@ -359,7 +531,7 @@ private struct TodayDayView: View {
     /// "Log it" on a planned meal: one portion, at the time it's tapped, written to Health too.
     private func logPlanned(_ entry: PlanEntry) {
         guard let recipe = entry.recipe,
-              let log = BackdatedCooking.logEntry(for: recipe, slot: entry.slot, at: .now) else { return }
+              let log = BackdatedCooking.logEntry(for: recipe, slot: entry.slot, at: logTime(Meal(rawValue: entry.slot.rawValue) ?? .dinner)) else { return }
         log.source = "Planned"
         withLarderAnimation { context.insert(log) }
         do { try context.save() } catch { context.rollback(); Feedback.play(.error); return }
@@ -406,6 +578,7 @@ private struct TodayDayView: View {
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(TodayNavigation())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.light)
 }
@@ -416,6 +589,7 @@ private struct TodayDayView: View {
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(TodayNavigation())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
 }
@@ -425,6 +599,7 @@ private struct TodayDayView: View {
         .environment(HealthModel.preview(HealthSnapshot()))
         .environment(HouseholdStore.preview())
         .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(TodayNavigation())
         .modelContainer(PrivateStore.preview(withGoal: false, withLogs: false))
 }
 
@@ -453,6 +628,7 @@ struct MealThumbnail: View {
         .environment(HouseholdStore.preview(withPlan: true))
         .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
         .environment(IdeasModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(TodayNavigation())
         .modelContainer(PrivateStore.preview())
         .dynamicTypeSize(.accessibility5)
 }

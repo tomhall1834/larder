@@ -16,6 +16,8 @@ struct TodayPlanCard: View {
     var openExercise: (PlannedDay) -> Void
     /// Off on Today since LARD-138, where the meals have their own cards: just the day's training.
     var showsMeals = true
+    /// False on a past day from Today's ‹.
+    var isToday = true
 
     var body: some View {
         if showsMeals || exercise != nil { card }
@@ -23,7 +25,7 @@ struct TodayPlanCard: View {
 
     private var card: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(showsMeals ? "TODAY'S PLAN" : "TODAY'S TRAINING")
+            Text(showsMeals ? (isToday ? "TODAY'S PLAN" : "PLAN") : (isToday ? "TODAY'S TRAINING" : "TRAINING"))
                 .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             VStack(spacing: 0) {

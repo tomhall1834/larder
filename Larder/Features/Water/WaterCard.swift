@@ -45,7 +45,7 @@ struct WaterCard: View {
                             .font(.dm(.headline).monospacedDigit())
                             .foregroundStyle(.ink)
                             .contentTransition(.numericText())
-                        Text("of \(target.formatted()) ml today")
+                        Text("of \(target.formatted()) ml")
                             .font(.dm(.caption))
                             .foregroundStyle(.muted)
                     }

@@ -118,6 +118,8 @@ struct PlanView: View {
         return WithTraining(dates: days) { training in ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 header(days)
+                // Days within and above target (Tommy, 09/12); a day opens on Today.
+                TargetDaysCard()
                 if let first = missed.first {
                     NotCookedBanner(entry: first, more: missed.count - 1,
                                     canMoveToToday: moveToTodayMoves(first) != nil,
@@ -399,6 +401,7 @@ private struct DefrostLabelStyle: LabelStyle {
         .environment(HealthModel.preview())
         .environment(ShoppingReminders())
         .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(TodayNavigation())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.light)
 }
@@ -410,6 +413,7 @@ private struct DefrostLabelStyle: LabelStyle {
         .environment(HealthModel.preview())
         .environment(ShoppingReminders())
         .environment(MealSwapModel(service: FixtureMealIdeasService(delay: .zero)))
+        .environment(TodayNavigation())
         .modelContainer(PrivateStore.preview())
         .preferredColorScheme(.dark)
 }

@@ -387,3 +387,10 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - Tapping a card with something logged, or its "Logged" tick, opens Log food for that meal. It lists what's logged for that meal today first (delete with Undo, save as a usual), then the usuals and the ways to add more. The Logged list at the bottom of Today has gone.
 - Today and Fitness scroll clear of the tab bar, like the lists (§42).
 - In Log food, tapping a usual asks how many (1 to 10, kcal shown) and stays open, so it appears under Logged today. Each one is its own entry. The same thing logged more than once is one line with − and +: + logs another now, − takes the latest back. Photo estimates aren't grouped. + and − (and Delete, and its Undo) change the larder too, but only for things from the cupboard (usuals, search, barcode) that are in the larder, and only where the amounts compare. Snacks are often bought out, so nothing found means nothing changes. Meals, photos and estimates never touch it here.
+
+## 45. Past days on Today; the last 7 days on Week (Tommy, 09/12/2026)
+- Today has ‹ and › in the title band, a calendar to pick a day (up to a year back), and a sideways swipe. The title reads Today, Yesterday or the weekday. The shown day lives in `TodayNavigation` at the app's root, so it survives fold and unfold, and goes back to today after 30 minutes away.
+- A past day shows that day's meals, logs and target (the saved target: past Watch burn isn't used). Today's balance sheet is only for today.
+- Anything logged from a past day goes in on that day, at the meal's usual time (breakfast 08:00, lunch 13:00, snack 15:00, dinner 19:00), and goes to Health with that date. + on a logged row copies it a minute after the last one.
+- 0 kcal food (black coffee, tea, water) can be logged.
+- Week opens with LAST 7 DAYS: a bar per whole day before today, the target as a line. Blue up to the target and ink stripes above it, so the two differ by pattern as well as colour, never red (guardrails, rule 4). Wording: "within target", "above", "not logged"; no streaks. The target is the goal in force that day. Tapping a day opens it on Today.
