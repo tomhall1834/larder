@@ -159,16 +159,14 @@ extension Ingredient {
 
 enum RecipeWeights {
     static let gramsPerOunce = 28.349_523_125
-    /// UK fluid ounce; 20 to the pint.
-    static let mlPerFluidOunce = 28.413_062_5
 
-    /// "400 g", "1.2 kg", "14 oz", "1 lb 2 oz", "250 ml", "10 fl oz", "1.5 pints".
+    /// "400 g", "1.2 kg", "14 oz", "1 lb 2 oz", "250 ml", "1.5 l". Liquids are always ml or l,
+    /// whichever weight choice is set (Tommy, 09/12).
     static func text(_ amount: Double, isVolume: Bool, system: WeightSystem) -> String {
-        switch (system, isVolume) {
-        case (.metric, false): return metric(amount, small: "g", large: "kg")
-        case (.metric, true): return metric(amount, small: "ml", large: "l")
-        case (.imperial, false): return ounces(amount / gramsPerOunce)
-        case (.imperial, true): return fluidOunces(amount / mlPerFluidOunce)
+        if isVolume { return metric(amount, small: "ml", large: "l") }
+        switch system {
+        case .metric: return metric(amount, small: "g", large: "kg")
+        case .imperial: return ounces(amount / gramsPerOunce)
         }
     }
 
@@ -193,15 +191,5 @@ enum RecipeWeights {
         let pounds = totalOunces / 16
         let rest = totalOunces % 16
         return rest == 0 ? "\(pounds) lb" : "\(pounds) lb \(rest) oz"
-    }
-
-    private static func fluidOunces(_ floz: Double) -> String {
-        if floz < 20 {
-            let step = floz < 1 ? 0.25 : floz < 4 ? 0.5 : 1
-            let rounded = max(step, (floz / step).rounded() * step)
-            if rounded < 20 { return "\(rounded.formatted(.number.precision(.fractionLength(0...2)))) fl oz" }
-        }
-        let pints = (floz / 20 * 4).rounded() / 4
-        return "\(pints.formatted(.number.precision(.fractionLength(0...2)))) \(pints == 1 ? "pint" : "pints")"
     }
 }

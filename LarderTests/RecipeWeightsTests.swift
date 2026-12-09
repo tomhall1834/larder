@@ -31,8 +31,10 @@ struct RecipeWeightsTests {
         #expect(Ingredient(name: "Oats", quantity: 30, unit: "g").recipeText(.imperial) == "Oats, 1 oz")
         #expect(Ingredient(name: "Flour", quantity: 454, unit: "g").recipeText(.imperial) == "Flour, 1 lb")
         #expect(Ingredient(name: "Kidney beans", quantity: 1, unit: "tin").recipeText(.imperial) == "Kidney beans, 14 oz")
-        #expect(Ingredient(name: "Milk", quantity: 300, unit: "ml").recipeText(.imperial) == "Milk, 11 fl oz")
-        #expect(Ingredient(name: "Stock", quantity: 1.5, unit: "l").recipeText(.imperial) == "Stock, 2.75 pints")
+        // Liquids stay ml or l whichever is chosen.
+        #expect(Ingredient(name: "Milk", quantity: 300, unit: "ml").recipeText(.imperial) == "Milk, 300 ml")
+        #expect(Ingredient(name: "Stock", quantity: 1.5, unit: "l").recipeText(.imperial) == "Stock, 1.5 l")
+        #expect(Ingredient(name: "Coconut milk", quantity: 1, unit: "tin").recipeText(.imperial) == "Coconut milk, 400 ml")
     }
 
     @Test func wholeVegIsHowManyNotAWeight() {
