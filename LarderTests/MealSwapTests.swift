@@ -164,4 +164,16 @@ import Testing
         #expect(MealSwap.search("kidney", in: library).first?.source.hasPrefix("Had") == true)
         #expect(MealSwap.search("  ", in: library).isEmpty)
     }
+
+    @Test func typosAndPartMatchesStillFindSomething() {
+        let library = MealSwap.library(plan: [], savedIdeas: [],
+                                       book: [recipe("Chicken fajitas", ["chicken", "peppers"]),
+                                              recipe("Chicken club sandwich", ["chicken", "bread"]),
+                                              recipe("Beef chilli", ["mince"])],
+                                       before: day(0), calendar: calendar)
+        let found = MealSwap.search("chicken sandwhich", in: library).map(\.recipe.title)
+        #expect(found == ["Chicken club sandwich", "Chicken fajitas"])
+        #expect(MealSwap.search("chick", in: library).count == 2)
+        #expect(MealSwap.search("fish", in: library).isEmpty)
+    }
 }

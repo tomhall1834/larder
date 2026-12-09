@@ -428,5 +428,5 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - Weekly shopping reminder: Saturday 09:00 when the list has anything on it, with Open list and Send to Reminders. It can be switched off in Settings, Notifications.
 
 ## 52. Planning a meal searches without Claude, and lists meals had before (Tommy, 09/12/2026)
-- The box in the plan/swap sheet searches as you type: meals had before, saved ideas and the recipe book, one per dish, by title, description and ingredients (`MealSwap.library`, `MealSwap.search`). "Ask Claude" sends the same words to Claude for three new ideas.
+- The box in the plan/swap sheet searches as you type: meals had before, saved ideas and the recipe book, one per dish, by title, description and ingredients (`MealSwap.library`, `MealSwap.search`). Small typos still match, and partial matches show below full ones. Return only closes the keyboard; Claude is asked only with the "Ask Claude" button.
 - "Had before" lists past planned meals, most recent first, five with Show more (up to 30). Leftovers and thumbs-down meals are left out. Claude ideas only load by themselves when there are no past meals.

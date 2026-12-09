@@ -62,15 +62,49 @@ enum MealSwap {
         return result
     }
 
-    /// Recipes whose title, description or ingredients contain every word typed.
+    /// Recipes matching what's typed, best first: the more words found in the title, description
+    /// or ingredients, the higher. A word with a small typo ("sandwhich") still counts, and a
+    /// recipe matching only some of the words is still shown, below those matching all.
     static func search(_ query: String, in library: [(recipe: Recipe, source: String)]) -> [(recipe: Recipe, source: String)] {
         let words = RecipeMatching.normalised(query).split(separator: " ").map(String.init)
         guard !words.isEmpty else { return [] }
-        return library.filter { option in
-            let text = RecipeMatching.normalised(([option.recipe.title, option.recipe.pitch ?? ""]
-                                                  + option.recipe.ingredients.map(\.name)).joined(separator: " "))
-            return words.allSatisfy { text.contains($0) }
+        let scored = library.enumerated().compactMap { index, option -> (score: Int, title: Bool, index: Int)? in
+            let title = Set(RecipeMatching.normalised(option.recipe.title).split(separator: " ").map(String.init))
+            let rest = Set(RecipeMatching.normalised(([option.recipe.pitch ?? ""] + option.recipe.ingredients.map(\.name))
+                .joined(separator: " ")).split(separator: " ").map(String.init))
+            let inTitle = words.filter { matches($0, title) }.count
+            let anywhere = words.filter { matches($0, title.union(rest)) }.count
+            guard anywhere > 0 else { return nil }
+            return (anywhere * 2 + inTitle, inTitle > 0, index)
         }
+        return scored.sorted { ($0.score, $0.title ? 1 : 0, -$0.index) > ($1.score, $1.title ? 1 : 0, -$1.index) }
+            .map { library[$0.index] }
+    }
+
+    /// A typed word matches a word in the recipe if one starts with the other ("chick", "chickens"),
+    /// or they're a letter or two apart for longer words.
+    static func matches(_ word: String, _ candidates: Set<String>) -> Bool {
+        candidates.contains { candidate in
+            if candidate.hasPrefix(word) || (candidate.count >= 4 && word.hasPrefix(candidate)) { return true }
+            let allowed = word.count >= 8 ? 2 : word.count >= 5 ? 1 : 0
+            return allowed > 0 && abs(candidate.count - word.count) <= allowed && distance(word, candidate) <= allowed
+        }
+    }
+
+    /// Edit distance (insertions, deletions, swaps of one letter).
+    private static func distance(_ a: String, _ b: String) -> Int {
+        let a = Array(a), b = Array(b)
+        var row = Array(0...b.count)
+        for i in 1...max(a.count, 1) where !a.isEmpty {
+            var previous = row[0]
+            row[0] = i
+            for j in stride(from: 1, through: b.count, by: 1) {
+                let current = row[j]
+                row[j] = min(row[j] + 1, row[j - 1] + 1, previous + (a[i - 1] == b[j - 1] ? 0 : 1))
+                previous = current
+            }
+        }
+        return a.isEmpty ? b.count : row[b.count]
     }
 
     /// Titles of the meals planned in the week, so Claude doesn't suggest them again.
@@ -206,14 +240,14 @@ struct MealSwapSheet: View {
                 Section {
                     askBox
                 } footer: {
-                    Text("Type to search your meals and recipe book. Ask sends it to Claude for three new ideas, like “a quick curry”.")
+                    Text("Type to search your meals and recipe book. Ask Claude sends it to Claude for three new ideas, like “a quick curry”.")
                 }
                 if !searchText.isEmpty {
                     let matches = MealSwap.search(searchText, in: library)
                     Section {
                         ForEach(matches.prefix(20), id: \.recipe.id) { option in row(option.recipe, reason: option.source) }
                         if matches.isEmpty {
-                            Text("Nothing in your meals or recipe book. Ask Claude for ideas instead.")
+                            Text("Nothing like that in your meals or recipe book yet. Ask Claude for ideas instead.")
                                 .font(.dm(.subheadline)).foregroundStyle(.muted)
                         }
                     } header: {
@@ -321,8 +355,9 @@ struct MealSwapSheet: View {
                 .accessibilityHidden(true)
             TextField("Search or ask Claude", text: $wish)
                 .focused($typing)
-                .submitLabel(.go)
-                .onSubmit(ask)
+                // It searches as you type; Claude is only asked with the button (Tommy, 09/12).
+                .submitLabel(.search)
+                .onSubmit { typing = false }
                 .foregroundStyle(.ink)
                 .accessibilityLabel("Search your meals or ask Claude")
             if !wish.trimmingCharacters(in: .whitespaces).isEmpty {
