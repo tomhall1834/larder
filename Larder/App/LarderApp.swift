@@ -85,9 +85,9 @@ struct RootView: View {
         }
     }
 
-    var body: some View {
-        // The system tab bar is hidden; ours stays at the bottom folded and unfolded (LARD-81), and
-        // each tab gets the real size class back so its own two-column layouts still work.
+    /// The system tab bar is hidden; ours is drawn over the bottom (folded), and each tab gets the
+    /// real size class back so its own two-column layouts still work.
+    private var tabs: some View {
         TabView(selection: $tab) {
             Tab("Week", systemImage: "calendar", value: "week") { PlanView().modifier(RealWidth(sizeClass, bars: barsHeight)) }
             Tab("Larder", systemImage: "refrigerator", value: "larder") {
@@ -110,7 +110,8 @@ struct RootView: View {
                         .frame(maxWidth: .infinity)
                         .background(Color.bg.ignoresSafeArea(edges: .horizontal))
                 }
-                StyleCTabBar(selection: $tab)
+                // Folded: the bottom tabs. Unfolded, the rail takes their place.
+                if sizeClass != .regular { StyleCTabBar(selection: $tab) }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barsHeight = $0 }
             .ignoresSafeArea(.keyboard)
@@ -118,6 +119,19 @@ struct RootView: View {
         .environment(\.horizontalSizeClass, .compact)
         .tint(.accent)
         .font(.dm(.body))
+    }
+
+    var body: some View {
+        // Unfolded (regular width): a side rail instead of the bottom bar (LARD-145). The TabView
+        // keeps its place in the HStack, so the selected tab and each tab's state survive fold and
+        // unfold.
+        HStack(spacing: 0) {
+            if sizeClass == .regular {
+                StyleCSideRail(selection: $tab)
+                    .zIndex(1) // Above a day sliding across on Today.
+            }
+            tabs
+        }
         .environment(\.openTab, { name in
             if let mode = RootView.larderMode(for: name) { larderMode = mode.rawValue }
             tab = RootView.tab(for: name)
@@ -261,6 +275,11 @@ struct LarderTab: View {
     @Environment(HouseholdStore.self) private var store
 
     private var current: LarderMode { LarderMode(rawValue: mode) ?? .larder }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private func slide(from edge: Edge) -> AnyTransition {
+        reduceMotion ? .opacity : .move(edge: edge)
+    }
     private var toBuy: Int { store.shopping.filter(\.isActive).count }
     private var food: Int { store.pantry.filter { !$0.isStaple }.count }
 
@@ -272,10 +291,15 @@ struct LarderTab: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .background(Color.bg)
-            switch current {
-            case .larder: NavigationStack { PantryView() }
-            case .shopping: ShoppingView()
+            // The list slides the way the switch moves: Larder from the left, Shopping from the right.
+            ZStack {
+                switch current {
+                case .larder: NavigationStack { PantryView() }.transition(slide(from: .leading))
+                case .shopping: ShoppingView().transition(slide(from: .trailing))
+                }
             }
+            .frame(maxHeight: .infinity)
+            .clipped()
         }
         .background(Color.bg)
         .titleBand("Larder", subtitle: current == .larder

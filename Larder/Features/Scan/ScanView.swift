@@ -342,7 +342,7 @@ struct ScanView: View {
                                                    style: StrokeStyle(lineWidth: 1, dash: item.isConfident ? [] : [4, 3]))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityHint(item.isConfident ? "Edit" : "Not sure what this is. Edit to name it.")
             }
         }

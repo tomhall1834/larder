@@ -298,7 +298,7 @@ struct RecipeView: View {
             .accessibilityLabel("More servings")
         }
         .foregroundStyle(.ink)
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .styleCCard(padding: 0)
     }
 
@@ -401,7 +401,7 @@ struct RecipeView: View {
                                 .overlay(RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.ink, lineWidth: 1))
                                 .contentShape(.rect)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .accessibilityHint("Adds what you don't have to the shopping list")
                     }
                     Button {
@@ -414,7 +414,7 @@ struct RecipeView: View {
                             .background(Color.accent, in: .rect(cornerRadius: StyleC.radius))
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
                 Text("\"Log it\" takes the ingredients out of your larder")
                     .font(.dm(.caption))
@@ -466,7 +466,7 @@ extension RecipeView {
                             in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityHint(selected ? "Clears your rating" : rating == .up ? "Plan my week will suggest it first" : "Stockfit won't suggest it again")
@@ -597,7 +597,7 @@ private struct StapleCheckRow: View {
                 .frame(minHeight: 44)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel("\(check.ingredient.name): \(title)")
     }
 }

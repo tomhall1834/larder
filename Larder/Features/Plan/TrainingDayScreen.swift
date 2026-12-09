@@ -150,7 +150,7 @@ private struct TrainingDayList: View {
                                 .font(.dm(.subheadline).weight(.semibold))
                                 .foregroundStyle(.accenttext)
                                 .frame(minHeight: 44)
-                                .buttonStyle(.plain)
+                                .buttonStyle(.pressable)
                         }
                     }
                 } header: {
@@ -218,7 +218,7 @@ private struct TrainingDayList: View {
                 .frame(minHeight: 52)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .disabled(open == nil)
             Menu {
                 actions()

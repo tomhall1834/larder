@@ -54,7 +54,7 @@ struct DuplicateWorkoutCards: View {
         Button("Keep both") { keep(suggestion) }
             .buttonStyle(.styleCOutline)
         Button("Not now") { later.insert(WorkoutMatch.key(suggestion.workout)) }
-            .buttonStyle(.borderless)
+            .buttonStyle(.pressable(tinted: true))
     }
 
     private var decisions: WorkoutDecisions {

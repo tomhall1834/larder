@@ -71,7 +71,7 @@ struct TrainingPicksSheet: View {
                                 .background(Color.accent, in: .rect(cornerRadius: StyleC.radius))
                                 .contentShape(.rect)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .padding(.horizontal, 20)
                         .padding(.vertical, 8)
                         .background(Color.bg)

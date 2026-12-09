@@ -125,7 +125,7 @@ private struct PlanMealRow: View {
                     filled(entry)
                         .modifier(SlidesBetweenRows(id: entry.id))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 if entry.cookedAt == nil {
                     // Swap is one tap from the plan (LARD-88), not only on the recipe.
                     Button { add(slot) } label: {
@@ -135,7 +135,7 @@ private struct PlanMealRow: View {
                             .frame(width: 44, height: 44)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityLabel("Swap \(day.formatted(.dateTime.weekday(.wide))) \(slot.singular)")
                 }
             }
@@ -176,7 +176,7 @@ private struct PlanMealRow: View {
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide))) \(slot.singular): nothing planned")
             .accessibilityHint("Adds a meal")
         }
@@ -312,7 +312,7 @@ struct NotCookedBanner: View {
                 .background(primary ? Color.accent : Color.surface, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }
 
@@ -369,7 +369,7 @@ struct MoveMealSheet: View {
                             .frame(minHeight: 44)
                             .contentShape(.rect)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .accessibilityAddTraits(Calendar.current.isDate(option, inSameDayAs: day) ? .isSelected : [])
                     }
                 }

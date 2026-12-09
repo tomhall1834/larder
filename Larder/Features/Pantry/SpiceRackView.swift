@@ -162,7 +162,7 @@ struct StapleStatusControl: View {
                         .frame(minHeight: 44)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel("\(name): \(option.title)")
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
             }
@@ -218,7 +218,7 @@ struct StaplePicker: View {
                             .frame(minHeight: 44)
                             .contentShape(.rect)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .accessibilityAddTraits(picked.contains(name) ? .isSelected : [])
                     }
                 } header: {

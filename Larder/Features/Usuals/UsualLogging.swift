@@ -67,7 +67,7 @@ struct UsualChip: View {
             .overlay(shape.strokeBorder(Color.line))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel("Log \(usual.name), \(usual.kcal) kcal")
     }
 }

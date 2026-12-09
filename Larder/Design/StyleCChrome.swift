@@ -195,7 +195,7 @@ struct QuickActionBar: View {
                         }
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityHint(action.hint)
             }
         }
@@ -264,7 +264,7 @@ struct StyleCTabBar: View {
             .frame(maxWidth: .infinity, minHeight: 52)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable(haptic: .none))
         .accessibilityLabel(item.title)
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
     }
@@ -288,7 +288,87 @@ struct StyleCTabBar: View {
             .frame(maxWidth: .infinity)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable(haptic: .none))
+        .accessibilityLabel(item.title)
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+    }
+
+    private func select(_ id: String) {
+        withAnimation(Animation.larder(reduceMotion)) { selection = id }
+    }
+}
+
+// MARK: Side rail
+
+/// The same five tabs down the left side when the Duo is unfolded (LARD-145): Week, Larder, Today
+/// and Fitness from the top, Settings at the bottom. Folded, `StyleCTabBar` is used instead.
+struct StyleCSideRail: View {
+    @Binding var selection: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var top: [StyleCTabBar.Item] { StyleCTabBar.items.filter { $0.id != "settings" } }
+    private var bottom: [StyleCTabBar.Item] { StyleCTabBar.items.filter { $0.id == "settings" } }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ForEach(top) { item in
+                if item.id == "today" { today(item) } else { tab(item) }
+            }
+            Spacer(minLength: 12)
+            ForEach(bottom) { tab($0) }
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 6)
+        .frame(width: 84)
+        .background {
+            Color.surface
+                .overlay(alignment: .trailing) { Rectangle().fill(Color.linestrong).frame(width: StyleC.border) }
+                .ignoresSafeArea(edges: [.top, .bottom, .leading])
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    private func tab(_ item: StyleCTabBar.Item) -> some View {
+        let selected = selection == item.id
+        return Button { select(item.id) } label: {
+            VStack(spacing: 3) {
+                Image(systemName: item.symbol)
+                    .font(.system(size: 21, weight: selected ? .semibold : .regular))
+                    .frame(width: 52, height: 32)
+                    .background(selected ? Color.accenttint : Color.clear, in: .capsule)
+                Text(item.title)
+                    .font(.dm(.caption2).weight(selected ? .heavy : .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(selected ? Color.accenttext : Color.muted)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressable(haptic: .none))
+        .accessibilityLabel(item.title)
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+    }
+
+    /// Today stays the big red circle, as in the bottom bar, but sits in line.
+    private func today(_ item: StyleCTabBar.Item) -> some View {
+        let selected = selection == item.id
+        return Button { select(item.id) } label: {
+            VStack(spacing: 3) {
+                Image(systemName: item.symbol)
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(Color.onaccent)
+                    .frame(width: 52, height: 52)
+                    .background(Color.accent, in: .circle)
+                Text(item.title)
+                    .font(.dm(.caption2).weight(.heavy))
+                    .foregroundStyle(selected ? Color.accenttext : Color.muted)
+            }
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressable(haptic: .none))
         .accessibilityLabel(item.title)
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
     }
@@ -352,7 +432,7 @@ struct StyleCSwitch<Value: Hashable>: View {
                         .background(selected ? Color.band : Color.surface)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                 if index < options.count - 1 {
                     Rectangle().fill(Color.linestrong).frame(width: StyleC.border)
@@ -378,9 +458,10 @@ struct StyleCOutlineButtonStyle: ButtonStyle {
             .foregroundStyle(isEnabled ? Color.accenttext : Color.muted)
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
-            .background(Color.accenttint.opacity(configuration.isPressed ? 0.6 : 1), in: .rect(cornerRadius: StyleC.radius))
+            .background(Color.accenttint, in: .rect(cornerRadius: StyleC.radius))
             .overlay(RoundedRectangle(cornerRadius: StyleC.radius).strokeBorder(Color.linestrong, lineWidth: StyleC.border))
             .contentShape(.rect)
+            .modifier(PressEffect(isPressed: configuration.isPressed))
     }
 }
 
@@ -394,9 +475,9 @@ struct StyleCFilledButtonStyle: ButtonStyle {
             .foregroundStyle(isEnabled ? Color.onaccent : Color.muted)
             .padding(.horizontal, 14)
             .frame(minHeight: 44)
-            .background((isEnabled ? Color.accent : Color.linesoft).opacity(configuration.isPressed ? 0.8 : 1),
-                        in: .rect(cornerRadius: StyleC.radius))
+            .background(isEnabled ? Color.accent : Color.linesoft, in: .rect(cornerRadius: StyleC.radius))
             .contentShape(.rect)
+            .modifier(PressEffect(isPressed: configuration.isPressed))
     }
 }
 

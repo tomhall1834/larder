@@ -21,10 +21,16 @@ struct TodayView: View {
 
     private var shown: Date { FoodLogDay.day(daysBack, before: day) }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        TodayDayView(day: shown, today: day, daysBack: Binding(get: { navigation.daysBack },
-                                                               set: { navigation.daysBack = $0 }))
-            .id(shown)
+        ZStack {
+            // Changing day slides the old one out and the new one in (Tommy, 09/12).
+            TodayDayView(day: shown, today: day, daysBack: Binding(get: { navigation.daysBack },
+                                                                   set: { navigation.show(daysBack: $0) }))
+                .id(shown)
+                .transition(navigation.transition(reduceMotion: reduceMotion))
+        }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
                 case .active:
@@ -252,7 +258,7 @@ private struct TodayDayView: View {
         }
         .font(.dm(.headline).weight(.semibold))
         .foregroundStyle(Color.onband)
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 
     private func step(_ days: Int) {
@@ -386,7 +392,7 @@ private struct TodayDayView: View {
                 .styleCCard(padding: 0)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .allowsHitTesting(isToday)
             .accessibilityHint(isToday ? "Shows what you've burned and eaten today" : "")
         } else {
@@ -408,7 +414,7 @@ private struct TodayDayView: View {
                 .background(Color.hero, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
     }
 
@@ -426,7 +432,7 @@ private struct TodayDayView: View {
                      detail: health.snapshot.todayWorkout?.name ?? "No workouts yet")
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .accessibilityHint("Shows today's training")
         }
         .overlay {
@@ -438,7 +444,7 @@ private struct TodayDayView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color.surface.opacity(0.94), in: .rect(cornerRadius: StyleC.radius))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
         }
     }

@@ -161,7 +161,7 @@ struct CookedItSheet: View {
                 .frame(minHeight: 44)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel("\(item.name) running low")
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }

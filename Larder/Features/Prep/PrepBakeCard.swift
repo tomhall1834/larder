@@ -83,7 +83,7 @@ struct PrepBakeCard: View {
             .padding(.vertical, 6)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityElement(children: .combine)
         .accessibilityHint("Shows the recipe and Made it")
     }
@@ -106,7 +106,7 @@ struct PrepBakeCard: View {
                 .font(.dm(.subheadline).weight(.semibold))
                 .foregroundStyle(.accenttext)
                 .frame(minWidth: 44, minHeight: 44)
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel("Plan \(item.name) for a meal")
         }
         .frame(minHeight: 56)

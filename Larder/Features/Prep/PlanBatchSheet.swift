@@ -104,7 +104,7 @@ struct PlanBatchSheet: View {
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background(trimmed.isEmpty ? Color.seg : Color.accent, in: .rect(cornerRadius: StyleC.radius))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .disabled(trimmed.isEmpty || isAsking || writing != nil)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -160,7 +160,7 @@ struct PlanBatchSheet: View {
             .styleCCard(padding: 0)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .disabled(writing != nil)
     }
 

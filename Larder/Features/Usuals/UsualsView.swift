@@ -144,7 +144,7 @@ struct UsualsView: View {
                 .frame(minHeight: 44)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -193,7 +193,7 @@ struct UsualsView: View {
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .accessibilityLabel("\(usual.name), \(usual.kcal) kcal")
             .accessibilityHint("Edit this usual")
 
@@ -207,7 +207,7 @@ struct UsualsView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .accessibilityLabel("Log \(usual.name) as \(meal.rawValue)")
         }
         .frame(minHeight: 56)

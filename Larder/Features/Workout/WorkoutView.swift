@@ -142,7 +142,7 @@ struct WorkoutView: View {
                     .frame(minHeight: 44)
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityAddTraits(index == current ? [.isButton, .isSelected] : .isButton)
                 if index < exercises.count - 1 { Divider().overlay(Color.linesoft) }
             }
@@ -166,7 +166,7 @@ struct WorkoutView: View {
                         .foregroundStyle(.accenttext)
                         .frame(minHeight: 44)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityHint(isMarked ? "Untick this session" : "For a workout your Watch didn't record")
             }
         }
@@ -186,7 +186,7 @@ struct WorkoutView: View {
                             if watchPlan != nil { RoundedRectangle(cornerRadius: StyleC.radius).strokeBorder(Color.ink) }
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityHint("Opens the Fitness app")
                 if watchPlan != nil {
                     Button { showingWatch = true } label: {
@@ -196,7 +196,7 @@ struct WorkoutView: View {
                             .frame(maxWidth: .infinity, minHeight: 50)
                             .background(Color.accent, in: .rect(cornerRadius: StyleC.radius))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityHint("Sends this workout to the Workout app on your Apple Watch")
                 }
             }

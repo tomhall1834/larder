@@ -169,7 +169,7 @@ struct PlanView: View {
                                 .strokeBorder(Color.accentline, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
             }
             .padding(.horizontal, 20)
@@ -236,7 +236,7 @@ struct PlanView: View {
                     .accessibilityHint("Takes this week's meals out of the plan, so you can start again")
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
     }
 
@@ -308,7 +308,7 @@ struct PlanView: View {
                         } label: {
                             earlierRow(entry)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
@@ -373,7 +373,7 @@ struct PlanView: View {
                 .background(Color.accent, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 
     private func change(_ action: () throws -> Void) {

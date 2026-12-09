@@ -216,7 +216,7 @@ struct ShoppingView: View {
                         .font(.dm(.subheadline).weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .foregroundStyle(.accenttext)
             } else if reminders.isSyncing {
                 ProgressView("Sending to \u{201C}\(reminders.listName)\u{201D}…")
@@ -298,7 +298,7 @@ private struct ShoppingRow: View {
             .frame(minHeight: 46)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(item.isBought ? [.isButton, .isSelected] : .isButton)
         .accessibilityHint(item.isBought ? "Takes it back out of the larder" : "Ticks it off and adds it to the larder")

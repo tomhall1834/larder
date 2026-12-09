@@ -83,7 +83,7 @@ struct TodayPlanCard: View {
                 .padding(.vertical, 6)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             if let entry, let cook, canCook(slot, entry) {
                 Button { cook(entry) } label: {
                     Text("Log it")
@@ -97,7 +97,7 @@ struct TodayPlanCard: View {
                             .padding(.vertical, 8))
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityHidden(true)
             }
             if entry?.cookedAt == nil {
@@ -108,7 +108,7 @@ struct TodayPlanCard: View {
                         .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityHidden(true)
             }
         }

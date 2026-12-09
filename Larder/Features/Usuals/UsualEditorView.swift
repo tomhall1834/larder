@@ -115,7 +115,7 @@ struct UsualEditorView: View {
                     }
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityAddTraits(picked ? [.isButton, .isSelected] : .isButton)
             }
         } header: {

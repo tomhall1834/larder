@@ -136,14 +136,16 @@ struct WaterCard: View {
                 .buttonStyle(.styleCOutline)
                 .accessibilityLabel("Add \(ml) millilitres")
         }
-        Button("Other…") {
+        Button {
             customText = ""
             custom = true
+        } label: {
+            Text("Other…").lineLimit(1).fixedSize()
         }
         .buttonStyle(.styleCOutline)
         if let last = entries.last {
             Button("Undo", systemImage: "arrow.uturn.backward") { undo(last) }
-                .buttonStyle(.borderless)
+                .buttonStyle(.pressable(tinted: true))
                 .accessibilityLabel("Undo the last \(last.ml) millilitres")
         }
     }

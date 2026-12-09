@@ -267,7 +267,7 @@ struct GoalView: View {
                         .strokeBorder(selected ? Color.accent : Color.line, lineWidth: selected ? 2 : 1))
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
             }
         }
@@ -334,7 +334,7 @@ struct GoalView: View {
                 .background(plan == nil ? Color.linestrong : Color.accent, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .disabled(plan == nil)
         .padding(.horizontal, 20)
         .padding(.vertical, 8)

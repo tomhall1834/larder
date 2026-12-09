@@ -113,7 +113,7 @@ struct FitnessView: View {
             .styleCCard()
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens Progress")
     }
@@ -198,7 +198,7 @@ struct FitnessView: View {
                         .background(Color.hero, in: .rect(cornerRadius: StyleC.radius))
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityHint("Chooses exercises for your training days this week and next, for you to check first")
                 Text("Picks come from Stockfit's exercise library first, with Claude if you want more. Each day keeps its type, so hard days stay apart. To change one day, use its swap button.")
                     .font(.dm(.caption))
@@ -292,7 +292,7 @@ struct FitnessView: View {
                         .background(on ? Color.accent : Color.seg, in: .rect(cornerRadius: StyleC.radius))
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel(names[index])
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityHint(on ? "Can train. Tap to rest that day" : "Rest day. Tap to train that day")
@@ -311,7 +311,7 @@ struct FitnessView: View {
                 .background(canRebuild ? Color.accent : Color.seg, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .disabled(!canRebuild)
         .accessibilityHint("Builds your sessions from these settings, from today on")
         .confirmationDialog("Rebuild your plan from today?", isPresented: $confirmingRebuild, titleVisibility: .visible) {

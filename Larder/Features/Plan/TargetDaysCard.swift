@@ -67,7 +67,7 @@ struct TargetDaysCard: View {
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(spoken(day))
         .accessibilityHint("Opens this day on Today")
     }

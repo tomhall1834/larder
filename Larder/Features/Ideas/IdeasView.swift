@@ -84,7 +84,7 @@ struct IdeasView: View {
                 Button { model.refresh(pantry: store.pantry) } label: {
                     HeaderIcon(systemName: "arrow.clockwise")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .disabled(model.isLoading)
                 .accessibilityLabel("New ideas")
                 .accessibilityHint("Asks Claude for fresh ideas")
@@ -137,7 +137,7 @@ struct IdeasView: View {
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityLabel("Close these options")
                 }
                 LazyVGrid(columns: columns, spacing: 12) {
@@ -180,7 +180,7 @@ struct IdeasView: View {
                             .overlay(RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.ink, lineWidth: 1))
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .disabled(model.isAsking)
                 }
                 Text("From your larder")
@@ -235,7 +235,7 @@ struct IdeasView: View {
                             .frame(minHeight: 44)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .disabled(store.pantry.isEmpty)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
@@ -285,7 +285,7 @@ struct IdeasView: View {
                         .overlay(RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.ink, lineWidth: 1))
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .disabled(model.isLoading)
                 .padding(.top, 4)
             }
@@ -300,7 +300,7 @@ struct IdeasView: View {
             Button { add(idea, on: target.day, slot: target.slot) } label: {
                 IdeaButtonLabel(title: "Plan for \(target.day.formatted(.dateTime.weekday(.abbreviated)))", prominent: true)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .disabled(adding != nil)
         } else {
             let days = WeekPlan.days()
@@ -373,7 +373,7 @@ private struct IdeaCard<AddButton: View>: View {
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
 
             if let facts = [recipe.timeAndKcal, recipe.difficulty].compactMap({ $0 }).nonEmptyJoined {
                 Text(facts)
@@ -404,7 +404,7 @@ private struct IdeaCard<AddButton: View>: View {
                 Button(action: open) {
                     IdeaButtonLabel(title: "Recipe", prominent: false)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
             .padding(.top, 4)
         }

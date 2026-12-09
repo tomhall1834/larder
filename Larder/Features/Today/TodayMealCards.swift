@@ -76,7 +76,7 @@ struct TodayMealCards: View {
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             VStack(alignment: .trailing, spacing: 4) {
                 if let kcal = kcal(entry, eaten) {
                     Text(kcal.formatted())
@@ -123,7 +123,7 @@ struct TodayMealCards: View {
                 .frame(minHeight: 44)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 
     private func loggedButton(_ action: @escaping () -> Void) -> some View {
@@ -135,7 +135,7 @@ struct TodayMealCards: View {
                 .frame(minHeight: 44)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 
     /// Snacks and drinks: what's logged today, and Log for anything else. The one-tap usuals
@@ -167,7 +167,7 @@ struct TodayMealCards: View {
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             VStack(alignment: .trailing, spacing: 4) {
                 if !snacks.isEmpty {
                     Text(snacks.reduce(0) { $0 + $1.kcal }.formatted())
@@ -185,7 +185,7 @@ struct TodayMealCards: View {
                             .frame(minHeight: 44)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
             }
         }

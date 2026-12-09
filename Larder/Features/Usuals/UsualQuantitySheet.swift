@@ -79,7 +79,7 @@ struct QuantityStepper: View {
                 .frame(width: compact ? 32 : 44, height: 44)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .disabled(!enabled)
     }
 }

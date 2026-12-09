@@ -297,7 +297,7 @@ struct SessionPickerSheet: View {
                 Button("Ask Claude") { send(schedule: schedule, before: before, after: after) }
                     .font(.dm(.subheadline).weight(.semibold))
                     .foregroundStyle(.accenttext)
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.pressable(tinted: true))
                     .frame(minWidth: 44, minHeight: 44)
                     .disabled(loading)
             }
@@ -323,7 +323,7 @@ struct SessionPickerSheet: View {
                                          warning: SessionChoice.isBackToBack(session.type.session, before: before, after: after)
                                              ? "Next to another hard day. Fine if you feel up to it." : nil)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityHint("Puts this session on the day")
             }
             if options.isEmpty {
@@ -354,7 +354,7 @@ struct SessionPickerSheet: View {
                                              warning: SessionChoice.isBackToBack(session.type.session, before: before, after: after)
                                                  ? "Next to another hard day. Fine if you feel up to it." : nil)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityHint("Puts this session on the day")
                 }
                 if let error {
@@ -386,7 +386,7 @@ struct SessionPickerSheet: View {
             .frame(minHeight: 44)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityAddTraits(current?.kind == kind && current?.custom == nil ? .isSelected : [])
     }
 
@@ -488,7 +488,7 @@ struct ExerciseRow: View {
     var body: some View {
         HStack(spacing: 4) {
             Button(action: open) { rowContent }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             // A visible way to change the day, like the swap button on meals (LARD-92).
             if canChange {
                 Button { changing = true } label: {
@@ -498,7 +498,7 @@ struct ExerciseRow: View {
                         .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 // Lines up with the meal rows' swap buttons, which sit 6 points further in.
                 .padding(.trailing, 6)
             }

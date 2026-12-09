@@ -206,7 +206,7 @@ struct PantryView: View {
                 .frame(minHeight: 44)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -234,7 +234,7 @@ struct PantryView: View {
                 .background(selection.isEmpty ? Color.surface : Color.danger, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .disabled(selection.isEmpty)
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
@@ -258,7 +258,7 @@ struct PantryView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .accessibilityLabel("Dismiss tip")
         }
         .padding(.leading, 14)
@@ -364,7 +364,7 @@ struct PantryRow: View {
         AdaptiveStack(spacing: 10) {
             if showsUse {
                 Button(action: onOpen) { details }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityElement(children: .combine)
                     .accessibilityHint("Opens the item to change or remove it")
                     .accessibilityAction(named: "Use one") { onUse(PantryUse.step(for: item.unit)) }
@@ -420,7 +420,7 @@ struct PantryRow: View {
         } primaryAction: {
             onUse(step)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel("Use \(PantryUse.amountText(step, unit: item.unit)) of \(item.name)")
         .accessibilityHint("Touch and hold to choose how much")
     }

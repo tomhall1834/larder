@@ -67,7 +67,7 @@ struct DayExtras: View {
                         .padding(.horizontal, 6)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityHint("A second session that day, like a run as well as weights")
             }
         }
@@ -130,7 +130,7 @@ struct UnplannedWorkoutRow: View {
             .padding(.horizontal, 6)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(workout.title), done. \(detail). From Apple Health")
         .accessibilityHint("Shows the workout's breakdown")

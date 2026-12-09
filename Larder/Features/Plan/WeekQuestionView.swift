@@ -216,7 +216,7 @@ struct WeekQuestionView: View {
                     .overlay { if on { RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.accentline, lineWidth: 1.5) } }
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -237,7 +237,7 @@ struct WeekQuestionView: View {
                     WeekButtonLabel(title: question.next == nil ? "Draft my week" : "Next", filled: true)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             if question.next != nil {
                 Button("Draft now", action: draft)
                     .font(.dm(.subheadline).weight(.semibold))
@@ -307,7 +307,7 @@ struct WeekChip: View {
             .frame(minHeight: 44)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

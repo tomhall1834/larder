@@ -34,7 +34,7 @@ struct LarderChips: View {
                         .overlay { if !on { Capsule().stroke(Color.line, lineWidth: 1) } }
                         .contentShape(.capsule)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }

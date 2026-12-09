@@ -32,7 +32,7 @@ struct StepTimerChips: View {
                 .background(Color.accenttint, in: .capsule)
                 .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel("\(running == nil ? "Start" : "Restart") timer, \(duration.label), step \(step)")
     }
 }
@@ -113,7 +113,7 @@ private struct TimerRow: View {
                 }
                 icon("xmark", label: done ? "Dismiss" : "Cancel") { withLarderAnimation { timers.cancel(timer.id) } }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .foregroundStyle(.ink)
             .padding(.leading, 12)
             .padding(.trailing, 4)

@@ -217,7 +217,7 @@ struct PaywallView: View {
                 .strokeBorder(selected ? Color.accentline : Color.linestrong, lineWidth: selected ? 2 : StyleC.border))
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 }

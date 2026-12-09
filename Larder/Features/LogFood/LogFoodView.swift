@@ -258,7 +258,7 @@ struct LogFoodView: View {
                         .strokeBorder(selected ? Color.accent : Color.line, lineWidth: selected ? 2 : 1))
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
             }
         }
@@ -298,12 +298,12 @@ struct LogFoodView: View {
                     Button { showingCamera = true } label: {
                         Self.panelButton("Take a photo of your food", symbol: "camera")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
                 PhotosPicker(selection: $pickedPhoto, matching: .images) {
                     Self.panelButton("Choose a photo", symbol: "photo.on.rectangle")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
         }
     }
@@ -520,7 +520,7 @@ struct LogFoodView: View {
                                     .frame(width: 44, height: 44)
                                     .contentShape(.rect)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                             .accessibilityLabel("Remove \(item.name)")
                         }
                         .frame(minHeight: 52)
@@ -553,7 +553,7 @@ struct LogFoodView: View {
             .padding(.vertical, 4)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 
     // MARK: Result
@@ -667,7 +667,7 @@ struct LogFoodView: View {
                             }
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityLabel(value == 1 ? "1 portion" : "\(value.formatted()) portions")
                     .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                 }
@@ -685,7 +685,7 @@ struct LogFoodView: View {
                             .padding(.horizontal, 6)
                             .frame(minWidth: 44, minHeight: 44)
                             .background(Color.seg, in: .rect(cornerRadius: StyleC.radius))
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                             .accessibilityLabel(value == 15 ? "1 tablespoon, 15 \(unit)" : "\(Int(value)) \(unit)")
                     }
                 }
@@ -730,7 +730,7 @@ struct LogFoodView: View {
                 .background(enabled ? Color.accent : Color.linestrong, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .disabled(!enabled)
         .padding(.horizontal, 20)
         .padding(.vertical, 8)

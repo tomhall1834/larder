@@ -237,7 +237,7 @@ struct MealSwapSheet: View {
                 Button("Ask", action: ask)
                     .font(.dm(.subheadline).weight(.semibold))
                     .foregroundStyle(.accenttext)
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.pressable(tinted: true))
                     .frame(minWidth: 44, minHeight: 44)
                     .disabled(loading)
             }
@@ -297,7 +297,7 @@ struct MealSwapSheet: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityHint(current?.recipe != nil ? "Swaps it in now" : "Plans it now")
     }
 

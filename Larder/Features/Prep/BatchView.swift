@@ -101,7 +101,7 @@ struct BatchView: View {
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .background(Color.accent, in: .rect(cornerRadius: StyleC.radius))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 8)
                 .background(Color.bg)

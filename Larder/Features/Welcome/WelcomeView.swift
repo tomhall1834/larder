@@ -266,7 +266,7 @@ struct WelcomeView: View {
                 .background(Color.accent, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .disabled(connecting)
     }
 
@@ -278,7 +278,7 @@ struct WelcomeView: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 
     private var dots: some View {

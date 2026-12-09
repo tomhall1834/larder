@@ -214,7 +214,7 @@ struct PlanWeekView: View {
                 }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 
     /// One meal of the draft, with what each button does.
@@ -301,7 +301,7 @@ struct PlanWeekView: View {
             .overlay { if drafted { RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.accentline, lineWidth: 1.5) } }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide))) \(slot.singular), \(status)")
         .accessibilityHint(included ? "Leaves this meal out" : "Includes this meal")
         .accessibilityAddTraits(drafted ? .isSelected : [])
@@ -456,7 +456,7 @@ struct PlanWeekView: View {
                     .overlay(RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.ink, lineWidth: 1))
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .disabled(model.phase != .ready)
             .accessibilityHint("Redoes every meal that isn't locked")
 
@@ -482,7 +482,7 @@ struct PlanWeekView: View {
                 .background(model.phase == .ready && model.mealCount > 0 ? Color.accent : Color.muted, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .disabled(model.phase != .ready || model.mealCount == 0)
             .accessibilityHint("Puts these meals in the plan and builds the shopping list")
         }
@@ -548,7 +548,7 @@ private struct DraftDayCard: View {
                             .frame(width: 44, height: 44)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityLabel(day.locked ? "Unlock" : "Lock")
                     .accessibilityHint(day.locked ? "Regenerate can change this meal" : "Keeps this meal when you regenerate")
                 }
@@ -669,7 +669,7 @@ private struct DraftDayCard: View {
             }
             HStack(spacing: 8) {
                 Button(action: swap) { cardButton("Swap", prominent: true) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityHint("Shows other meals for this one")
                 Menu {
                     Button("Pick a meal", systemImage: "list.bullet", action: pick)
@@ -757,7 +757,7 @@ private struct SwapSheet: View {
                             Button("Ask", action: ask)
                                 .font(.dm(.subheadline).weight(.semibold))
                                 .foregroundStyle(.accenttext)
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.pressable(tinted: true))
                                 .frame(minWidth: 44, minHeight: 44)
                                 .disabled(loading)
                         }
@@ -784,7 +784,7 @@ private struct SwapSheet: View {
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
                 if loading {
                     Label { Text("Asking Claude for more…") } icon: { ProgressView() }
@@ -894,7 +894,7 @@ private struct PickSheet: View {
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
             }
             .searchable(text: $search, prompt: "Search meals")

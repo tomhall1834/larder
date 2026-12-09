@@ -38,7 +38,7 @@ struct RecipeBookView: View {
             Section {
                 ForEach(shown) { recipe in
                     Button { route = RecipeRoute(recipe: recipe, planEntry: nil) } label: { row(recipe) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .swipeActions {
                             Button("Not for us", systemImage: "hand.thumbsdown") { remove(recipe) }
                                 .tint(.danger)
@@ -60,7 +60,7 @@ struct RecipeBookView: View {
                             Text(recipe.title).foregroundStyle(.muted)
                             Spacer()
                             Button("Put back") { try? store.restoreToBook(recipe.title) }
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.pressable(tinted: true))
                                 .foregroundStyle(.accenttext)
                                 .frame(minHeight: 44)
                         }

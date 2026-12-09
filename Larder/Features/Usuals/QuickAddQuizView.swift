@@ -120,7 +120,7 @@ struct QuickAddQuizView: View {
             .overlay(shape.strokeBorder(selected ? Color.accentline : Color.line))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .disabled(saved)
         .accessibilityLabel("\(item.name), \(item.portion), \(kcal) kcal")
         .accessibilityValue(saved ? "Already saved" : selected ? "Ticked" : "")
@@ -138,7 +138,7 @@ struct QuickAddQuizView: View {
                 .background(selected ? Color.hero : Color.bg, in: shape)
                 .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -150,7 +150,7 @@ struct QuickAddQuizView: View {
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background(picked.isEmpty ? Color.seg : Color.accent, in: .rect(cornerRadius: StyleC.radius))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .disabled(picked.isEmpty || foods.isEmpty)
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
