@@ -349,13 +349,20 @@ struct MealSwapSheet: View {
                 LogFoodView(method: .search, meal: Meal(rawValue: target.slot.rawValue)) { dismiss() }
             }
             .task {
-                known = MealSwap.known(for: DraftKey(day: Calendar.current.startOfDay(for: target.day), slot: target.slot),
-                                       plan: store.plan, savedIdeas: ideas.savedIdeas(pantry: store.pantry),
-                                       book: store.recipeBook, pantry: store.pantry,
-                                       guide: WeekDraftOptions.load(.standard).guide, week: week, limit: 5)
-                past = MealSwap.hadBefore(plan: store.plan, before: target.day)
-                library = MealSwap.library(plan: store.plan, savedIdeas: ideas.savedIdeas(pantry: store.pantry),
-                                           book: store.recipeBook, before: target.day)
+                // Had before and search are quick, so they show at once. The suggestions score the
+                // whole recipe book against the larder, which took about a second on the phone and
+                // blocked the main thread, so iOS closed the sheet (Tommy, 09/12): they're worked
+                // out off the main actor.
+                let plan = store.plan, pantry = store.pantry, book = store.recipeBook
+                let saved = ideas.savedIdeas(pantry: pantry)
+                past = MealSwap.hadBefore(plan: plan, before: target.day)
+                library = MealSwap.library(plan: plan, savedIdeas: saved, book: book, before: target.day)
+                let key = DraftKey(day: Calendar.current.startOfDay(for: target.day), slot: target.slot)
+                let guide = WeekDraftOptions.load(.standard).guide, week = week
+                known = await Task.detached(priority: .userInitiated) {
+                    MealSwap.known(for: key, plan: plan, savedIdeas: saved, book: book, pantry: pantry,
+                                   guide: guide, week: week, limit: 5)
+                }.value
                 if known.count < 3, past.isEmpty { await load(wish: nil) }
             }
         }
@@ -457,3 +464,4 @@ struct MealSwapSheet: View {
         }
     }
 }
+
