@@ -90,6 +90,7 @@ struct TodayMealCards: View {
         .styleCCard(padding: 0)
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: actionName(action)) { perform(action, slot: slot, entry: entry) }
+        .accessibilityAction(named: "Plan") { plan(slot) }
     }
 
     @ViewBuilder
@@ -97,21 +98,32 @@ struct TodayMealCards: View {
         switch action {
         case .logged:
             loggedButton { log(slot) }
-        case .cookedIt, .logIt, .log:
-            Button { perform(action, slot: slot, entry: entry) } label: {
-                Text(actionName(action))
-                    .font(.dm(.caption).weight(.heavy))
-                    .foregroundStyle(.accenttext)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 30)
-                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentline, lineWidth: StyleC.border))
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
+        case .log where entry == nil:
+            // Nothing planned: Plan and Log side by side, so planning isn't hidden behind the
+            // card (Tommy, 09/12).
+            HStack(spacing: 6) {
+                smallButton("Plan", filled: false) { plan(slot) }
+                smallButton("Log", filled: false) { log(slot) }
             }
-            .buttonStyle(.plain)
+        case .cookedIt, .logIt, .log:
+            smallButton(actionName(action), filled: false) { perform(action, slot: slot, entry: entry) }
         }
+    }
+
+    private func smallButton(_ title: String, filled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.dm(.caption).weight(.heavy))
+                .foregroundStyle(.accenttext)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 10)
+                .frame(minHeight: 30)
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentline, lineWidth: StyleC.border))
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     private func loggedButton(_ action: @escaping () -> Void) -> some View {
@@ -208,10 +220,12 @@ struct TodayMealCards: View {
         if let last = eaten.map(\.loggedAt).max() {
             return "Logged \(last.formatted(date: .omitted, time: .shortened)) · tap to add more"
         }
-        guard let entry, let recipe = entry.recipe else { return "Tap to plan, or log what you had" }
+        guard let entry, let recipe = entry.recipe else { return "Plan a meal, or log what you had" }
         if recipe.isOutline { return writing.contains(recipe.id) ? "Writing the recipe…" : recipe.timeAndKcal }
         if entry.cookedAt != nil { return "Larder updated" }
-        return recipe.minutes.map { "\($0) min" }
+        // Planned, not eaten yet: say so, so Log it reads as "once you've had it" (Tommy, 09/12).
+        return (["Planned"] + [recipe.minutes.map { "\($0) min" }].compactMap { $0 } + ["tap for the recipe"])
+            .joined(separator: " · ")
     }
 
     private func kcal(_ entry: PlanEntry?, _ eaten: [FoodLogEntry]) -> Int? {

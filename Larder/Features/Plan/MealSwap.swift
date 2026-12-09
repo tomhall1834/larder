@@ -123,19 +123,6 @@ struct MealSwapSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if Calendar.current.isDateInToday(target.day), let meal = Meal(rawValue: target.slot.rawValue) {
-                    // Having it now (LARD-104): log what's eaten, like Weetabix, milk and sugar, with calories.
-                    Section {
-                        Button { logging = true } label: {
-                            Label("Log what you're having", systemImage: "magnifyingglass")
-                                .font(.dm(.body).weight(.semibold))
-                                .foregroundStyle(.accenttext)
-                                .frame(minHeight: 44)
-                        }
-                    } footer: {
-                        Text("Search foods and brands, add several things, and log their calories to \(meal.rawValue).")
-                    }
-                }
                 if !store.pantry.isEmpty {
                     Section {
                         LarderChips(pantry: store.pantry, isOn: { picked.contains($0) },
@@ -198,6 +185,20 @@ struct MealSwapSheet: View {
                     }
                     .foregroundStyle(.ink)
                     .frame(minHeight: 44)
+                }
+                if Calendar.current.isDateInToday(target.day), let meal = Meal(rawValue: target.slot.rawValue) {
+                    // Having it now (LARD-104), at the bottom so the sheet is about planning first
+                    // (Tommy, 09/12): log what's eaten, like Weetabix, milk and sugar.
+                    Section {
+                        Button { logging = true } label: {
+                            Label("Already eaten? Log it instead", systemImage: "magnifyingglass")
+                                .font(.dm(.body).weight(.semibold))
+                                .foregroundStyle(.accenttext)
+                                .frame(minHeight: 44)
+                        }
+                    } footer: {
+                        Text("Search foods and brands, add several things, and log their calories to \(meal.rawValue).")
+                    }
                 }
             }
             .scrollContentBackground(.hidden)

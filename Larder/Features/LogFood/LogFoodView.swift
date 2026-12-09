@@ -444,10 +444,12 @@ struct LogFoodView: View {
                 } icon: {
                     if model.isSearchingBrands { ProgressView() } else { Image(systemName: "tag") }
                 }
-                .font(.dm(.subheadline).weight(.semibold))
-                .foregroundStyle(.accenttext)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 8)
             }
+            // A clear button, not a line of text (Tommy, 09/12).
+            .buttonStyle(.styleCOutline)
             .disabled(model.isSearchingBrands)
         }
     }
@@ -480,10 +482,11 @@ struct LogFoodView: View {
                 } icon: {
                     if model.isAsking { ProgressView() } else { Image(systemName: "sparkles") }
                 }
-                .font(.dm(.subheadline).weight(.semibold))
-                .foregroundStyle(.accenttext)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 8)
             }
+            .buttonStyle(.styleCOutline)
             .disabled(model.isAsking)
         }
     }
