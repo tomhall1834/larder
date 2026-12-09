@@ -64,7 +64,12 @@ struct FitnessView: View {
             .titleBand("Fitness", subtitle: "Week \(TrainingPlanner.weekNumber(planStart: record?.startDate ?? .now, on: .now)) · \(saved.sessions) sessions a week")
             .toolbar(.hidden, for: .navigationBar)
             .onQuickAction([.startSession, .rebuild]) { action in
-                if action == .startSession { openDate = calendar.startOfDay(for: .now) } else { confirmingRebuild = true }
+                if action == .startSession {
+                    openDate = calendar.startOfDay(for: .now)
+                    LiveActivityCenter.shared.workoutStarted()
+                } else {
+                    confirmingRebuild = true
+                }
             }
             .refreshable { await health.refresh() }
             .navigationDestination(item: $openDate) { TrainingDayScreen(date: $0) }

@@ -26,6 +26,8 @@ struct ShoppingView: View {
         }
     }
 
+    @State private var shoppingTrip = false
+
     var body: some View {
         NavigationStack {
             Group {
@@ -153,8 +155,28 @@ struct ShoppingView: View {
                 .font(.dm(.subheadline))
                 .foregroundStyle(.muted)
             Spacer(minLength: 0)
+            shoppingTripButton
             // Which Reminders list to use; the list updates from the plan by itself (LARD-137).
             if reminders.permission == .granted, !reminders.lists.isEmpty { optionsMenu }
+        }
+    }
+
+    /// "I'm shopping" puts the list on the Lock Screen, ticking off as you go (LARD-150).
+    @ViewBuilder
+    private var shoppingTripButton: some View {
+        if !active.isEmpty, LiveActivityCenter.shared.isAllowed {
+            Button {
+                if shoppingTrip { LiveActivityCenter.shared.stopShopping() } else { LiveActivityCenter.shared.startShopping() }
+                shoppingTrip.toggle()
+            } label: {
+                Label(shoppingTrip ? "Done shopping" : "I'm shopping", systemImage: shoppingTrip ? "checkmark" : "cart")
+                    .font(.dm(.subheadline).weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.styleCOutline)
+            .accessibilityHint(shoppingTrip ? "Takes the list off the Lock Screen" : "Shows the list on the Lock Screen and in the Dynamic Island")
+            .onAppear { shoppingTrip = LiveActivityCenter.shared.isShopping }
         }
     }
 

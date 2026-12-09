@@ -105,10 +105,10 @@ import UserNotifications
 
     @Test func waterIsOffUntilTurnedOn() {
         let defaults = UserDefaults(suiteName: "notify-\(UUID().uuidString)")!
-        #expect(NotificationKind.enabled(in: defaults) == [.meal, .useBy, .planWeek, .training])
+        #expect(NotificationKind.enabled(in: defaults) == [.meal, .useBy, .planWeek, .training, .shopping])
         defaults.set(true, forKey: NotificationKind.water.defaultsKey)
         defaults.set(false, forKey: NotificationKind.meal.defaultsKey)
-        #expect(NotificationKind.enabled(in: defaults) == [.water, .useBy, .planWeek, .training])
+        #expect(NotificationKind.enabled(in: defaults) == [.water, .useBy, .planWeek, .training, .shopping])
     }
 }
 
@@ -121,5 +121,28 @@ import UserNotifications
             let opens = action.options.contains(.foreground)
             #expect(opens == (action.identifier != NotificationAction.notToday.rawValue), "\(action.identifier)")
         }
+    }
+}
+
+/// The weekly shopping list reminder (LARD-151).
+@Suite struct ShoppingReminderTests {
+    private let calendar = Calendar(identifier: .gregorian)
+
+    @Test func saturdayMorningWithACount() throws {
+        // Wednesday 9 December 2026, 12:00.
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 12)))
+        var inputs = NotificationInputs(now: now, enabled: [.shopping])
+        inputs.shoppingCount = 6
+        let notes = NotificationPlanner.plan(inputs, calendar: calendar)
+        let note = try #require(notes.first { $0.kind == .shopping })
+        #expect(note.title == "6 things on your shopping list")
+        #expect(calendar.component(.weekday, from: note.date) == 7)
+        #expect(calendar.component(.hour, from: note.date) == 9)
+    }
+
+    @Test func nothingWhenTheListIsEmpty() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 12)))
+        let notes = NotificationPlanner.plan(NotificationInputs(now: now, enabled: [.shopping]), calendar: calendar)
+        #expect(!notes.contains { $0.kind == .shopping })
     }
 }

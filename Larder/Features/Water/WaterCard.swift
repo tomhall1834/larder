@@ -177,6 +177,7 @@ struct WaterCard: View {
         do { try context.save() } catch { context.rollback(); Feedback.play(.error); return }
         Feedback.play(.tick)
         WaterReminder.cancel()
+        LiveActivityCenter.shared.refreshWater(context: context)
         Task { _ = await health.save(entry) }
     }
 
@@ -185,6 +186,7 @@ struct WaterCard: View {
         withLarderAnimation { context.delete(entry) }
         do { try context.save() } catch { context.rollback(); return }
         Feedback.play(.move)
+        LiveActivityCenter.shared.refreshWater(context: context)
         Task { await health.removeWater(healthID: id) }
     }
 

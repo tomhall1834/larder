@@ -420,3 +420,9 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - Every button but "Not today" now opens the app (`.foreground`): +250 ml, +500 ml and a quick Log it save first, then Today opens, so you can see what happened. This replaces §39's "run without opening the app".
 - iOS shows notification buttons only when you press and hold the notification (or swipe left and tap View). Apps can't show them on the collapsed banner.
 - Notifications showed the old placeholder icon because iOS caches it per build number, and that had stayed at 1 since LA-9. It's now 2. Bump it whenever the icon changes.
+
+## 51. Live Activities and the weekly shopping reminder (LARD-146 to LARD-151, Tommy, 09/12/2026)
+- One `StockfitActivity` type (kind: timer, workout, meal, water, shopping) in `LiveActivities/`, shared by the app and the new `LarderLiveActivities` widget extension. The Lock Screen uses the navy band; the island uses accent icons. Fonts are the system's for now (DM Sans isn't in the extension).
+- No server. `LiveActivityCenter` starts them from the app: cook timers follow `CookTimers`; water runs 07:00 to 21:00 while water reminders are on (and replaces the water notification then); a shopping trip runs from "I'm shopping" on the list until it's empty. Meals (08:00, 13:00, 19:00, for an hour) and the day's workout (18:00, since sessions have no time) are scheduled with iOS 26's start date each time the app comes and goes. Before iOS 26 they only start once it's time and the app is open.
+- Buttons that need no app run as `LiveActivityIntent`s in the app's process: +250/+500/+750 ml, Got it, and workout Done. Log it and Start open the app through `stockfit://` links.
+- Weekly shopping reminder: Saturday 09:00 when the list has anything on it, with Open list and Send to Reminders. It can be switched off in Settings, Notifications.

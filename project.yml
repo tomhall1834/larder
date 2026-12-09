@@ -36,9 +36,10 @@ targets:
   Larder:
     type: application
     platform: iOS
-    sources: [Larder, Shared]
+    sources: [Larder, Shared, LiveActivities]
     dependencies:
       - target: LarderWatch
+      - target: LarderLiveActivities # Lock Screen and Dynamic Island (LARD-146 to LARD-150)
     info:
       path: Larder/Info.plist
       properties:
@@ -55,6 +56,10 @@ targets:
         UIStatusBarStyle: UIStatusBarStyleLightContent
         UIAppFonts: [DMSans.ttf, DMSerifDisplay-Regular.ttf] # style C (LARD-135), SIL OFL, licences beside them
         CKSharingSupported: true
+        NSSupportsLiveActivities: true # LARD-146 to LARD-150
+        CFBundleURLTypes: # stockfit:// links from Live Activities
+          - CFBundleURLName: com.tommyhall.Larder
+            CFBundleURLSchemes: [stockfit]
         UIBackgroundModes: [remote-notification] # CloudKit change pushes
         NSCameraUsageDescription: Take photos of your fridge, freezer or a meal, and scan barcodes. Fridge and meal photos are sent to Claude to recognise the food.
         # Only shown if the app ever reads the library directly; today it uses PhotosPicker, which needs no permission.
@@ -73,6 +78,27 @@ targets:
         LARDER_SWIFT_CONDITION_NO: ""
         LARDER_SWIFT_CONDITION_YES: CLOUDKIT
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(LARDER_SWIFT_CONDITION_$(LARDER_CLOUDKIT))
+  LarderLiveActivities:
+    type: app-extension
+    platform: iOS
+    sources:
+      - LarderLiveActivities
+      - LiveActivities
+      - Larder/Resources/Assets.xcassets
+    info:
+      path: LarderLiveActivities/Info.plist
+      properties:
+        CFBundleDisplayName: Stockfit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      groups: [signing]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tommyhall.Larder.LiveActivities
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+        "CODE_SIGN_IDENTITY[sdk=iphoneos*]": $(LARDER_SIGN_IDENTITY_$(LARDER_CLOUDKIT))
   LarderTests:
     type: bundle.unit-test
     platform: iOS

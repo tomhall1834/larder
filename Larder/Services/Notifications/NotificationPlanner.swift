@@ -3,7 +3,7 @@ import Foundation
 /// The five kinds of notification (LARD-139, canvas page "Icon and notifications"). Each can be
 /// switched off in Settings, Notifications.
 enum NotificationKind: String, CaseIterable, Identifiable, Sendable {
-    case water, meal, useBy, planWeek, training
+    case water, meal, useBy, planWeek, training, shopping
 
     var id: Self { self }
 
@@ -14,6 +14,7 @@ enum NotificationKind: String, CaseIterable, Identifiable, Sendable {
         case .useBy: "Food to use up"
         case .planWeek: "Plan next week"
         case .training: "Today's training"
+        case .shopping: "Your shopping list"
         }
     }
 
@@ -24,6 +25,7 @@ enum NotificationKind: String, CaseIterable, Identifiable, Sendable {
         case .useBy: "The morning before something's use-by date."
         case .planWeek: "Sunday at 5 pm."
         case .training: "The morning of a planned session."
+        case .shopping: "Saturday at 9 am, if there's anything on it."
         }
     }
 
@@ -38,6 +40,7 @@ enum NotificationKind: String, CaseIterable, Identifiable, Sendable {
         case .training: 1
         case .useBy: 2
         case .planWeek: 3
+        case .shopping: 3
         case .water: 4
         }
     }
@@ -59,11 +62,13 @@ enum NotificationAction: String, Sendable {
     case planIt = "useBy.plan"
     case planWeek = "planWeek.open"
     case startSession = "training.start"
+    case openList = "shopping.open"
+    case sendList = "shopping.send"
 }
 
 /// The button sets, by category identifier.
 enum NotificationCategory: String, CaseIterable, Sendable {
-    case water, meal, dinner, mealNoLog, useBy, planWeek, training
+    case water, meal, dinner, mealNoLog, useBy, planWeek, training, shopping
 }
 
 /// One notification to schedule.
@@ -89,6 +94,8 @@ struct NotificationInputs: Sendable {
     /// Today's water, if the reminder is on.
     var water: (total: Int, target: Int, log: NudgeLog)?
     var enabled: Set<NotificationKind> = Set(NotificationKind.allCases)
+    /// Things left to buy, for the weekly reminder (LARD-151).
+    var shoppingCount = 0
 }
 
 /// Works out the next two days' notifications, plus Sunday's "plan next week" (LARD-139). Pure, so it's tested.
@@ -104,6 +111,7 @@ enum NotificationPlanner {
     static let mealTimes: [MealSlot: (hour: Int, minute: Int)] = [.breakfast: (10, 0), .lunch: (14, 30), .dinner: (20, 0)]
     static let morning = (hour: 8, minute: 0)
     static let planWeekTime = (weekday: 1, hour: 17) // Sunday
+    static let shoppingTime = (weekday: 7, hour: 9) // Saturday (LARD-151)
 
     static func plan(_ inputs: NotificationInputs, calendar: Calendar = .current) -> [PlannedNotification] {
         let now = inputs.now
@@ -134,6 +142,16 @@ enum NotificationPlanner {
             result.append(PlannedNotification(
                 id: prefix + "planWeek", kind: .planWeek, category: .planWeek, date: sunday,
                 title: "Plan next week", body: "Plan my week drafts the meals for you to check."))
+        }
+        if inputs.enabled.contains(.shopping), inputs.shoppingCount > 0,
+           let saturday = calendar.nextDate(after: now, matching: DateComponents(hour: shoppingTime.hour, minute: 0,
+                                                                                  weekday: shoppingTime.weekday),
+                                            matchingPolicy: .nextTime) {
+            let count = inputs.shoppingCount
+            result.append(PlannedNotification(
+                id: prefix + "shopping", kind: .shopping, category: .shopping, date: saturday,
+                title: "\(count) thing\(count == 1 ? "" : "s") on your shopping list",
+                body: "Open the list, or send it to Reminders."))
         }
         if inputs.enabled.contains(.water), let water = inputs.water {
             let fire = now.addingTimeInterval(WaterPlan.nudgeGap)

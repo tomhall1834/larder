@@ -33,6 +33,7 @@ struct LarderApp: App {
         _health = State(initialValue: health)
         // Before launch finishes, so a notification button pressed while the app was closed is handled (LARD-139).
         LarderNotifications.shared.configure(household: household, container: privateStore, health: health)
+        LiveActivityCenter.shared.configure(household: household, container: privateStore, health: health)
     }
 
     var body: some Scene {
@@ -183,6 +184,9 @@ struct RootView: View {
             }
         }
         .onChange(of: notifications.destination) { _, _ in openDestination() }
+        // Live Activities open these (LARD-146 to LARD-150).
+        .onOpenURL { notifications.open($0) }
+        .onChange(of: store.shopping) { LiveActivityCenter.shared.syncShopping() }
         .onAppear { openDestination() }
         .fullScreenCover(isPresented: $showingWelcome) {
             WelcomeView {

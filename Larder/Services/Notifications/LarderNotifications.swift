@@ -52,10 +52,6 @@ final class LarderNotifications: NSObject {
     /// when going to the background, as its in-app nudge was (LARD-109).
     func reschedule(includeWater: Bool = false, now: Date = .now) async {
         guard let household, let container else { return }
-        let center = UNUserNotificationCenter.current()
-        let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
-
         let context = container.mainContext
         let defaults = UserDefaults.standard
         var inputs = NotificationInputs(now: now, plan: household.plan, pantry: household.pantry,
@@ -66,7 +62,22 @@ final class LarderNotifications: NSObject {
             predicate: #Predicate { $0.loggedAt >= start && $0.loggedAt < end }))) ?? []
         inputs.loggedToday = Set(logged.compactMap { MealSlot(rawValue: $0.meal) })
         inputs.sessions = sessions(context: context, now: now)
-        if includeWater {
+        inputs.shoppingCount = household.shopping.filter { !$0.isDismissed && $0.boughtAt == nil }.count
+
+        // Live Activities (LARD-147 to LARD-149) don't depend on notification permission.
+        let activities = LiveActivityCenter.shared
+        if inputs.enabled.contains(.meal) || inputs.enabled.contains(.training) {
+            activities.scheduleDay(plan: inputs.enabled.contains(.meal) ? household.plan : [],
+                                   loggedToday: inputs.loggedToday,
+                                   sessions: inputs.enabled.contains(.training) ? inputs.sessions : [], now: now)
+        }
+        activities.refreshWater(context: context, now: now)
+
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
+        if includeWater, !(activities.isAllowed && NotificationKind.enabled(in: defaults).contains(.water)
+                             && LiveActivityCenter.waterHours.contains(Calendar.current.component(.hour, from: now))) {
             let water = (try? context.fetch(FetchDescriptor<WaterEntry>(
                 predicate: #Predicate { $0.loggedAt >= start && $0.loggedAt < end }))) ?? []
             let target = defaults.object(forKey: "water.targetMl") as? Int ?? WaterPlan.defaultTargetMl
@@ -121,6 +132,7 @@ final class LarderNotifications: NSObject {
         notes.append((.useBy, .useBy, "Use by tomorrow", "\(useUp). Plan it into a meal?", [:]))
         notes.append((.planWeek, .planWeek, "Plan next week", "Plan my week drafts the meals for you to check.", [:]))
         notes.append((.training, .training, "Today: a 30 minute walk", "Test notification.", [:]))
+        notes.append((.shopping, .shopping, "6 things on your shopping list", "Open the list, or send it to Reminders.", [:]))
 
         let center = UNUserNotificationCenter.current()
         for (index, note) in notes.enumerated() {
@@ -174,6 +186,7 @@ final class LarderNotifications: NSObject {
             .useBy: [action(.planIt, "Plan it", opens: true)],
             .planWeek: [action(.planWeek, "Plan my week", opens: true)],
             .training: [action(.startSession, "Start", opens: true)],
+            .shopping: [action(.openList, "Open list"), action(.sendList, "Send to Reminders")],
         ]
         return Set(sets.map { UNNotificationCategory(identifier: $0.key.rawValue, actions: $0.value, intentIdentifiers: []) })
     }()
@@ -197,12 +210,15 @@ final class LarderNotifications: NSObject {
             destination = Destination(tab: "today", action: .cookedIt)
         case .planIt, .planWeek: destination = Destination(tab: "week", action: .planWeek)
         case .startSession: destination = Destination(tab: "fitness", action: .startSession)
+        case .openList: destination = Destination(tab: "shop", action: nil)
+        case .sendList: destination = Destination(tab: "shop", action: .sendToReminders)
         case nil:
             // The notification itself was tapped.
             switch kind {
             case .useBy: destination = Destination(tab: "larder", action: nil)
             case .planWeek: destination = Destination(tab: "week", action: nil)
             case .training: destination = Destination(tab: "fitness", action: nil)
+            case .shopping: destination = Destination(tab: "shop", action: nil)
             default: destination = Destination(tab: "today", action: nil)
             }
         }
@@ -216,6 +232,7 @@ final class LarderNotifications: NSObject {
         context.insert(entry)
         do { try context.save() } catch { context.rollback(); return }
         if await health?.save(entry) != true { HealthSync.queue(water: entry.healthID) }
+        LiveActivityCenter.shared.refreshWater(context: context)
     }
 
     private func logMeal(info: [String: String], now: Date) async {
@@ -227,6 +244,24 @@ final class LarderNotifications: NSObject {
         context.insert(log)
         do { try context.save() } catch { context.rollback(); return }
         if await health?.save(log) != true { HealthSync.queue(food: log.healthID) }
+        LiveActivityCenter.shared.mealLogged(entry: id)
+    }
+
+    /// A link from a Live Activity: stockfit://today, /shopping, /fitness, /fitness/start,
+    /// /today/log/<plan entry>, /today/timers.
+    func open(_ url: URL) {
+        guard url.scheme == StockfitLink.scheme else { return }
+        let parts = [url.host() ?? ""] + url.pathComponents.filter { $0 != "/" }
+        switch (parts.first, parts.dropFirst().first) {
+        case ("shopping", _): destination = Destination(tab: "shop", action: nil)
+        case ("fitness", "start"?):
+            destination = Destination(tab: "fitness", action: .startSession)
+        case ("fitness", _): destination = Destination(tab: "fitness", action: nil)
+        case ("today", "log"?):
+            logEntry = parts.dropFirst(2).first.flatMap { UUID(uuidString: String($0)) }
+            destination = Destination(tab: "today", action: logEntry == nil ? .logFood : .cookedIt)
+        default: destination = Destination(tab: "today", action: nil)
+        }
     }
 }
 

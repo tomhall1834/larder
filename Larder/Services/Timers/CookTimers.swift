@@ -68,7 +68,8 @@ struct LocalTimerNotifier: TimerNotifying {
 /// open it plays the chime itself; otherwise the local notification does.
 @MainActor @Observable
 final class CookTimers {
-    static let shared = CookTimers(notifier: LocalTimerNotifier(), defaults: .standard)
+    static let shared = CookTimers(notifier: LocalTimerNotifier(), defaults: .standard,
+                                   onChange: { LiveActivityCenter.shared.syncTimers($0) })
     static let key = "cook.timers"
 
     private(set) var timers: [CookTimer] = []
@@ -80,16 +81,20 @@ final class CookTimers {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: @MainActor () -> Date
     @ObservationIgnored private let onFinish: @MainActor () -> Void
+    /// The Live Activity follows the timers (LARD-146).
+    @ObservationIgnored private let onChange: @MainActor ([CookTimer]) -> Void
     @ObservationIgnored private var announced = Set<UUID>()
     @ObservationIgnored private var watcher: Task<Void, Never>?
 
     init(notifier: any TimerNotifying, defaults: UserDefaults,
          now: @escaping @MainActor () -> Date = { .now },
-         onFinish: @escaping @MainActor () -> Void = { Feedback.play(.timerDone) }) {
+         onFinish: @escaping @MainActor () -> Void = { Feedback.play(.timerDone) },
+         onChange: @escaping @MainActor ([CookTimer]) -> Void = { _ in }) {
         self.notifier = notifier
         self.defaults = defaults
         self.now = now
         self.onFinish = onFinish
+        self.onChange = onChange
         if let data = defaults.data(forKey: Self.key), let saved = try? JSONDecoder().decode([CookTimer].self, from: data) {
             timers = saved
             // Already over before this launch: the notification said so.
@@ -155,6 +160,7 @@ final class CookTimers {
         guard !done.isEmpty else { return }
         announced.formUnion(done.map(\.id))
         finishedCount += done.count
+        onChange(timers)
         // Long over (the app was in the background): the notification already chimed.
         if done.contains(where: { now().timeIntervalSince($0.endsAt ?? now()) < 3 }) { onFinish() }
     }
@@ -183,6 +189,7 @@ final class CookTimers {
 
     private func changed() {
         defaults.set(try? JSONEncoder().encode(timers), forKey: Self.key)
+        onChange(timers)
         watch()
     }
 
