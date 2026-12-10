@@ -460,3 +460,9 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - The app writes a small `TodaySnapshot` (today's planned meals, which are logged, target and eaten kcal) to the App Group `group.com.tommyhall.Larder` when it opens or closes, when the log, goal or plan changes, and after Ate as planned; widgets reload only when it changed. Neutral calorie wording, as on the Watch.
 - **Ate as planned** is a `LiveActivityIntent`, so it runs in the app's process and logs the planned recipe exactly as a notification's "Log it" does. Log buttons are `stockfit://log/<meal>` links.
 - **Signing:** the free Personal Team can't sign App Groups (checked 10/12: the provisioning profile lacked the capability). The App Group entitlement for the app and the widget extension is only on when `LARDER_CLOUDKIT = YES`. Until then the widgets show buttons only: Log breakfast, lunch, dinner or a snack, and Log food. The food log stays on the person's own phone either way.
+
+## 59. Leaving out and adding ingredients (Tommy, 10/12)
+- A planned meal's ingredients can be changed: Change on the ingredients card, then Leave out on any line, or Add an ingredient. Recipes not in the plan can't, since there's nowhere to keep the change.
+- Claude estimates the calories and macros of just that ingredient, for its amount (`ingredient-nutrition.txt`). The meal's figures a serving move by that estimate divided by the servings, never below zero. If there's no estimate (no connection), nothing changes, so the calories never go out of step.
+- Left-out ingredients are kept with the meal, flagged in the same ingredients JSON, under Left out with Put back, which restores the stored estimate with no new call. Ones added by hand are just removed.
+- The shopping list is updated after each change, so left-out things drop off it.

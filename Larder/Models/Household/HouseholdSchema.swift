@@ -295,7 +295,10 @@ final class RecipeEntity: NSManagedObject {
 
     var value: Recipe {
         let decoder = JSONDecoder()
-        let ingredients = ingredientsJSON.flatMap { try? decoder.decode([Ingredient].self, from: Data($0.utf8)) } ?? []
+        // Left-out ingredients are kept in the same list, flagged (Tommy, 10/12).
+        let all = ingredientsJSON.flatMap { try? decoder.decode([Ingredient].self, from: Data($0.utf8)) } ?? []
+        let ingredients = all.filter { $0.leftOut != true }
+        let leftOut = all.filter { $0.leftOut == true }
         let method = methodJSON.flatMap { try? decoder.decode([String].self, from: Data($0.utf8)) } ?? []
         return Recipe(id: id ?? UUID(),
                       title: title ?? "",
@@ -308,7 +311,8 @@ final class RecipeEntity: NSManagedObject {
                       mealTypes: mealTypes.map { MealType.parse($0.components(separatedBy: ",")) }.flatMap { $0.isEmpty ? nil : $0 },
                       proteinG: proteinG > 0 ? proteinG : nil,
                       carbsG: carbsG > 0 ? carbsG : nil,
-                      fatG: fatG > 0 ? fatG : nil)
+                      fatG: fatG > 0 ? fatG : nil,
+                      leftOut: leftOut.isEmpty ? nil : leftOut)
     }
 
     func apply(_ recipe: Recipe) {
@@ -321,7 +325,8 @@ final class RecipeEntity: NSManagedObject {
         fatG = recipe.fatG ?? 0
         servings = Int64(recipe.servings)
         let encoder = JSONEncoder()
-        ingredientsJSON = (try? encoder.encode(recipe.ingredients)).flatMap { String(data: $0, encoding: .utf8) }
+        let leftOut = (recipe.leftOut ?? []).map { var copy = $0; copy.leftOut = true; return copy }
+        ingredientsJSON = (try? encoder.encode(recipe.ingredients + leftOut)).flatMap { String(data: $0, encoding: .utf8) }
         methodJSON = (try? encoder.encode(recipe.method)).flatMap { String(data: $0, encoding: .utf8) }
         // Planning a recipe again keeps its rating; clearing one goes through HouseholdStore.setRating.
         if let rated = recipe.rating { rating = rated.rawValue }

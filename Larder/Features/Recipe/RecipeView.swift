@@ -31,6 +31,11 @@ struct RecipeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Bumped on "Cooked it" for the small celebration (LARD-81).
     @State private var celebrate = 0
+    /// Leaving ingredients out and adding them, for a planned meal (Tommy, 10/12).
+    @State private var editingIngredients = false
+    @State private var changingIngredient: Ingredient.ID?
+    @State private var addingIngredient = false
+    private let estimator: any IngredientNutritionService = ClaudeIngredientNutritionService.current
 
     init(route: RecipeRoute) {
         self.route = route
@@ -332,7 +337,165 @@ struct RecipeView: View {
         .styleCCard(padding: 0)
     }
 
+    /// Only a planned meal can be changed: the change is kept with that meal.
+    private var canChangeIngredients: Bool { entry?.recipe != nil && !recipe.isOutline }
+
     private var ingredientList: some View {
+        VStack(spacing: 0) {
+            if canChangeIngredients {
+                HStack {
+                    Text("INGREDIENTS")
+                        .font(.dm(.caption).weight(.bold))
+                        .foregroundStyle(.muted)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button(editingIngredients ? "Done" : "Change") {
+                        withLarderAnimation { editingIngredients.toggle() }
+                    }
+                    .font(.dm(.caption).weight(.heavy))
+                    .foregroundStyle(.accenttext)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                    .buttonStyle(.pressable)
+                    .accessibilityHint(editingIngredients ? "Finish changing ingredients" : "Leave out or add ingredients for this meal")
+                }
+            }
+            if editingIngredients && canChangeIngredients {
+                changingRows
+            } else {
+                ingredientRows
+            }
+            if let leftOut = recipe.leftOut, !leftOut.isEmpty, canChangeIngredients {
+                leftOutRows(leftOut)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 4)
+        .styleCCard(padding: 0)
+        .sheet(isPresented: $addingIngredient) {
+            AddIngredientSheet(servings: servings) { await add($0) }
+        }
+    }
+
+    /// Every ingredient with Leave out, then Add an ingredient.
+    private var changingRows: some View {
+        VStack(spacing: 0) {
+            ForEach(ingredients) { ingredient in
+                HStack(spacing: 10) {
+                    Text(ingredient.recipeText(weightSystem))
+                        .font(.dm(.subheadline))
+                        .foregroundStyle(.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if changingIngredient == ingredient.id {
+                        ProgressView().frame(minWidth: 44, minHeight: 44)
+                    } else {
+                        Button("Leave out") { leaveOut(ingredient) }
+                            .font(.dm(.caption).weight(.heavy))
+                            .foregroundStyle(.dangertext)
+                            .frame(minHeight: 44)
+                            .contentShape(.rect)
+                            .buttonStyle(.pressable)
+                            .disabled(changingIngredient != nil)
+                            .accessibilityLabel("Leave out \(ingredient.name)")
+                    }
+                }
+                .frame(minHeight: 40)
+                Divider().overlay(Color.linesoft)
+            }
+            Button { addingIngredient = true } label: {
+                Label("Add an ingredient", systemImage: "plus")
+                    .font(.dm(.subheadline).weight(.semibold))
+                    .foregroundStyle(.accenttext)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.pressable)
+            .disabled(changingIngredient != nil)
+        }
+    }
+
+    /// What's been left out of this meal, to put back.
+    private func leftOutRows(_ leftOut: [Ingredient]) -> some View {
+        VStack(spacing: 0) {
+            Text("LEFT OUT")
+                .font(.dm(.caption).weight(.bold))
+                .foregroundStyle(.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 14)
+                .padding(.bottom, 4)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(leftOut) { ingredient in
+                let shown = recipe.servings == servings ? ingredient
+                    : ingredient.scaled(by: Double(servings) / Double(max(recipe.servings, 1)))
+                HStack(spacing: 10) {
+                    Text(shown.recipeText(weightSystem))
+                        .font(.dm(.subheadline))
+                        .strikethrough()
+                        .foregroundStyle(.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityLabel("\(ingredient.name), left out")
+                    Button("Put back") { putBack(ingredient) }
+                        .font(.dm(.caption).weight(.heavy))
+                        .foregroundStyle(.accenttext)
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel("Put back \(ingredient.name)")
+                }
+                .frame(minHeight: 40)
+            }
+        }
+    }
+
+    @AppStorage(WeightSystem.defaultsKey) private var weightSystem: WeightSystem = .metric
+
+    private func leaveOut(_ shown: Ingredient) {
+        guard let original = recipe.ingredients.first(where: { $0.id == shown.id }) else { return }
+        changingIngredient = original.id
+        Task {
+            defer { changingIngredient = nil }
+            do throws(PhotoEstimateError) {
+                let estimate = try await estimator.estimate(original, in: recipe)
+                saveChanged(RecipeChanges.leaveOut(original.id, from: recipe, estimate: estimate))
+            } catch {
+                Feedback.play(.error)
+                message = "Nothing was changed, because the calories couldn't be worked out. \(error.message)"
+            }
+        }
+    }
+
+    private func putBack(_ ingredient: Ingredient) {
+        saveChanged(RecipeChanges.putBack(ingredient.id, in: recipe))
+    }
+
+    /// Adds a typed ingredient; returns a message if it couldn't.
+    private func add(_ typed: Ingredient) async -> String? {
+        var ingredient = typed
+        ingredient.quantity = typed.quantity.map { RecipeChanges.quantity($0, shownFor: servings, recipe: recipe) }
+        do throws(PhotoEstimateError) {
+            let estimate = try await estimator.estimate(ingredient, in: recipe)
+            return saveChanged(RecipeChanges.add(ingredient, to: recipe, estimate: estimate)) ? nil
+                : "Your meal wasn't changed. Please try again."
+        } catch {
+            return "It wasn't added, because the calories couldn't be worked out. \(error.message)"
+        }
+    }
+
+    @discardableResult
+    private func saveChanged(_ changed: Recipe) -> Bool {
+        do {
+            try withLarderAnimation { try store.updateRecipe(changed) }
+        } catch {
+            Feedback.play(.error)
+            message = "Your meal wasn't changed. Please try again."
+            return false
+        }
+        _ = try? store.updateShoppingFromPlan()
+        Feedback.play(.tick)
+        return true
+    }
+
+    private var ingredientRows: some View {
         let checks = SpiceRack.checks(ingredients, pantry: store.pantry)
         let staples = Set(checks.map(\.ingredient.id))
         let main = ingredients.filter { !staples.contains($0.id) }
@@ -364,9 +527,6 @@ struct RecipeView: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 4)
-        .styleCCard(padding: 0)
     }
 
     private var methodList: some View {

@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "kcal": { "type": "number" },
+    "protein_g": { "type": "number" },
+    "carbs_g": { "type": "number" },
+    "fat_g": { "type": "number" },
+    "confidence": { "type": "string", "enum": ["low", "medium", "high"] }
+  },
+  "required": ["kcal", "protein_g", "carbs_g", "fat_g", "confidence"],
+  "additionalProperties": false
+}

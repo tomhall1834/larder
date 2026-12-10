@@ -13,6 +13,27 @@ struct Ingredient: Identifiable, Hashable, Codable, Sendable {
     var pantryID: UUID?
     /// Salt, pepper, oil and the like: assumed to be in, never on the shopping list.
     var isStaple = false
+    /// Estimated calories and macros for this whole amount, once worked out for leaving it out
+    /// or adding it (Tommy, 10/12). Optional so older saved recipes still read.
+    var kcal: Double? = nil
+    var proteinG: Double? = nil
+    var carbsG: Double? = nil
+    var fatG: Double? = nil
+    /// Added to this meal by hand, not part of the recipe as written.
+    var added: Bool? = nil
+    /// Left out of this meal; stored with the ingredients so it can be put back.
+    var leftOut: Bool? = nil
+
+    /// The stored estimate, if there is one.
+    var nutrition: Nutrition? {
+        get { kcal.map { Nutrition(kcal: $0, protein: proteinG ?? 0, carbs: carbsG ?? 0, fat: fatG ?? 0) } }
+        set {
+            kcal = newValue?.kcal
+            proteinG = newValue?.protein
+            carbsG = newValue?.carbs
+            fatG = newValue?.fat
+        }
+    }
 
     /// "Chicken thighs, 4", "Mushrooms, 200 g", "Olive oil, 1 tbsp", "Salt".
     var displayText: String {
@@ -62,6 +83,8 @@ struct Recipe: Identifiable, Hashable, Codable, Sendable {
     var proteinG: Double? = nil
     var carbsG: Double? = nil
     var fatG: Double? = nil
+    /// Ingredients left out of this meal (Tommy, 10/12), to put back.
+    var leftOut: [Ingredient]? = nil
 
     /// One serving's calories and macros, for the food log. Nil without a calorie estimate.
     var nutritionPerServing: Nutrition? {
