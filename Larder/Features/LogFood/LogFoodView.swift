@@ -22,6 +22,8 @@ struct LogFoodView: View {
     @State private var showingCamera = false
     @State private var saveError: String?
     @State private var saveAsUsual = false
+    /// Something was logged while open, so Done also closes the plan sheet behind (`onLogged`).
+    @State private var loggedAny = false
     /// What this takes out of the larder, if it's in there (Tommy, 08/12).
     @State private var larderChanges: [PantryChange] = []
     /// The usual tapped, while asking how many.
@@ -31,7 +33,7 @@ struct LogFoodView: View {
 
     private enum Field: Hashable { case name, kcal, grams, search, barcode }
 
-    /// After logging, e.g. to close the plan sheet it was opened from too.
+    /// On Done after logging, e.g. to close the plan sheet it was opened from too.
     private var onLogged: (() -> Void)?
 
     /// The day it's logged on: today, or a past day from Today's ‹ (Tommy, 09/12).
@@ -718,11 +720,15 @@ struct LogFoodView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// "Log 320 kcal" while something's ready; otherwise Done, which closes the sheet. Logging never
+    /// closes it, so a breakfast can be added a thing at a time (Tommy, 10/12).
     private var logBar: some View {
         let items = model.items
-        let enabled = !items.isEmpty && model.draft.map(\.isLoggable) != false
-        return Button(action: log) {
-            Text(!enabled ? "Log food"
+        let finished = items.isEmpty
+        let enabled = finished || model.draft.map(\.isLoggable) != false
+        return Button { if finished { done() } else { log() } } label: {
+            Text(finished ? "Done"
+                 : !enabled ? "Log"
                  : items.count > 1 ? "Log \(items.count) things · \(model.totalKcal.formatted()) kcal"
                  : "Log \(model.totalKcal.formatted()) kcal")
                 .font(.dm(.body).weight(.semibold))
@@ -786,8 +792,16 @@ struct LogFoodView: View {
         if larderChanges.contains(where: { $0.action != .keep }) {
             do { try store.cooked(changes: larderChanges, planEntry: nil, now: now) } catch { Feedback.play(.error) }
         }
+        model.clearAfterLogging()
+        saveAsUsual = false
+        loggedAny = true
+        focus = nil
+        Feedback.play(.tick)
+    }
+
+    private func done() {
         dismiss()
-        onLogged?()
+        if loggedAny { onLogged?() }
     }
 
     /// Now, or the meal's usual time on a past day.

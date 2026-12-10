@@ -210,3 +210,22 @@ struct LogDraftTests {
         #expect(candidates.first?.source == .plan)
     }
 }
+
+/// Logging leaves Log food open and empty, ready for the next thing (Tommy, 10/12).
+@MainActor
+struct LogFoodStaysOpenTests {
+    @Test func clearAfterLoggingEmptiesTheDraftAndBasket() {
+        let model = LogFoodModel(photos: FixtureFoodPhotoService(delay: .zero))
+        let toast = FoodCandidate(name: "Toast", nutrition: Nutrition(kcal: 180, protein: 6, carbs: 30, fat: 3),
+                                  source: .search)
+        model.choose(toast)
+        model.addAnother()
+        model.choose(toast)
+        model.query = "toa"
+        #expect(model.items.count == 2)
+        model.clearAfterLogging()
+        #expect(model.items.isEmpty)
+        #expect(model.draft == nil)
+        #expect(model.query.isEmpty)
+    }
+}

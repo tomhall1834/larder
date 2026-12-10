@@ -273,6 +273,22 @@ final class LogFoodModel {
             }
     }
 
+    /// After logging, ready for the next thing; the sheet stays open until Done (Tommy, 10/12).
+    func clearAfterLogging() {
+        searchTask?.cancel()
+        draft = nil
+        basket = []
+        query = ""
+        results = []
+        brands = []
+        brandsQuery = nil
+        aiFoods = []
+        aiQuery = nil
+        barcode = ""
+        message = nil
+        setPhoto(nil)
+    }
+
     private func setPhoto(_ data: Data?) {
         photo = data
         photoImage = data.flatMap(UIImage.init(data:))
