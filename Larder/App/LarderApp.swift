@@ -186,6 +186,8 @@ struct RootView: View {
         .onChange(of: notifications.destination) { _, _ in openDestination() }
         // Live Activities open these (LARD-146 to LARD-150).
         .onOpenURL { notifications.open($0) }
+        // The iPhone widgets' snapshot (Tommy, 10/12).
+        .modifier(TodayWidgetUpdater())
         .onChange(of: store.shopping) { LiveActivityCenter.shared.syncShopping() }
         .onAppear { openDestination() }
         .fullScreenCover(isPresented: $showingWelcome) {

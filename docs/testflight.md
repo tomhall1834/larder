@@ -11,7 +11,8 @@ Larder is for personal use (see `README.md`), so use **internal testing only**. 
 
 | Bundle ID | Capabilities |
 |---|---|
-| `com.tommyhall.Larder` | iCloud (CloudKit), Push Notifications, HealthKit |
+| `com.tommyhall.Larder` | iCloud (CloudKit), Push Notifications, HealthKit, App Groups (`group.com.tommyhall.Larder`) |
+| `com.tommyhall.Larder.LiveActivities` | App Groups (`group.com.tommyhall.Larder`), for the iPhone widgets |
 | `com.tommyhall.Larder.watchkitapp` | App Groups (`group.com.tommyhall.Larder`) |
 | `com.tommyhall.Larder.watchkitapp.widgets` | App Groups (`group.com.tommyhall.Larder`) |
 | App Group `group.com.tommyhall.Larder` | – |
@@ -43,7 +44,8 @@ Larder is for personal use (see `README.md`), so use **internal testing only**. 
      - `iCloud.com.tommyhall.Larder.Private`: each person's own goals, food logs, usuals, training plan and session marks. It's a separate container so the two stores never share a zone (`docs/decisions.md`, section 4).
    - **Push Notifications** and **Background Modes → Remote notifications** are listed.
    - **HealthKit** is listed.
-   - On the LarderWatch and LarderWatchWidgets targets, **App Groups** shows `group.com.tommyhall.Larder`.
+   - On the Larder, LarderLiveActivities, LarderWatch and LarderWatchWidgets targets, **App Groups** shows `group.com.tommyhall.Larder`.
+   - **iPhone widgets:** add Next meal, Today's plan (medium and large), Calories left and Log food. Today's plan shows the day's meals; Ate as planned logs one and ticks it; Log opens Log food for that meal.
 3. **Check sync and sharing on two real iPhones**, each signed in to a different Apple ID:
    - Phone A creates the household and invites phone B from Settings → Household.
    - B accepts the invitation.

@@ -9,6 +9,11 @@ import WidgetKit
 struct StockfitLiveActivities: WidgetBundle {
     var body: some Widget {
         StockfitActivityWidget()
+        // Home Screen and Lock Screen widgets (Tommy, 10/12).
+        NextMealWidget()
+        TodayPlanWidget()
+        CaloriesLeftWidget()
+        LogFoodWidget()
     }
 }
 

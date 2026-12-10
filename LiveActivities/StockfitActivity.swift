@@ -68,10 +68,13 @@ enum LiveActivityBridge {
     static var addWater: (@MainActor (Int) async -> Void)?
     static var gotIt: (@MainActor (String) async -> Void)?
     static var workoutDone: (@MainActor (_ day: String, _ kind: String) async -> Void)?
+    /// Ate as planned, from a widget (Tommy, 10/12).
+    static var logPlanned: (@MainActor (String) async -> Void)?
 
     static func water(_ ml: Int) async { await addWater?(ml) }
     static func got(_ id: String) async { await gotIt?(id) }
     static func done(day: String, kind: String) async { await workoutDone?(day, kind) }
+    static func atePlanned(_ entry: String) async { await logPlanned?(entry) }
 }
 
 /// +250, +500 or +750 ml from the water activity (LARD-149).

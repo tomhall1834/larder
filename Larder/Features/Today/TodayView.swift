@@ -204,7 +204,9 @@ private struct TodayDayView: View {
             .sheet(isPresented: $pickingDay) { dayPicker }
             .onQuickAction([.logFood, .snack, .cookedIt]) { action in
                 switch action {
-                case .logFood: showingLog = true
+                case .logFood:
+                    // A widget's Log button opens Log food set to its meal (Tommy, 10/12).
+                    if let meal = LarderNotifications.shared.takeLogMeal() { loggingMeal = meal } else { showingLog = true }
                 case .snack: showingSnack = true
                 default:
                     // "Log it" on a meal notification (LARD-139): that meal's recipe with the sheet open.

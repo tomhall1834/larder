@@ -98,6 +98,10 @@ targets:
       groups: [signing]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tommyhall.Larder.LiveActivities
+        # The widgets read today's plan from the App Group, which needs the paid account (Tommy, 10/12).
+        LARDER_WIDGET_ENTITLEMENTS_NO: ""
+        LARDER_WIDGET_ENTITLEMENTS_YES: LarderLiveActivities/LarderLiveActivities.entitlements
+        CODE_SIGN_ENTITLEMENTS: $(LARDER_WIDGET_ENTITLEMENTS_$(LARDER_CLOUDKIT))
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
         "CODE_SIGN_IDENTITY[sdk=iphoneos*]": $(LARDER_SIGN_IDENTITY_$(LARDER_CLOUDKIT))
   LarderTests:

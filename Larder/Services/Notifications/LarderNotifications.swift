@@ -22,6 +22,8 @@ final class LarderNotifications: NSObject {
     private(set) var destination: Destination?
     /// The planned meal a "Log it" that opens the app is for.
     private(set) var logEntry: UUID?
+    /// The meal a widget's Log button is for (Tommy, 10/12).
+    private(set) var widgetMeal: Meal?
     private var household: HouseholdStore?
     private var container: ModelContainer?
     private var health: HealthModel?
@@ -39,6 +41,11 @@ final class LarderNotifications: NSObject {
     func takeLogEntry() -> UUID? {
         defer { logEntry = nil }
         return logEntry
+    }
+
+    func takeLogMeal() -> Meal? {
+        defer { widgetMeal = nil }
+        return widgetMeal
     }
 
     func takeDestination() -> Destination? {
@@ -71,6 +78,7 @@ final class LarderNotifications: NSObject {
         activities.scheduleDay(plan: household.plan, loggedToday: inputs.loggedToday, sessions: inputs.sessions,
                                times: inputs.times, now: now)
         activities.refreshWater(context: context, now: now)
+        TodayWidgetFeed.refresh(context: context, plan: household.plan, now: now)
 
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
@@ -234,7 +242,13 @@ final class LarderNotifications: NSObject {
     }
 
     private func logMeal(info: [String: String], now: Date) async {
-        guard let container, let household, let id = info["entry"].flatMap(UUID.init(uuidString:)),
+        guard let id = info["entry"].flatMap(UUID.init(uuidString:)) else { return }
+        await logPlanned(entry: id, now: now)
+    }
+
+    /// Logs a planned meal as planned: "Log it" on a notification, or Ate as planned on a widget.
+    func logPlanned(entry id: UUID, now: Date = .now) async {
+        guard let container, let household,
               let entry = household.plan.first(where: { $0.id == id }), let recipe = entry.recipe,
               let log = BackdatedCooking.logEntry(for: recipe, slot: entry.slot, at: now) else { return }
         log.source = "Planned"
@@ -243,15 +257,20 @@ final class LarderNotifications: NSObject {
         do { try context.save() } catch { context.rollback(); return }
         if await health?.save(log) != true { HealthSync.queue(food: log.healthID) }
         LiveActivityCenter.shared.mealLogged(entry: id)
+        TodayWidgetFeed.refresh(context: context, plan: household.plan, now: now)
     }
 
     /// A link from a Live Activity: stockfit://today, /shopping, /fitness, /fitness/start,
-    /// /today/log/<plan entry>, /today/timers.
+    /// /today/log/<plan entry>, /today/timers; and from the widgets, /log and /log/<meal>.
     func open(_ url: URL) {
         guard url.scheme == StockfitLink.scheme else { return }
         let parts = [url.host() ?? ""] + url.pathComponents.filter { $0 != "/" }
         switch (parts.first, parts.dropFirst().first) {
         case ("shopping", _): destination = Destination(tab: "shop", action: nil)
+        case ("log", let meal):
+            // From a widget: Log food, set to that meal when there is one.
+            widgetMeal = meal.flatMap { Meal(rawValue: String($0)) }
+            destination = Destination(tab: "today", action: .logFood)
         case ("fitness", "start"?):
             destination = Destination(tab: "fitness", action: .startSession)
         case ("fitness", _): destination = Destination(tab: "fitness", action: nil)

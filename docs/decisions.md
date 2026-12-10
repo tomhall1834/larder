@@ -454,3 +454,9 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 
 ## 57. Log food stays open until Done (Tommy, 10/12)
 - Logging never closes Log food: it logs, clears the search and basket, and the new line shows under what's logged for the meal, so a breakfast can be added a thing at a time. With nothing ready to log the bottom button reads Done and closes the sheet (it used to read a disabled "Log food"). Cancel stays in the corner. Opened from a plan swap, Done also closes the plan sheet, but only if something was logged.
+
+## 58. iPhone widgets (Tommy, 10/12)
+- In the LiveActivities widget extension: **Next meal** (small, Lock Screen line and inline), **Today's plan** (medium: the three meals and calories left, each row opens Log food for that meal; large: adds a ring, **Ate as planned** and **Log** on each meal, and Log snack), **Calories left** (Lock Screen ring, small) and **Log food** (small, Lock Screen).
+- The app writes a small `TodaySnapshot` (today's planned meals, which are logged, target and eaten kcal) to the App Group `group.com.tommyhall.Larder` when it opens or closes, when the log, goal or plan changes, and after Ate as planned; widgets reload only when it changed. Neutral calorie wording, as on the Watch.
+- **Ate as planned** is a `LiveActivityIntent`, so it runs in the app's process and logs the planned recipe exactly as a notification's "Log it" does. Log buttons are `stockfit://log/<meal>` links.
+- **Signing:** the free Personal Team can't sign App Groups (checked 10/12: the provisioning profile lacked the capability). The App Group entitlement for the app and the widget extension is only on when `LARDER_CLOUDKIT = YES`. Until then the widgets show buttons only: Log breakfast, lunch, dinner or a snack, and Log food. The food log stays on the person's own phone either way.

@@ -23,6 +23,10 @@ final class LiveActivityCenter {
         LiveActivityBridge.addWater = { [weak self] ml in await self?.addWater(ml) }
         LiveActivityBridge.gotIt = { [weak self] id in self?.gotItem(id) }
         LiveActivityBridge.workoutDone = { [weak self] day, kind in self?.workoutDone(day: day, kind: kind) }
+        LiveActivityBridge.logPlanned = { id in
+            guard let uuid = UUID(uuidString: id) else { return }
+            await LarderNotifications.shared.logPlanned(entry: uuid)
+        }
     }
 
     var isAllowed: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
