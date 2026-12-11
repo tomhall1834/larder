@@ -34,8 +34,8 @@ struct PlanView: View {
     /// Lets a moved meal slide from its old row to its new one (LARD-81).
     @Namespace private var planRows
     @State private var saveError: String?
-    /// "Plan my week" (LARD-74). Kept here so the draft survives folding and unfolding.
-    @State private var weekDraft = WeekDraftModel()
+    /// "Plan my week" (Tommy, 11/12). Kept here so the answers survive folding and unfolding.
+    @State private var planFlow = PlanFlowModel()
     @State private var planningWeek = false
     @State private var planningBatch = false
     @State private var acceptedCount: Int?
@@ -104,11 +104,10 @@ struct PlanView: View {
             // "Plan meals" on the Larder tab (LARD-95).
             guard planFromStock else { return }
             planFromStock = false
-            if weekDraft.phase == .setup { weekDraft.options.fromStock = true }
             planningWeek = true
         }
         .sheet(isPresented: $planningWeek) {
-            PlanWeekView(model: weekDraft) { count in acceptedCount = count }
+            PlanFlowView(model: planFlow) { count in acceptedCount = count }
         }
         .alert("Your week is planned", isPresented: Binding(get: { acceptedCount != nil }, set: { if !$0 { acceptedCount = nil } })) {
             if (acceptedCount ?? 0) > 0 {

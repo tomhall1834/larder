@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// The question cards before a draft (LARD-84), one per screen, in this order.
+/// The extra preferences in Plan my week (LARD-84), one per screen, in this order. What you're
+/// after in your own words has its own step now (Tommy, 11/12).
 enum WeekQuestion: Int, CaseIterable {
-    case request, lighter, styles, protein, time, shop, ingredients
+    case lighter, styles, protein, time, shop, ingredients
 
     var title: String {
         switch self {
-        case .request: "What are you after this week?"
         case .lighter: "How light this week?"
         case .styles: "What do you fancy?"
         case .protein: "Meat, fish and veggie?"
@@ -18,7 +18,6 @@ enum WeekQuestion: Int, CaseIterable {
 
     var detail: String {
         switch self {
-        case .request: "In your own words, as much as you like. Claude follows this closely. Leave it blank to just answer the questions."
         case .lighter: "About the meals only. Your own targets don't change."
         case .styles: "Pick any, or none."
         case .protein: "Tap once for yes please, twice to leave it out."
@@ -32,14 +31,14 @@ enum WeekQuestion: Int, CaseIterable {
     var previous: WeekQuestion? { WeekQuestion(rawValue: rawValue - 1) }
 }
 
-/// One question, pre-filled with last time's answer. "Draft now" is always there.
+/// One question, pre-filled with last time's answer. "Done" goes back at any point.
 struct WeekQuestionView: View {
-    @Bindable var model: WeekDraftModel
+    @Binding var guide: WeekGuide
     let question: WeekQuestion
     /// Pantry things that go off soonest, offered as "use" chips.
     let suggestions: [String]
+    /// The next card, or nil when finished.
     var go: (WeekQuestion?) -> Void
-    var draft: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var position = ScrollPosition(edge: .top)
@@ -79,27 +78,8 @@ struct WeekQuestionView: View {
     @ViewBuilder
     private var answers: some View {
         switch question {
-        case .request:
-            // Tommy, 11/12: a proper box for what he's after, not a line at the end.
-            TextField("e.g. Something warming midweek, a fakeaway on Friday, and lunches I can take to work. We've got people round Saturday.",
-                      text: $model.options.guide.note, axis: .vertical)
-                .lineLimit(5...12)
-                .font(.dm(.body))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .frame(minHeight: 140, alignment: .topLeading)
-                .styleCCard(padding: 0)
-                .foregroundStyle(.ink)
-                .accessibilityLabel("What you're after this week")
-            if !model.options.guide.note.isEmpty {
-                Button("Clear") { model.options.guide.note = "" }
-                    .font(.dm(.subheadline).weight(.semibold))
-                    .foregroundStyle(.accenttext)
-                    .frame(minHeight: 44)
-                    .buttonStyle(.pressable)
-            }
         case .lighter:
-            choices($model.options.guide.lighter, none: "No preference", advance: true)
+            choices($guide.lighter, none: "No preference", advance: true)
         case .styles:
             heading("Cuisines")
             styleChips(GuideStyle.cuisines)
@@ -113,16 +93,16 @@ struct WeekQuestionView: View {
             heading("Without meat")
             proteinChips(Protein.others)
             pair {
-                group("How many fish nights?") { choices($model.options.guide.fishNights, none: "Don't mind") }
-                group("How much veggie?") { choices($model.options.guide.veggie, none: "Don't mind") }
+                group("How many fish nights?") { choices($guide.fishNights, none: "Don't mind") }
+                group("How much veggie?") { choices($guide.veggie, none: "Don't mind") }
             }
         case .time:
             pair {
-                group("Weeknights") { choices($model.options.guide.weeknights, none: "A normal weekday cook") }
-                group("Weekends") { choices($model.options.guide.weekends, none: "Don't mind") }
+                group("Weeknights") { choices($guide.weeknights, none: "A normal weekday cook") }
+                group("Weekends") { choices($guide.weekends, none: "Don't mind") }
             }
         case .shop:
-            choices($model.options.guide.shop, none: "In between", advance: true)
+            choices($guide.shop, none: "In between", advance: true)
         case .ingredients:
             ingredients
         }
@@ -131,9 +111,9 @@ struct WeekQuestionView: View {
     private func styleChips(_ styles: [GuideStyle]) -> some View {
         FlowLayout(spacing: 6) {
             ForEach(styles) { style in
-                let on = model.options.guide.styles.contains(style)
+                let on = guide.styles.contains(style)
                 WeekChip(title: style.title, selected: on) {
-                    if on { model.options.guide.styles.remove(style) } else { model.options.guide.styles.insert(style) }
+                    if on { guide.styles.remove(style) } else { guide.styles.insert(style) }
                 }
             }
         }
@@ -142,10 +122,10 @@ struct WeekQuestionView: View {
     private func proteinChips(_ proteins: [Protein]) -> some View {
         FlowLayout(spacing: 6) {
             ForEach(proteins) { protein in
-                let choice = model.options.guide.choice(protein)
+                let choice = guide.choice(protein)
                 WeekChip(title: choice == .leftOut ? "No \(protein.title.lowercased())" : protein.title,
                          selected: choice != .either, danger: choice == .leftOut) {
-                    model.options.guide.cycle(protein)
+                    guide.cycle(protein)
                 }
                 .accessibilityValue(choice == .wanted ? "Wanted" : choice == .leftOut ? "Left out" : "Either")
             }
@@ -153,7 +133,6 @@ struct WeekQuestionView: View {
     }
 
     private var ingredients: some View {
-        let guide = model.options.guide
         // Something being avoided isn't offered to use as well.
         let useChips = (suggestions + guide.use.filter { term in !suggestions.contains { WeekGuide.same($0, term) } })
             .filter { term in !guide.avoid.contains { WeekGuide.same($0, term) } }
@@ -162,21 +141,21 @@ struct WeekQuestionView: View {
             FlowChips(items: useChips) { term in
                 let on = guide.use.contains { WeekGuide.same($0, term) }
                 return WeekChip(title: term, selected: on) {
-                    if on { model.options.guide.use.removeAll { WeekGuide.same($0, term) } } else { model.options.guide.add(use: term) }
+                    if on { guide.use.removeAll { WeekGuide.same($0, term) } } else { guide.add(use: term) }
                 }
             }
-            addField("Add something to use, e.g. salmon", text: $newUse) { model.options.guide.add(use: $0) }
+            addField("Add something to use, e.g. salmon", text: $newUse) { guide.add(use: $0) }
 
             heading("Avoid")
             if !guide.avoid.isEmpty {
                 FlowChips(items: guide.avoid) { term in
                     WeekChip(title: "No \(term.lowercased())", selected: true, danger: true) {
-                        model.options.guide.avoid.removeAll { WeekGuide.same($0, term) }
+                        guide.avoid.removeAll { WeekGuide.same($0, term) }
                     }
                     .accessibilityHint("Removes this, so it can be used again")
                 }
             }
-            addField("Add something to avoid, e.g. mushrooms", text: $newAvoid) { model.options.guide.add(avoid: $0) }
+            addField("Add something to avoid, e.g. mushrooms", text: $newAvoid) { guide.add(avoid: $0) }
 
         }
     }
@@ -236,7 +215,6 @@ struct WeekQuestionView: View {
     }
 
     private func move(to next: WeekQuestion?) {
-        guard let next else { draft(); return }
         withAnimation(.larder(reduceMotion)) { go(next) }
     }
 
@@ -247,12 +225,12 @@ struct WeekQuestionView: View {
                     WeekButtonLabel(title: "Back", filled: false)
                 }
                 Button { move(to: question.next) } label: {
-                    WeekButtonLabel(title: question.next == nil ? "Draft my week" : "Next", filled: true)
+                    WeekButtonLabel(title: question.next == nil ? "Done" : "Next", filled: true)
                 }
             }
             .buttonStyle(.pressable)
             if question.next != nil {
-                Button("Draft now", action: draft)
+                Button("Done") { move(to: nil) }
                     .font(.dm(.subheadline).weight(.semibold))
                     .frame(minHeight: 44)
             }
@@ -326,15 +304,15 @@ struct WeekChip: View {
 }
 
 #Preview("Question · light") {
-    WeekQuestionView(model: WeekDraftModel(service: FixtureMealIdeasService(delay: .zero)), question: .protein,
-                     suggestions: ["Spinach", "Chicken thighs"], go: { _ in }, draft: {})
+    @Previewable @State var guide = WeekGuide()
+    WeekQuestionView(guide: $guide, question: .protein, suggestions: ["Spinach", "Chicken thighs"], go: { _ in })
         .background(Color.bg)
         .preferredColorScheme(.light)
 }
 
 #Preview("Question · dark") {
-    WeekQuestionView(model: WeekDraftModel(service: FixtureMealIdeasService(delay: .zero)), question: .request,
-                     suggestions: [], go: { _ in }, draft: {})
+    @Previewable @State var guide = WeekGuide()
+    WeekQuestionView(guide: $guide, question: .ingredients, suggestions: ["Spinach"], go: { _ in })
         .background(Color.bg)
         .preferredColorScheme(.dark)
 }

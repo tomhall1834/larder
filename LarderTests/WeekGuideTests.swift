@@ -171,7 +171,7 @@ import Testing
         let long = String(repeating: "Warming food midweek. ", count: 30)
         let lines = WeekGuide(note: long).promptLines.joined()
         #expect(lines.contains(String(long.trimmingCharacters(in: .whitespacesAndNewlines).prefix(WeekGuide.maxNote))))
-        #expect(WeekQuestion.allCases.first == .request)
+        #expect(WeekQuestion.allCases.first == .lighter)
     }
 
     /// LARD-84: answers are remembered, and what was saved before the cards still counts.

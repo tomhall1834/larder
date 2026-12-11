@@ -60,7 +60,7 @@ enum IdeasParser {
     }
     static let maxToBuy = 6
 
-    private static func recipe(from entry: Any, pantryIDs: [String: UUID], servings requested: Int) -> Recipe? {
+    static func recipe(from entry: Any, pantryIDs: [String: UUID], servings requested: Int) -> Recipe? {
         guard let fields = entry as? [String: Any],
               let title = cleaned(fields["title"], max: maxTitleLength)
         else { return nil }

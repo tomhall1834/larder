@@ -7,13 +7,20 @@ enum Leftovers {
 
     static func isLeftover(_ recipe: Recipe) -> Bool { recipe.title.hasPrefix(prefix) }
 
-    static func recipe(of dinner: Recipe, servings: Int) -> Recipe {
-        Recipe(title: prefix + dinner.title, minutes: 5, kcalPerServing: dinner.kcalPerServing, servings: servings,
-               ingredients: [Ingredient(name: "Leftover " + dinner.title, quantity: Double(servings), unit: "portion", isStaple: true)],
-               method: ["Cool the extra portions and get them into the fridge within 2 hours of cooking.",
-                        "Eat the next day. If it's a hot dish, reheat until steaming hot all the way through."],
-               pitch: "Cooked double the night before.", mealTypes: [.lunch],
-               proteinG: dinner.proteinG, carbsG: dinner.carbsG, fatG: dinner.fatG)
+    /// `daysLater` is how long after cooking it's eaten: past `PlanBoard.fridgeDays` it's frozen
+    /// on the day (FSA: eat leftovers within 2 days). `prep` is a meal-prep batch (Tommy, 11/12).
+    static func recipe(of dinner: Recipe, servings: Int, slot: MealSlot = .lunch, prep: Bool = false,
+                       daysLater: Int = 1, cookedOn: Date? = nil) -> Recipe {
+        let day = cookedOn.map { $0.formatted(.dateTime.weekday(.wide)) }
+        let pitch = prep ? "From the batch cooked \(day ?? "earlier")." : (daysLater <= 1 ? "Cooked double the night before." : "Cooked extra \(day ?? "earlier").")
+        let keep = daysLater > PlanBoard.fridgeDays
+            ? "Freeze this portion on the day it's cooked, once cool. Defrost it in the fridge the night before."
+            : "Eat within \(PlanBoard.fridgeDays) days. If it's a hot dish, reheat until steaming hot all the way through."
+        return Recipe(title: prefix + dinner.title, minutes: 5, kcalPerServing: dinner.kcalPerServing, servings: servings,
+                      ingredients: [Ingredient(name: "Leftover " + dinner.title, quantity: Double(servings), unit: "portion", isStaple: true)],
+                      method: ["Cool the extra portions and get them into the fridge within 2 hours of cooking.", keep],
+                      pitch: pitch, mealTypes: [slot.mealType],
+                      proteinG: dinner.proteinG, carbsG: dinner.carbsG, fatG: dinner.fatG)
     }
 
     /// A lunch can be the leftovers of the dinner the day before, and each dinner feeds one lunch.

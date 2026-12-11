@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "properties": {
+    "placements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slot": { "type": "string" },
+          "idea": { "type": "string" },
+          "from_earlier": { "type": "boolean" }
+        },
+        "required": ["slot", "idea", "from_earlier"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["placements"],
+  "additionalProperties": false
+}
