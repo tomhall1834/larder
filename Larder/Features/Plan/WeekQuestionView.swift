@@ -2,10 +2,11 @@ import SwiftUI
 
 /// The question cards before a draft (LARD-84), one per screen, in this order.
 enum WeekQuestion: Int, CaseIterable {
-    case lighter, styles, protein, time, shop, ingredients
+    case request, lighter, styles, protein, time, shop, ingredients
 
     var title: String {
         switch self {
+        case .request: "What are you after this week?"
         case .lighter: "How light this week?"
         case .styles: "What do you fancy?"
         case .protein: "Meat, fish and veggie?"
@@ -17,6 +18,7 @@ enum WeekQuestion: Int, CaseIterable {
 
     var detail: String {
         switch self {
+        case .request: "In your own words, as much as you like. Claude follows this closely. Leave it blank to just answer the questions."
         case .lighter: "About the meals only. Your own targets don't change."
         case .styles: "Pick any, or none."
         case .protein: "Tap once for yes please, twice to leave it out."
@@ -77,6 +79,25 @@ struct WeekQuestionView: View {
     @ViewBuilder
     private var answers: some View {
         switch question {
+        case .request:
+            // Tommy, 11/12: a proper box for what he's after, not a line at the end.
+            TextField("e.g. Something warming midweek, a fakeaway on Friday, and lunches I can take to work. We've got people round Saturday.",
+                      text: $model.options.guide.note, axis: .vertical)
+                .lineLimit(5...12)
+                .font(.dm(.body))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .frame(minHeight: 140, alignment: .topLeading)
+                .styleCCard(padding: 0)
+                .foregroundStyle(.ink)
+                .accessibilityLabel("What you're after this week")
+            if !model.options.guide.note.isEmpty {
+                Button("Clear") { model.options.guide.note = "" }
+                    .font(.dm(.subheadline).weight(.semibold))
+                    .foregroundStyle(.accenttext)
+                    .frame(minHeight: 44)
+                    .buttonStyle(.pressable)
+            }
         case .lighter:
             choices($model.options.guide.lighter, none: "No preference", advance: true)
         case .styles:
@@ -157,14 +178,6 @@ struct WeekQuestionView: View {
             }
             addField("Add something to avoid, e.g. mushrooms", text: $newAvoid) { model.options.guide.add(avoid: $0) }
 
-            heading("Anything else?")
-            TextField("e.g. one meal we can freeze", text: $model.options.guide.note, axis: .vertical)
-                .lineLimit(1...3)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .frame(minHeight: 48)
-                .styleCCard(padding: 0)
-                .foregroundStyle(.ink)
         }
     }
 
@@ -320,7 +333,7 @@ struct WeekChip: View {
 }
 
 #Preview("Question · dark") {
-    WeekQuestionView(model: WeekDraftModel(service: FixtureMealIdeasService(delay: .zero)), question: .lighter,
+    WeekQuestionView(model: WeekDraftModel(service: FixtureMealIdeasService(delay: .zero)), question: .request,
                      suggestions: [], go: { _ in }, draft: {})
         .background(Color.bg)
         .preferredColorScheme(.dark)

@@ -470,3 +470,7 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 ## 60. Logged meals show in the week plan (Tommy, 11/12)
 - The Week tab reads this person's food log (the last 14 days) as well as the plan. A planned meal with food logged for its slot that day gets the tick and "Logged · N kcal", and loses Swap. An empty slot with food logged shows what was logged instead of Add. Snacks aren't plan meals, so they don't show.
 - Not cooked? leaves out meals whose slot was logged. The log is private, so each person sees their own.
+
+## 61. "What are you after this week?" (Tommy, 11/12)
+- Plan my week opens with a free-text card: as much as you like, up to 1,000 characters, remembered like the other answers, with Clear. It replaces the small "Anything else?" line on the last card.
+- Claude gets it quoted, told to follow it closely, with only the never-use lists ranking above it.

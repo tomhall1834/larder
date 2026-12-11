@@ -6,8 +6,9 @@ struct WeekGuide: Codable, Equatable, Hashable, Sendable {
     var use: [String] = []
     var avoid: [String] = []
     var styles: Set<GuideStyle> = []
-    /// Free text, passed to Claude as it is.
+    /// Free text, passed to Claude as it is: "What are you after this week?" (Tommy, 11/12).
     var note = ""
+    static let maxNote = 1_000
     // The question cards (LARD-84). Nil means no preference.
     /// Meat, fish and other proteins wanted or left out (LARD-86).
     var wanted: Set<Protein>?
@@ -141,7 +142,10 @@ struct WeekGuide: Codable, Equatable, Hashable, Sendable {
         lines += [lighter?.promptText, fishNights?.promptText, veggie?.promptText,
                   weeknights?.promptText, weekends?.promptText, shop?.promptText].compactMap { $0 }
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !note.isEmpty { lines.append("Also: " + String(note.prefix(200))) }
+        // Their own words (Tommy, 11/12): followed closely, after the never-use lists.
+        if !note.isEmpty {
+            lines.append("In their own words, this week they're after: \"\(note.prefix(WeekGuide.maxNote))\" Follow this closely. Only the never-use items come before it.")
+        }
         return lines
     }
 

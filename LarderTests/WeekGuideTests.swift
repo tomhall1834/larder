@@ -163,7 +163,15 @@ import Testing
         #expect(message.contains("Never use, not even a little: mushrooms"))
         #expect(message.contains("Use these if you can: salmon"))
         #expect(message.contains("Styles wanted, across the week: Thai"))
-        #expect(message.contains("Also: One fish night"))
+        #expect(message.contains("this week they're after: \"One fish night\" Follow this closely"))
+    }
+
+    /// Tommy, 11/12: "What are you after this week?" goes to Claude whole, up to a long paragraph.
+    @Test func ownWordsGoToClaudeWhole() {
+        let long = String(repeating: "Warming food midweek. ", count: 30)
+        let lines = WeekGuide(note: long).promptLines.joined()
+        #expect(lines.contains(String(long.trimmingCharacters(in: .whitespacesAndNewlines).prefix(WeekGuide.maxNote))))
+        #expect(WeekQuestion.allCases.first == .request)
     }
 
     /// LARD-84: answers are remembered, and what was saved before the cards still counts.
