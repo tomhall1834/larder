@@ -130,3 +130,75 @@ extension Batch {
         ]
     }
 }
+
+/// A batch offered for a meal (Tommy, 11/12: "Meal preps" when planning a meal): one made and in the
+/// larder, or one still to make, with the portions not on a meal yet.
+struct BatchOption: Identifiable, Equatable {
+    enum Kind: Equatable {
+        case made(PantryItem, Batch?)
+        case toMake(Batch)
+
+        var isMade: Bool { if case .made = self { true } else { false } }
+    }
+
+    var kind: Kind
+    var title: String
+    var spare: Int
+    var detail: String
+    /// False when it's made after this meal, or every portion is planned.
+    var canUse: Bool
+
+    var id: UUID {
+        switch kind {
+        case .made(let item, _): item.id
+        case .toMake(let batch): batch.id
+        }
+    }
+}
+
+extension Batches {
+    /// Portions of this batch already on meals not cooked yet, from that day on.
+    static func planned(_ title: String, in plan: [PlanEntry], from day: Date, replacing: PlanEntry.ID? = nil,
+                        calendar: Calendar = .current) -> Int {
+        let names = Set(StorageLocation.allCases.map { RecipeMatching.normalised(mealPrefix($0) + title) })
+        let start = calendar.startOfDay(for: day)
+        return plan.filter { $0.cookedAt == nil && $0.id != replacing && $0.day >= start }
+            .compactMap(\.recipe)
+            .filter { names.contains(RecipeMatching.normalised($0.title)) }
+            .reduce(0) { $0 + max($1.servings, 1) }
+    }
+
+    /// Made batches first, then ones still to make, for a meal on this day.
+    static func options(for day: Date, batches: [Batch], pantry: [PantryItem], plan: [PlanEntry],
+                        replacing: PlanEntry.ID? = nil, now: Date = .now, calendar: Calendar = .current) -> [BatchOption] {
+        let style = Date.FormatStyle.dateTime.weekday(.wide).locale(Locale(identifier: "en_GB"))
+        let made = inLarder(pantry, batches: batches).map { item, batch -> BatchOption in
+            let spare = Int(item.quantity.rounded(.down)) - planned(item.name, in: plan, from: now, replacing: replacing, calendar: calendar)
+            let detail = "Made · " + (spare > 0 ? "\(spare) portion\(spare == 1 ? "" : "s") spare" : "every portion planned") + " · \(item.location.title)"
+            return BatchOption(kind: .made(item, batch), title: item.name, spare: max(spare, 0), detail: detail, canUse: spare > 0)
+        }
+        let toMake = upcoming(batches, now: now, calendar: calendar).filter { $0.recipe != nil }.map { batch -> BatchOption in
+            let spare = batch.portions - planned(batch.title, in: plan, from: batch.day, replacing: replacing, calendar: calendar)
+            let after = batch.day > calendar.startOfDay(for: day)
+            let when = calendar.isDateInToday(batch.day) ? "today" : batch.day.formatted(style)
+            let detail = after ? "Making it \(when), after this meal"
+                : "Making it \(when) · " + (spare > 0 ? "\(spare) of \(batch.portions) portions spare" : "every portion planned")
+            return BatchOption(kind: .toMake(batch), title: batch.title, spare: max(spare, 0), detail: detail, canUse: spare > 0 && !after)
+        }
+        return made + toMake
+    }
+
+    /// The meal: a portion each (lunch for one), or what's left if that's less.
+    static func meal(_ option: BatchOption, slot: MealSlot, day: Date, household: Int, calendar: Calendar = .current) -> Recipe? {
+        let servings = max(1, min(MealServings.servings(for: slot, household: household), option.spare))
+        switch option.kind {
+        case .made(let item, let batch):
+            return mealRecipe(from: item, batch: batch, servings: servings)
+        case .toMake(let batch):
+            guard let recipe = batch.recipe else { return nil }
+            let days = calendar.dateComponents([.day], from: batch.day, to: calendar.startOfDay(for: day)).day ?? 0
+            return Leftovers.recipe(of: recipe, servings: servings, slot: slot, prep: true, daysLater: max(days, 0),
+                                    cookedOn: batch.day, batch: batch.location)
+        }
+    }
+}

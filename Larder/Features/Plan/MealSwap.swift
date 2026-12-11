@@ -226,6 +226,7 @@ struct MealSwapSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                mealPrepSection
                 if !store.pantry.isEmpty {
                     Section {
                         LarderChips(pantry: store.pantry, isOn: { picked.contains($0) },
@@ -540,6 +541,48 @@ struct MealSwapSheet: View {
         }
         .buttonStyle(.pressable)
         .accessibilityHint(current?.recipe != nil ? "Swaps it in now" : "Plans it now")
+    }
+
+    /// Meal preps (Tommy, 11/12): a portion of a batch, made or still to make.
+    @ViewBuilder
+    private var mealPrepSection: some View {
+        let options = Batches.options(for: target.day, batches: store.batches, pantry: store.pantry, plan: store.plan,
+                                      replacing: current?.id)
+        if !options.isEmpty {
+            Section {
+                ForEach(options) { option in
+                    Button {
+                        if let recipe = Batches.meal(option, slot: target.slot, day: target.day,
+                                                     household: WeekDraftOptions.load(.standard).servings) {
+                            pick(recipe, opens: false)
+                        }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: option.kind.isMade ? "checkmark.circle.fill" : "frying.pan")
+                                .foregroundStyle(option.canUse ? Color.accenttext : Color.muted)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(option.title)
+                                    .font(.dm(.headline))
+                                    .foregroundStyle(option.canUse ? Color.ink : Color.muted)
+                                Text(option.detail)
+                                    .font(.dm(.caption))
+                                    .foregroundStyle(.muted)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .disabled(!option.canUse)
+                    .accessibilityHint(option.canUse ? "Plans a portion of it here" : "")
+                }
+            } header: {
+                Text("Meal preps")
+            } footer: {
+                Text("A portion each, or one for lunch. Nothing more to buy.")
+            }
+        }
     }
 
     /// A food has nothing to cook, so it doesn't open a recipe page.

@@ -130,4 +130,35 @@ import Testing
         #expect(try FoodLookupParser.parse(#"{"foods":[]}"#).isEmpty)
         #expect(throws: PhotoEstimateError.unreadable) { try FoodLookupParser.parse("nope") }
     }
+
+    @Test func mealPrepsOfferMadeAndUnmadeBatchesWithSparePortions() {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let day = { (n: Int) in calendar.date(byAdding: .day, value: n, to: today)! }
+        let chilli = Recipe(title: "Chilli", minutes: 60, servings: 6, ingredients: [], method: [])
+        let soup = Recipe(title: "Soup", minutes: 40, servings: 4, ingredients: [], method: [])
+        let toMake = Batch(day: day(1), recipe: chilli, location: .fridge)
+        let later = Batch(day: day(4), recipe: soup, location: .freezer)
+        let madeBatch = Batch(day: day(-3), recipe: Recipe(title: "Stew", minutes: 90, servings: 4, ingredients: [], method: []),
+                              location: .freezer, madeAt: day(-3))
+        let stew = PantryItem(name: "Stew", location: .freezer, quantity: 3, unit: .portion, source: .batch)
+        // Two portions of chilli already on Tuesday's dinner, and one of stew on a lunch.
+        let chilliDinner = PlanEntry(day: day(1), slot: .dinner,
+                                     recipe: Leftovers.recipe(of: chilli, servings: 2, prep: true, daysLater: 0, cookedOn: day(1), batch: .fridge))
+        let stewLunch = PlanEntry(day: day(2), slot: .lunch, recipe: Batches.mealRecipe(from: stew, batch: madeBatch, servings: 1))
+        let options = Batches.options(for: day(2), batches: [toMake, later, madeBatch], pantry: [stew],
+                                      plan: [chilliDinner, stewLunch])
+        #expect(options.map(\.title) == ["Stew", "Chilli", "Soup"])
+        #expect(options[0].spare == 2 && options[0].canUse)
+        #expect(options[1].spare == 4 && options[1].canUse)
+        // Made after the meal, so not yet.
+        #expect(!options[2].canUse)
+        // Swapping out the stew lunch frees its portion.
+        let swapping = Batches.options(for: day(2), batches: [madeBatch], pantry: [stew], plan: [stewLunch], replacing: stewLunch.id)
+        #expect(swapping[0].spare == 3)
+        // A lunch takes one portion, a dinner one each.
+        let lunch = Batches.meal(options[1], slot: .lunch, day: day(2), household: 2)
+        #expect(lunch?.title == "From the fridge: Chilli" && lunch?.servings == 1)
+        #expect(Batches.meal(options[0], slot: .dinner, day: day(2), household: 2)?.servings == 2)
+    }
 }
