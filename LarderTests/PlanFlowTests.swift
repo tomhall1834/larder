@@ -131,7 +131,7 @@ struct PlanFlowTests {
     // MARK: Plan for me without Claude
 
     @Test func theSimpleArrangerFillsBatchesThenSingles() {
-        let oats = idea("Overnight oats", .breakfast, prep: true, portions: 3)
+        let oats = idea("Overnight oats", .breakfast, prep: true, portions: 6)
         let pie = idea("Pie")
         let curry = idea("Curry")
         let keys = (0..<3).flatMap { [key($0, .breakfast), key($0, .lunch), key($0, .dinner)] }
@@ -207,7 +207,7 @@ struct PlanFlowTests {
     // MARK: Claude's arrangement
 
     @Test func claudesArrangementIsChecked() throws {
-        let chilli = idea("Chilli", prep: true, portions: 2)
+        let chilli = idea("Chilli", prep: true, portions: 5)
         let pie = idea("Pie")
         let wrap = idea("Wrap", .lunch)
         var start = PlanBoard()
@@ -228,7 +228,7 @@ struct PlanFlowTests {
          {"slot":"\(slotID(key(3, .dinner)))","idea":"\(ideaID(chilli))","from_earlier":true},
          {"slot":"\(slotID(key(0, .lunch)))","idea":"\(ideaID(chilli))","from_earlier":false},
          {"slot":"\(slotID(key(2, .lunch)))","idea":"\(ideaID(wrap))","from_earlier":true},
-         {"slot":"\(slotID(key(3, .lunch)))","idea":"\(ideaID(pie))","from_earlier":true}
+         {"slot":"\(slotID(key(3, .lunch)))","idea":"\(ideaID(chilli))","from_earlier":true}
         ]}
         """
         let board = try PlanIdeasPrompt.parseArrangement(reply, request: request, slots: slots, ideas: ideas)
@@ -238,15 +238,46 @@ struct PlanFlowTests {
         // Monday's pie for Tuesday's lunch is leftovers; a dinner idea isn't a lunch otherwise.
         #expect(board.placements[key(1, .lunch)] == Placement(idea: pie.id, fromEarlier: true))
         #expect(board.placements[key(0, .lunch)] == nil)
-        #expect(board.placements[key(3, .lunch)] == nil)
-        // The two-portion batch: cooked Tuesday, eaten Wednesday.
+        // The five-portion batch for two: cooked Tuesday, eaten Wednesday, and the spare one is Thursday's lunch.
         #expect(board.placements[key(1, .dinner)] == Placement(idea: chilli.id, fromEarlier: false))
         #expect(board.placements[key(2, .dinner)] == Placement(idea: chilli.id, fromEarlier: true))
+        #expect(board.placements[key(3, .lunch)] == Placement(idea: chilli.id, fromEarlier: true))
         // A wrap has nothing earlier to come from, so it's made fresh.
         #expect(board.placements[key(2, .lunch)] == Placement(idea: wrap.id, fromEarlier: false))
     }
 
     // MARK: Saving
+
+    @Test func spareBatchPortionsGoOnLunches() {
+        let chilli = idea("Chilli", prep: true, portions: 6)
+        var board = PlanBoard()
+        board.place(chilli, on: key(0, .dinner))
+        board.place(chilli, on: key(1, .dinner))
+        #expect(board.portionsLeft(chilli, household: 2) == 2)
+        board.fillRest(chilli, into: [key(0, .lunch), key(1, .lunch), key(2, .lunch), key(3, .lunch)], household: 2)
+        // Not the lunch before it's made; then one portion each while they last.
+        #expect(board.placements[key(0, .lunch)] == nil)
+        #expect(board.placements[key(1, .lunch)] == Placement(idea: chilli.id, fromEarlier: true))
+        #expect(board.placements[key(2, .lunch)] == Placement(idea: chilli.id, fromEarlier: true))
+        #expect(board.placements[key(3, .lunch)] == nil)
+        #expect(board.portionsLeft(chilli, household: 2) == 0)
+    }
+
+    @Test func movingSwapsAndKeepsABatchTogether() {
+        let chilli = idea("Chilli", prep: true, portions: 4)
+        let pie = idea("Pie")
+        var board = PlanBoard()
+        board.place(chilli, on: key(0, .dinner))
+        board.place(chilli, on: key(1, .dinner))
+        board.place(pie, on: key(3, .dinner))
+        board.move(from: key(1, .dinner), to: key(3, .dinner))
+        #expect(board.placements[key(3, .dinner)] == Placement(idea: chilli.id, fromEarlier: true))
+        #expect(board.placements[key(1, .dinner)] == Placement(idea: pie.id, fromEarlier: false))
+        // Moving the cook after its portions: the first one left is where it's made.
+        board.move(from: key(0, .dinner), to: key(2, .dinner))
+        #expect(board.placements[key(2, .dinner)] == Placement(idea: chilli.id, fromEarlier: false))
+        #expect(board.placements[key(3, .dinner)] == Placement(idea: chilli.id, fromEarlier: true))
+    }
 
     @Test func savingCooksOnceAndPlansTheRestAsLeftovers() async {
         let store = HouseholdStore(kind: .inMemory)
@@ -254,7 +285,7 @@ struct PlanFlowTests {
         let model = PlanFlowModel(service: FixturePlanIdeasService(delay: .zero), defaults: defaults)
         model.setup.servings = 2
         model.addOwn(full("Chilli"), slot: .dinner)
-        model.setPrep(model.ideas[0].id, portions: 3)
+        model.setPrep(model.ideas[0].id, portions: 6)
         // The shopping list covers the days ahead, so this plan starts today.
         let today = calendar.startOfDay(for: .now)
         for offset in 0..<3 {
@@ -264,10 +295,13 @@ struct PlanFlowTests {
         #expect(count != nil)
         let saved = store.plan.filter { $0.day >= today }.sorted { $0.day < $1.day }
         #expect(saved.count == 3)
-        #expect(saved[0].recipe?.servings == 6)
-        #expect(saved[0].recipe?.ingredients.first?.quantity == 1500)
-        #expect(saved[1].recipe.map(Leftovers.isLeftover) == true)
-        #expect(saved[2].recipe.map(Leftovers.isLeftover) == true)
+        // Meal prep: the batch is in Prep & bake, made today for all 6 portions, and every meal is a portion of it.
+        let batch = store.batches.first { $0.title == "Chilli" }
+        #expect(batch?.day == today && batch?.location == .fridge)
+        #expect(batch?.recipe?.servings == 6)
+        #expect(batch?.recipe?.ingredients.first?.quantity == 1500)
+        #expect(saved.allSatisfy { $0.recipe.map(Leftovers.isLeftover) == true })
+        #expect(saved[0].title == "From the fridge: Chilli" && saved[0].recipe?.servings == 2)
         #expect(store.shopping.contains { $0.name.localizedCaseInsensitiveContains("mince") })
     }
 }

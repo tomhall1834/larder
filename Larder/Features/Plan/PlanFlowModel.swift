@@ -174,11 +174,12 @@ final class PlanFlowModel {
         for key in keys {
             if let entry = WeekDraftOptions.planned(plan, key.day, key.slot, .current) { planned[key] = entry.title }
         }
-        let request = PlanArrangeRequest(keys: keys, planned: planned, board: board, ideas: kept, note: setup.guide.note)
+        let request = PlanArrangeRequest(keys: keys, planned: planned, board: board, ideas: kept, note: setup.guide.note,
+                                         servings: setup.servings)
         do throws(MealIdeasError) {
             board = try await service.arrange(request)
         } catch {
-            board = PlanArranger.arrange(board, ideas: kept, open: keys.filter { planned[$0] == nil })
+            board = PlanArranger.arrange(board, ideas: kept, open: keys.filter { planned[$0] == nil }, household: setup.servings)
             message = "Claude couldn't plan it (\(error.message)), so it's filled in order. Move anything you like."
         }
     }
@@ -198,14 +199,14 @@ final class PlanFlowModel {
         defer { saving = false }
         let meals = board.meals(household: setup.servings)
         let cooks = meals.filter { $0.cookedAt == nil }
-        // One fetch per idea, at its first cook's servings.
+        // One fetch per idea, at its first cook's servings (a batch's, for meal prep).
         var fetched: [UUID: Recipe] = [:]
         var tasks: [(UUID, String, Task<Recipe, any Error>)] = []
         for cook in cooks where fetched[cook.idea] == nil && !tasks.contains(where: { $0.0 == cook.idea }) {
             guard let idea = idea(cook.idea) else { continue }
             guard idea.recipe.isOutline else { fetched[idea.id] = idea.recipe; continue }
             var outline = idea.recipe
-            outline.servings = cook.servings
+            outline.servings = idea.prep ? max(idea.portions, cook.servings) : cook.servings
             tasks.append((idea.id, outline.title, Task { [outline] in try await fullRecipe(outline, pantry) }))
         }
         var failed: [String] = []
@@ -217,24 +218,39 @@ final class PlanFlowModel {
             return nil
         }
         var cooked: [DraftKey: Recipe] = [:]
+        // Meal prep (Tommy, 11/12): the batch goes in Prep & bake on the day it's made, and every
+        // meal from it, the first included, is a portion from it with nothing more to buy.
+        var batchAt: [DraftKey: StorageLocation] = [:]
         var usedIDs = Set<UUID>()
         do {
             for meal in meals {
                 guard let idea = idea(meal.idea), let base = fetched[meal.idea] else { continue }
                 if let cookKey = meal.cookedAt, let source = cooked[cookKey] {
                     let leftovers = Leftovers.recipe(of: source, servings: meal.servings, slot: meal.key.slot, prep: idea.prep,
-                                                     daysLater: meal.daysLater, cookedOn: cookKey.day)
+                                                     daysLater: meal.daysLater, cookedOn: cookKey.day, batch: batchAt[cookKey])
                     try store.addToPlan(leftovers, on: meal.key.day, slot: meal.key.slot)
                     continue
                 }
                 var recipe = base
-                if recipe.servings != meal.servings {
-                    recipe.ingredients = recipe.ingredients(forServings: meal.servings)
-                    recipe.servings = meal.servings
+                let servings = idea.prep ? max(idea.portions, meal.servings) : meal.servings
+                if recipe.servings != servings {
+                    recipe.ingredients = recipe.ingredients(forServings: servings)
+                    recipe.servings = servings
                 }
                 // Each cook is its own copy, so a meal cooked twice keeps its own amounts.
                 if !usedIDs.insert(recipe.id).inserted || idea.source == .yours { recipe.id = UUID() }
                 cooked[meal.key] = recipe
+                if idea.prep {
+                    let lastDay = meals.filter { $0.cookedAt == meal.key }.map(\.daysLater).max() ?? 0
+                    let location: StorageLocation = lastDay > PlanBoard.fridgeDays ? .freezer : .fridge
+                    batchAt[meal.key] = location
+                    try store.addBatch(recipe, on: meal.key.day, location: location)
+                    let own = MealServings.servings(for: meal.key.slot, household: setup.servings)
+                    try store.addToPlan(Leftovers.recipe(of: recipe, servings: own, slot: meal.key.slot, prep: true, daysLater: 0,
+                                                         cookedOn: meal.key.day, batch: location),
+                                        on: meal.key.day, slot: meal.key.slot)
+                    continue
+                }
                 try store.addToPlan(recipe, on: meal.key.day, slot: meal.key.slot)
             }
             try store.updateShoppingFromPlan()

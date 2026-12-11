@@ -146,14 +146,15 @@ struct PlanIdea: Identifiable, Hashable, Sendable {
     var slot: MealSlot
     /// Cooked as a batch and eaten over several meals.
     var prep = false
-    /// Meals one cook covers, the cook included: 1, or 2 to 6 for meal prep.
+    /// Single portions one batch makes (Tommy, 11/12: "if there are 5 portions I can assign them
+    /// to lunches"). A dinner takes one per person, a lunch one. 1 for individual meals.
     var portions = 1
     var kept = true
     var source: Source = .claude
 
     var id: UUID { recipe.id }
 
-    static let maxPortions = 6
+    static let maxPortions = 12
 }
 
 /// A meal on the board: which idea, and whether it's eaten from an earlier cook of it
@@ -198,13 +199,37 @@ struct PlanBoard: Equatable, Sendable {
         tidy()
     }
 
-    /// Moves a meal to another one. Whatever was there goes back in the list.
+    /// Moves a meal to another one, swapping with whatever was there. A meal eaten from a batch
+    /// stays eaten from it.
     mutating func move(from: DraftKey, to: DraftKey) {
-        guard from != to, let placement = placements[from] else { return }
-        placements[from] = nil
+        guard from != to, let moving = placements[from] else { return }
+        let other = placements[to]
+        let current = placements
+        let oneCook = { (idea: UUID) in current.values.filter { $0.idea == idea && !$0.fromEarlier }.count == 1 }
+        let movingStays = moving.fromEarlier || oneCook(moving.idea)
+        let otherStays = other.map { $0.fromEarlier || oneCook($0.idea) } ?? false
+        placements[from] = other.map { Placement(idea: $0.idea, fromEarlier: otherStays) }
+        if other == nil { skipped.remove(from) }
         skipped.remove(to)
-        placements[to] = Placement(idea: placement.idea, fromEarlier: false)
+        placements[to] = Placement(idea: moving.idea, fromEarlier: movingStays)
         tidy()
+    }
+
+    /// Portions of a meal-prep batch not on a meal yet: its latest cook's portions less what's eaten
+    /// from it. Nil if it isn't on the board.
+    func portionsLeft(_ idea: PlanIdea, household: Int) -> Int? {
+        guard idea.prep, let cook = meals(household: household).last(where: { $0.idea == idea.id && $0.cookedAt == nil }) else { return nil }
+        return idea.portions - cook.servings
+    }
+
+    /// Puts a batch's spare portions on these meals, in order, while there are enough left.
+    mutating func fillRest(_ idea: PlanIdea, into keys: [DraftKey], household: Int) {
+        for key in keys.sorted() where placements[key] == nil && !skipped.contains(key) {
+            guard let cook = placements.filter({ $0.value.idea == idea.id && !$0.value.fromEarlier }).map(\.key).max(),
+                  cook < key, let left = portionsLeft(idea, household: household),
+                  left >= MealServings.servings(for: key.slot, household: household) else { continue }
+            placements[key] = Placement(idea: idea.id, fromEarlier: true)
+        }
     }
 
     mutating func skip(_ key: DraftKey) {
@@ -279,7 +304,8 @@ struct PlanBoard: Equatable, Sendable {
 /// Meal-prep batches take a run of meals, individual ideas one each, and a lunch still empty after
 /// a dinner is that dinner's leftovers.
 enum PlanArranger {
-    static func arrange(_ board: PlanBoard, ideas: [PlanIdea], open: [DraftKey], calendar: Calendar = .current) -> PlanBoard {
+    static func arrange(_ board: PlanBoard, ideas: [PlanIdea], open: [DraftKey], household: Int = 2,
+                        calendar: Calendar = .current) -> PlanBoard {
         var board = board
         let kept = ideas.filter(\.kept)
         let free = open.filter { board.placements[$0] == nil && !board.skipped.contains($0) }
@@ -289,13 +315,25 @@ enum PlanArranger {
             let unused = kept.filter { $0.slot == slot && board.uses($0.id) == 0 }
             for idea in unused.filter(\.prep) {
                 guard !keys.isEmpty else { break }
-                let run = keys.prefix(max(1, idea.portions))
-                for key in run { board.place(idea, on: key) }
-                keys.removeFirst(run.count)
+                // A run of meals while the batch's portions last.
+                board.place(idea, on: keys.removeFirst())
+                while let next = keys.first, (board.portionsLeft(idea, household: household) ?? 0) >= MealServings.servings(for: slot, household: household) {
+                    board.place(idea, on: next)
+                    keys.removeFirst()
+                }
             }
             for idea in unused.filter({ !$0.prep }) {
                 guard !keys.isEmpty else { break }
                 board.place(idea, on: keys.removeFirst())
+            }
+            // Spare portions of a batch cooked in the days before go on lunches.
+            if slot == .lunch {
+                for idea in kept.filter(\.prep) {
+                    guard let cook = board.placements.filter({ $0.value.idea == idea.id && !$0.value.fromEarlier }).map(\.key).max() else { continue }
+                    let soon = keys.filter { $0 > cook && (calendar.dateComponents([.day], from: cook.day, to: $0.day).day ?? 99) <= 3 }
+                    board.fillRest(idea, into: soon, household: household)
+                    keys.removeAll { board.placements[$0] != nil }
+                }
             }
             for key in keys where slot == .lunch {
                 if let dinner = leftoverDinner(before: key, in: board, ideas: kept, calendar: calendar) {

@@ -5,18 +5,24 @@ import Foundation
 enum Leftovers {
     static let prefix = "Leftovers: "
 
-    static func isLeftover(_ recipe: Recipe) -> Bool { recipe.title.hasPrefix(prefix) }
+    /// Leftovers, or a portion from a batch ("From the fridge: …").
+    static func isLeftover(_ recipe: Recipe) -> Bool {
+        recipe.title.hasPrefix(prefix) || StorageLocation.allCases.contains { recipe.title.hasPrefix(Batches.mealPrefix($0)) }
+    }
 
     /// `daysLater` is how long after cooking it's eaten: past `PlanBoard.fridgeDays` it's frozen
     /// on the day (FSA: eat leftovers within 2 days). `prep` is a meal-prep batch (Tommy, 11/12).
     static func recipe(of dinner: Recipe, servings: Int, slot: MealSlot = .lunch, prep: Bool = false,
-                       daysLater: Int = 1, cookedOn: Date? = nil) -> Recipe {
+                       daysLater: Int = 1, cookedOn: Date? = nil, batch: StorageLocation? = nil) -> Recipe {
         let day = cookedOn.map { $0.formatted(.dateTime.weekday(.wide)) }
-        let pitch = prep ? "From the batch cooked \(day ?? "earlier")." : (daysLater <= 1 ? "Cooked double the night before." : "Cooked extra \(day ?? "earlier").")
+        let pitch = prep ? (daysLater == 0 ? "From the batch you make today." : "From the batch made \(day ?? "earlier").")
+            : (daysLater <= 1 ? "Cooked double the night before." : "Cooked extra \(day ?? "earlier").")
         let keep = daysLater > PlanBoard.fridgeDays
             ? "Freeze this portion on the day it's cooked, once cool. Defrost it in the fridge the night before."
             : "Eat within \(PlanBoard.fridgeDays) days. If it's a hot dish, reheat until steaming hot all the way through."
-        return Recipe(title: prefix + dinner.title, minutes: 5, kcalPerServing: dinner.kcalPerServing, servings: servings,
+        // A batch in Prep & bake reads like one from the larder: "From the fridge: Beef chilli".
+        let title = (batch.map(Batches.mealPrefix) ?? prefix) + dinner.title
+        return Recipe(title: title, minutes: 5, kcalPerServing: dinner.kcalPerServing, servings: servings,
                       ingredients: [Ingredient(name: "Leftover " + dinner.title, quantity: Double(servings), unit: "portion", isStaple: true)],
                       method: ["Cool the extra portions and get them into the fridge within 2 hours of cooking.", keep],
                       pitch: pitch, mealTypes: [slot.mealType],

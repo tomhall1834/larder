@@ -29,6 +29,10 @@ struct PlanDayCard: View {
     var drop: (PlanEntry.ID, MealSlot) -> Bool
     var eatOut: (PlanEntry) -> Void
     var remove: (PlanEntry) -> Void
+    /// "Move to" a day in one tap (Tommy, 11/12): the week's days and what's on each.
+    var week: [Date] = []
+    var plannedTitle: (Date, MealSlot) -> String? = { _, _ in nil }
+    var moveToDay: (PlanEntry, Date) -> Void = { _, _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -55,7 +59,8 @@ struct PlanDayCard: View {
 
             ForEach(Array(zip(MealSlot.allCases, entries)), id: \.0) { slot, entry in
                 PlanMealRow(day: day, slot: slot, entry: entry, logged: logged[slot], pantry: pantry, writing: writing,
-                            open: open, add: add, move: move, drop: drop, eatOut: eatOut, remove: remove)
+                            open: open, add: add, move: move, drop: drop, eatOut: eatOut, remove: remove,
+                            week: week, plannedTitle: plannedTitle, moveToDay: moveToDay)
             }
             if let exercise {
                 Divider().overlay(Color.linesoft).padding(.vertical, 2)
@@ -104,6 +109,9 @@ private struct PlanMealRow: View {
     var drop: (PlanEntry.ID, MealSlot) -> Bool
     var eatOut: (PlanEntry) -> Void
     var remove: (PlanEntry) -> Void
+    var week: [Date] = []
+    var plannedTitle: (Date, MealSlot) -> String? = { _, _ in nil }
+    var moveToDay: (PlanEntry, Date) -> Void = { _, _ in }
 
     @State private var isTargeted = false
 
@@ -131,16 +139,17 @@ private struct PlanMealRow: View {
                 }
                 .buttonStyle(.pressable)
                 if !isEaten(entry) {
-                    // Swap is one tap from the plan (LARD-88), not only on the recipe.
-                    Button { add(slot) } label: {
-                        Image(systemName: "arrow.triangle.2.circlepath")
+                    // One tap for Move to a day, Swap and the rest (Tommy, 11/12; Swap was LARD-88).
+                    Menu {
+                        actions(entry)
+                    } label: {
+                        Image(systemName: "ellipsis")
                             .font(.dm(.subheadline).weight(.semibold))
                             .foregroundStyle(.accenttext)
                             .frame(width: 44, height: 44)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel("Swap \(day.formatted(.dateTime.weekday(.wide))) \(slot.singular)")
+                    .accessibilityLabel("Move or swap \(day.formatted(.dateTime.weekday(.wide))) \(slot.singular)")
                 }
             }
                 .draggable(entry.id.uuidString) {
@@ -149,14 +158,7 @@ private struct PlanMealRow: View {
                         .padding(10)
                         .styleCCard(padding: 0)
                 }
-                .contextMenu {
-                    Button("Swap…", systemImage: "arrow.triangle.2.circlepath") { add(slot) }
-                    Button("Move to…", systemImage: "arrow.up.arrow.down") { move(entry) }
-                    if entry.recipe != nil {
-                        Button("Eating out instead", systemImage: "fork.knife") { eatOut(entry) }
-                    }
-                    Button("Remove", systemImage: "trash", role: .destructive) { remove(entry) }
-                }
+                .contextMenu { actions(entry) }
                 .accessibilityElement(children: .ignore)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityLabel(label(entry))
@@ -266,6 +268,28 @@ private struct PlanMealRow: View {
 
     /// Marked cooked from the plan, or logged with Log food (Tommy, 11/12).
     private func isEaten(_ entry: PlanEntry) -> Bool { entry.cookedAt != nil || logged != nil }
+
+    /// Move to another day (same meal, swapping with what's there), Swap, and the rest.
+    @ViewBuilder
+    private func actions(_ entry: PlanEntry) -> some View {
+        let others = week.filter { !Calendar.current.isDate($0, inSameDayAs: day) }
+        if !others.isEmpty {
+            Section("Move \(slot.singular) to") {
+                ForEach(others, id: \.self) { other in
+                    Button { moveToDay(entry, other) } label: {
+                        Text(Calendar.current.isDateInToday(other) ? "Today" : other.formatted(.dateTime.weekday(.wide)))
+                        Text(plannedTitle(other, slot).map { "Swaps with \($0)" } ?? "Empty")
+                    }
+                }
+            }
+        }
+        Button("Swap for something else", systemImage: "arrow.triangle.2.circlepath") { add(slot) }
+        Button("Move to another meal…", systemImage: "arrow.up.arrow.down") { move(entry) }
+        if entry.recipe != nil {
+            Button("Eating out instead", systemImage: "fork.knife") { eatOut(entry) }
+        }
+        Button("Remove", systemImage: "trash", role: .destructive) { remove(entry) }
+    }
 
     private func defrost(_ entry: PlanEntry) -> String? {
         guard let recipe = entry.recipe, !isEaten(entry) else { return nil }

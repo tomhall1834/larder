@@ -168,9 +168,14 @@ struct PlanView: View {
                                     return true
                                 },
                                 eatOut: { entry in change { try store.skip(day: entry.day, slot: entry.slot) } },
-                                remove: { entry in change { try store.removePlanEntry(entry.id) } })
+                                remove: { entry in change { try store.removePlanEntry(entry.id) } },
+                                week: days,
+                                plannedTitle: { other, slot in PlanMoves.entry(plan, day: other, slot: slot)?.title },
+                                moveToDay: { entry, other in
+                                    if let moves = PlanMoves.moveTo(entry, day: other, slot: entry.slot, entries: plan) { request(moves) }
+                                })
                 }
-                Text("Tap the arrows to swap a meal. Drag a meal to another day, or touch and hold it for Move to. Workouts are recorded by your Apple Watch.")
+                Text("Tap ··· on a meal to move it to another day or swap it. You can also drag a meal to another day. Workouts are recorded by your Apple Watch.")
                     .font(.dm(.footnote))
                     .foregroundStyle(.muted)
                     .padding(.horizontal, 4)

@@ -63,7 +63,7 @@ struct PlanBoardStep: View {
                     selected = selected == idea.id ? nil : idea.id
                     Feedback.play(.tick)
                 } label: {
-                    PlanBoardIdea(idea: idea, uses: model.board.uses(idea.id), selected: selected == idea.id)
+                    PlanBoardIdea(idea: idea, uses: model.board.uses(idea.id), left: left(idea), selected: selected == idea.id)
                 }
                 .buttonStyle(.pressable)
                     .frame(width: axis == .horizontal ? 200 : nil)
@@ -109,9 +109,11 @@ struct PlanBoardStep: View {
                              placing: selected.flatMap { model.idea($0)?.recipe.title }) {
             menu(key, placement: placement)
         } tap: {
-            guard let selected else { return }
-            model.place(selected, on: key)
+            guard let picked = selected else { return }
+            model.place(picked, on: key)
             Feedback.play(.success)
+            // A batch stays picked until its portions are all on meals.
+            if let idea = model.idea(picked), idea.prep, (left(idea) ?? 0) < 1 { selected = nil }
         }
         .dropDestination(for: String.self) { items, _ in
             guard let id = items.first.flatMap(UUID.init(uuidString:)), model.idea(id) != nil else { return false }
@@ -121,18 +123,21 @@ struct PlanBoardStep: View {
         }
     }
 
+    private func left(_ idea: PlanIdea) -> Int? { model.board.portionsLeft(idea, household: model.setup.servings) }
+
     /// What a placed meal means: cooked here for how many, or eaten from an earlier cook.
     private func detail(_ meal: BoardMeal?, idea: PlanIdea?) -> String? {
         guard let meal, let idea else { return nil }
         if let cook = meal.cookedAt {
             let day = cook.day.formatted(.dateTime.weekday(.wide))
-            let from = idea.prep ? "From the batch cooked \(day)" : "Leftovers from \(day) \(cook.slot.singular)"
+            let from = idea.prep ? "From the batch made \(day)" : "Leftovers from \(day) \(cook.slot.singular)"
             return meal.daysLater > PlanBoard.fridgeDays ? from + " · freeze it" : from
         }
         let extra = meal.servings - MealServings.servings(for: meal.key.slot, household: model.setup.servings)
         if idea.prep {
-            let used = model.board.meals(household: model.setup.servings).filter { $0.cookedAt == meal.key }.count + 1
-            return "Meal prep · cook for \(meal.servings), covers \(used) of \(idea.portions) meals"
+            let made = max(idea.portions, meal.servings)
+            let spare = made - meal.servings
+            return "Make the batch here · \(made) portions" + (spare > 0 ? ", \(spare) not on a meal yet" : ", all on meals")
         }
         return extra > 0 ? "Cook for \(meal.servings), with leftovers" : nil
     }
@@ -140,6 +145,17 @@ struct PlanBoardStep: View {
     @ViewBuilder
     private func menu(_ key: DraftKey, placement: Placement?) -> some View {
         if let placement {
+            moveMenu(key)
+            if let idea = model.idea(placement.idea), idea.prep, !placement.fromEarlier, let spare = left(idea), spare > 0 {
+                ForEach(model.setup.chosenSlots) { slot in
+                    if spare >= MealServings.servings(for: slot, household: model.setup.servings),
+                       model.setup.keys().contains(where: { $0.slot == slot && $0 > key && model.board.placements[$0] == nil && !model.board.skipped.contains($0) }) {
+                        Button("Put the spare portions on \(slot.title.lowercased())") {
+                            model.board.fillRest(idea, into: model.setup.keys().filter { $0.slot == slot && $0 > key }, household: model.setup.servings)
+                        }
+                    }
+                }
+            }
             if model.board.canEatFromEarlier(key) {
                 Button(placement.fromEarlier ? "Cook it fresh here" : "Eat from the earlier cook") {
                     model.board.setFromEarlier(key, !placement.fromEarlier)
@@ -155,6 +171,10 @@ struct PlanBoardStep: View {
             ForEach(fitting.isEmpty ? model.kept : fitting) { idea in
                 Button(idea.recipe.title) { model.place(idea.id, on: key) }
             }
+            // A batch's spare portions fit any later meal, lunches especially.
+            ForEach(model.kept.filter { spareFits($0, key) && !fitting.contains($0) }) { idea in
+                Button("\(idea.recipe.title) · \(left(idea) ?? 0) spare") { model.place(idea.id, on: key) }
+            }
             if let dinner = previousDinner(key) {
                 Button("Leftovers of last night's dinner") { model.board.leftovers(from: dinner, into: key) }
             }
@@ -164,6 +184,31 @@ struct PlanBoardStep: View {
         } else {
             Button("Leave it empty") { model.board.skip(key) }
         }
+    }
+
+    /// "Move to": the same meal on another day, swapping with what's there.
+    @ViewBuilder
+    private func moveMenu(_ key: DraftKey) -> some View {
+        Menu("Move to") {
+            ForEach(model.setup.days().filter { $0 != key.day }, id: \.self) { day in
+                let target = DraftKey(day: day, slot: key.slot)
+                let there = model.board.placements[target].flatMap { model.idea($0.idea)?.recipe.title }
+                Button {
+                    model.board.move(from: key, to: target)
+                    Feedback.play(.move)
+                } label: {
+                    Text(day.formatted(.dateTime.weekday(.wide)))
+                    Text(there.map { "Swaps with \($0)" } ?? "Empty")
+                }
+            }
+        }
+    }
+
+    private func spareFits(_ idea: PlanIdea, _ key: DraftKey) -> Bool {
+        guard let spare = left(idea), spare >= MealServings.servings(for: key.slot, household: model.setup.servings),
+              let cook = model.board.placements.filter({ $0.value.idea == idea.id && !$0.value.fromEarlier }).map(\.key).max()
+        else { return false }
+        return cook < key
     }
 
     private func previousDinner(_ lunch: DraftKey) -> DraftKey? {
@@ -236,6 +281,8 @@ struct PlanBoardStep: View {
 struct PlanBoardIdea: View {
     let idea: PlanIdea
     let uses: Int
+    /// Meal prep: portions not on a meal yet.
+    var left: Int? = nil
     let selected: Bool
 
     var body: some View {
@@ -261,8 +308,12 @@ struct PlanBoardIdea: View {
     }
 
     private var status: String {
-        let kind = idea.slot.label + (idea.prep ? " · meal prep, \(idea.portions)" : "")
-        return uses == 0 ? kind + " · not on a day" : kind + " · on \(uses) meal\(uses == 1 ? "" : "s")"
+        if idea.prep {
+            let kind = "\(idea.slot.label) · meal prep, \(idea.portions) portions"
+            guard uses > 0, let left else { return kind + " · not on a day" }
+            return left > 0 ? kind + " · \(left) spare" : kind + " · all on meals"
+        }
+        return uses == 0 ? idea.slot.label + " · not on a day" : idea.slot.label + " · on \(uses) meal\(uses == 1 ? "" : "s")"
     }
 }
 

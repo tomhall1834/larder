@@ -31,6 +31,8 @@ struct PlanArrangeRequest: Sendable {
     var board: PlanBoard
     var ideas: [PlanIdea]
     var note: String
+    /// People in the household: a dinner takes one portion each, a lunch one.
+    var servings = 2
 }
 
 protocol PlanIdeasService: Sendable {
@@ -97,7 +99,7 @@ enum PlanIdeasPrompt {
             var prep = (fields["prep"] as? Bool) ?? false
             if meal.style == .individual { prep = false }
             if meal.style == .prep { prep = true }
-            let portions = prep ? min(max(IdeasParser.integer(fields["portions"], in: 1...1_000) ?? PlanIdeaCount.portionsPerBatch, 2), PlanIdea.maxPortions) : 1
+            let portions = prep ? min(max(IdeasParser.integer(fields["portions"], in: 1...1_000) ?? 6, 2), PlanIdea.maxPortions) : 1
             counts[slot, default: 0] += 1
             result.append(PlanIdea(recipe: recipe, slot: slot, prep: prep, portions: portions))
         }
@@ -116,7 +118,7 @@ enum PlanIdeasPrompt {
             ideaKey[idea.id] = id
             var line = "[\(id)] \(idea.recipe.title) · \(idea.slot.rawValue)"
             if let minutes = idea.recipe.minutes { line += " · \(minutes) min" }
-            line += idea.prep ? " · meal prep, \(idea.portions) portions" : " · individual"
+            line += idea.prep ? " · meal prep, makes \(idea.portions) portions" : " · individual"
             return line
         }
         let style = Date.FormatStyle.dateTime.weekday(.wide).day().month(.abbreviated)
@@ -135,7 +137,8 @@ enum PlanIdeasPrompt {
             }
             return line
         }
-        var parts = ["Meals:\n" + slotLines.joined(separator: "\n"), "Ideas:\n" + ideaLines.joined(separator: "\n")]
+        let household = "Household: \(request.servings) \(request.servings == 1 ? "person" : "people"). A dinner or breakfast takes one portion per person; a lunch takes one portion."
+        var parts = [household, "Meals:\n" + slotLines.joined(separator: "\n"), "Ideas:\n" + ideaLines.joined(separator: "\n")]
         let note = request.note.trimmingCharacters(in: .whitespacesAndNewlines)
         if !note.isEmpty { parts.append("In their own words: \"\(note.prefix(WeekGuide.maxNote))\"") }
         return (parts.joined(separator: "\n\n"), slotIDs, ideaIDs)
@@ -159,16 +162,28 @@ enum PlanIdeasPrompt {
                   !proposed.contains(where: { $0.key == key })
             else { continue }
             let fromEarlier = (fields["from_earlier"] as? Bool) ?? false
-            // Last night's dinner is the one idea allowed on another kind of meal: as lunch leftovers.
-            let leftoverLunch = key.slot == .lunch && idea.slot == .dinner && fromEarlier
-            guard idea.slot == key.slot || leftoverLunch else { continue }
+            // On another kind of meal only as something eaten from an earlier cook: last night's
+            // dinner as lunch, or spare portions of a batch.
+            guard idea.slot == key.slot || fromEarlier else { continue }
             proposed.append((key, idea, fromEarlier))
         }
         var board = request.board
         for item in proposed.sorted(by: { $0.key < $1.key }) {
             let eatenFrom = board.placements.filter { $0.value.idea == item.idea.id && $0.key < item.key }
             var fromEarlier = false
-            if item.idea.slot != item.key.slot {
+            if item.idea.prep, item.fromEarlier || item.idea.slot != item.key.slot {
+                // Spare portions of a batch already cooked, while there are enough.
+                guard let cook = eatenFrom.filter({ !$0.value.fromEarlier }).map(\.key).max(),
+                      (board.portionsLeft(item.idea, household: request.servings) ?? 0) >= MealServings.servings(for: item.key.slot, household: request.servings),
+                      cook < item.key
+                else {
+                    guard item.idea.slot == item.key.slot else { continue }
+                    board.skipped.remove(item.key)
+                    board.placements[item.key] = Placement(idea: item.idea.id)
+                    continue
+                }
+                fromEarlier = true
+            } else if item.idea.slot != item.key.slot {
                 // Leftovers: only the next day's lunch, from a dinner cooked there, once.
                 guard let previous = Calendar.current.date(byAdding: .day, value: -1, to: item.key.day),
                       let dinner = board.placements[DraftKey(day: Calendar.current.startOfDay(for: previous), slot: .dinner)],
@@ -176,10 +191,6 @@ enum PlanIdeasPrompt {
                       !board.placements.contains(where: { $0.key.slot == .lunch && $0.value.idea == item.idea.id })
                 else { continue }
                 fromEarlier = true
-            } else if item.fromEarlier, item.idea.prep, let cook = eatenFrom.filter({ !$0.value.fromEarlier }).map(\.key).max() {
-                // A batch covers no more meals than its portions.
-                let covered = board.placements.filter { $0.value.idea == item.idea.id && $0.key >= cook }.count
-                fromEarlier = covered < item.idea.portions
             }
             board.skipped.remove(item.key)
             board.placements[item.key] = Placement(idea: item.idea.id, fromEarlier: fromEarlier)
@@ -269,7 +280,7 @@ struct FixturePlanIdeasService: PlanIdeasService {
                     recipe.usesPantryIDs = []
                     recipe.toBuy = []
                     recipe.mealTypes = [meal.slot.mealType]
-                    result.append(PlanIdea(recipe: recipe, slot: meal.slot, prep: prep, portions: prep ? 3 : 1))
+                    result.append(PlanIdea(recipe: recipe, slot: meal.slot, prep: prep, portions: prep ? 6 : 1))
                     added += 1
                 }
                 round += 1
@@ -281,6 +292,6 @@ struct FixturePlanIdeasService: PlanIdeasService {
     func arrange(_ request: PlanArrangeRequest) async throws(MealIdeasError) -> PlanBoard {
         try? await Task.sleep(for: delay)
         let open = request.keys.filter { request.planned[$0] == nil }
-        return PlanArranger.arrange(request.board, ideas: request.ideas, open: open)
+        return PlanArranger.arrange(request.board, ideas: request.ideas, open: open, household: request.servings)
     }
 }

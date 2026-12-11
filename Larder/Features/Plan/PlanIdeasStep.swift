@@ -200,7 +200,7 @@ struct PlanIdeaCard: View {
         if idea.prep {
             Button("Cook it fresh instead") { setPrep(nil) }
         }
-        ForEach(2...PlanIdea.maxPortions, id: \.self) { portions in
+        ForEach(Array(stride(from: 2, through: PlanIdea.maxPortions, by: 2)), id: \.self) { portions in
             if !(idea.prep && idea.portions == portions) {
                 Button("Meal prep: \(portions) portions") { setPrep(portions) }
             }
