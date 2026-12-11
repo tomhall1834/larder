@@ -69,12 +69,14 @@ enum PlanMoves {
     /// How many days back the banner looks.
     static let missedDays = 3
 
-    /// Meals from the last few days that weren't marked cooked, oldest first. Skipped days are left out.
-    static func missed(_ entries: [PlanEntry], now: Date = .now, calendar: Calendar = .current) -> [PlanEntry] {
+    /// Meals from the last few days that weren't marked cooked or logged, oldest first. Skipped days are left out.
+    static func missed(_ entries: [PlanEntry], logged: [Date: [MealSlot: LoggedMeal]] = [:],
+                       now: Date = .now, calendar: Calendar = .current) -> [PlanEntry] {
         let today = calendar.startOfDay(for: now)
         guard let start = calendar.date(byAdding: .day, value: -missedDays, to: today) else { return [] }
         return entries
             .filter { $0.recipe != nil && $0.cookedAt == nil && $0.day >= start && $0.day < today }
+            .filter { logged[calendar.startOfDay(for: $0.day)]?[$0.slot] == nil }
             .sorted { ($0.day, $0.slot) < ($1.day, $1.slot) }
     }
 

@@ -16,6 +16,8 @@ struct PlanDayCard: View {
     let pantry: [PantryItem]
     /// Recipes Claude is still writing after a swap (LARD-88).
     var writing: Set<Recipe.ID> = []
+    /// What's been logged for each meal that day (Tommy, 11/12).
+    var logged: [MealSlot: LoggedMeal] = [:]
     /// The day's training session, if there's a plan.
     var exercise: (day: PlannedDay, state: DayState)?
     var openExercise: (PlannedDay) -> Void = { _ in }
@@ -52,7 +54,7 @@ struct PlanDayCard: View {
             .padding(.bottom, 4)
 
             ForEach(Array(zip(MealSlot.allCases, entries)), id: \.0) { slot, entry in
-                PlanMealRow(day: day, slot: slot, entry: entry, pantry: pantry, writing: writing,
+                PlanMealRow(day: day, slot: slot, entry: entry, logged: logged[slot], pantry: pantry, writing: writing,
                             open: open, add: add, move: move, drop: drop, eatOut: eatOut, remove: remove)
             }
             if let exercise {
@@ -92,6 +94,8 @@ private struct PlanMealRow: View {
     let day: Date
     let slot: MealSlot
     let entry: PlanEntry?
+    /// Food logged for this meal, with or without a plan.
+    let logged: LoggedMeal?
     let pantry: [PantryItem]
     let writing: Set<Recipe.ID>
     var open: (PlanEntry) -> Void
@@ -126,7 +130,7 @@ private struct PlanMealRow: View {
                         .modifier(SlidesBetweenRows(id: entry.id))
                 }
                 .buttonStyle(.pressable)
-                if entry.cookedAt == nil {
+                if !isEaten(entry) {
                     // Swap is one tap from the plan (LARD-88), not only on the recipe.
                     Button { add(slot) } label: {
                         Image(systemName: "arrow.triangle.2.circlepath")
@@ -161,6 +165,29 @@ private struct PlanMealRow: View {
                 .accessibilityAction(named: "Swap") { add(slot) }
                 .accessibilityAction(named: "Move to…") { move(entry) }
                 .accessibilityAction(named: "Remove") { remove(entry) }
+        } else if let logged {
+            // Logged with nothing planned: shown as eaten, like Today (LARD-104).
+            HStack(spacing: 12) {
+                slotIcon
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(slot.label.uppercased())
+                        .font(.dm(.caption2).weight(.semibold))
+                        .foregroundStyle(.muted)
+                    Text(logged.title)
+                        .font(.dm(.subheadline).weight(.medium))
+                        .foregroundStyle(.ink)
+                    Text(logged.detail)
+                        .font(.dm(.caption))
+                        .foregroundStyle(.accenttext)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.accenttext)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide))) \(slot.singular): \(logged.title). \(logged.detail)")
         } else {
             Button { add(slot) } label: {
                 HStack(spacing: 12) {
@@ -185,9 +212,9 @@ private struct PlanMealRow: View {
     private var slotIcon: some View {
         Image(systemName: slot.symbol)
             .font(.dm(.subheadline))
-            .foregroundStyle(entry?.recipe != nil ? Color.accenttext : Color.muted)
+            .foregroundStyle(entry?.recipe != nil || logged != nil ? Color.accenttext : Color.muted)
             .frame(width: 36, height: 36)
-            .background(entry?.recipe != nil ? Color.accenttint : Color.bg, in: .rect(cornerRadius: 9))
+            .background(entry?.recipe != nil || logged != nil ? Color.accenttint : Color.bg, in: .rect(cornerRadius: 9))
             .accessibilityHidden(true)
     }
 
@@ -213,7 +240,7 @@ private struct PlanMealRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if entry.cookedAt != nil {
+            if isEaten(entry) {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.accenttext)
                     .accessibilityHidden(true)
@@ -230,14 +257,18 @@ private struct PlanMealRow: View {
             return ([recipe.timeAndKcal, state].compactMap { $0 }.joined(separator: " · "), .muted)
         }
         if entry.cookedAt != nil { return (["Logged", recipe.kcalText].compactMap { $0 }.joined(separator: " · "), .accenttext) }
+        if let logged { return (logged.detail, .accenttext) }
         let need = RecipeMatching.needLine(recipe.ingredients, in: pantry)
         let time = recipe.timeAndKcal
         let text = [time, need].compactMap { $0 }.joined(separator: " · ")
         return (text, need == "Nothing to buy" ? .muted : .dangertext)
     }
 
+    /// Marked cooked from the plan, or logged with Log food (Tommy, 11/12).
+    private func isEaten(_ entry: PlanEntry) -> Bool { entry.cookedAt != nil || logged != nil }
+
     private func defrost(_ entry: PlanEntry) -> String? {
-        guard let recipe = entry.recipe, entry.cookedAt == nil else { return nil }
+        guard let recipe = entry.recipe, !isEaten(entry) else { return nil }
         return RecipeMatching.defrostLine(recipe.ingredients, in: pantry, cookingOn: day)
     }
 

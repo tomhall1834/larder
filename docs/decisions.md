@@ -466,3 +466,7 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - Claude estimates the calories and macros of just that ingredient, for its amount (`ingredient-nutrition.txt`). The meal's figures a serving move by that estimate divided by the servings, never below zero. If there's no estimate (no connection), nothing changes, so the calories never go out of step.
 - Left-out ingredients are kept with the meal, flagged in the same ingredients JSON, under Left out with Put back, which restores the stored estimate with no new call. Ones added by hand are just removed.
 - The shopping list is updated after each change, so left-out things drop off it.
+
+## 60. Logged meals show in the week plan (Tommy, 11/12)
+- The Week tab reads this person's food log (the last 14 days) as well as the plan. A planned meal with food logged for its slot that day gets the tick and "Logged · N kcal", and loses Swap. An empty slot with food logged shows what was logged instead of Add. Snacks aren't plan meals, so they don't show.
+- Not cooked? leaves out meals whose slot was logged. The log is private, so each person sees their own.

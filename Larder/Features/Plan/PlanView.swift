@@ -43,6 +43,17 @@ struct PlanView: View {
     @State private var confirmingClear = false
     @State private var cleared: [PlanEntry] = []
     @AppStorage(PlanFromStock.key) private var planFromStock = false
+    /// The food log, so meals logged with Log food show as eaten (Tommy, 11/12). Private to this person.
+    @Query private var loggedFood: [FoodLogEntry]
+
+    init() {
+        let since = Calendar.current.date(byAdding: .day, value: -14, to: Calendar.current.startOfDay(for: .now)) ?? .distantPast
+        _loggedFood = Query(filter: #Predicate<FoodLogEntry> { $0.loggedAt >= since })
+    }
+
+    private var loggedMeals: [Date: [MealSlot: LoggedMeal]] {
+        LoggedMeals.byDay(loggedFood.map { .init(at: $0.loggedAt, meal: $0.meal, name: $0.name, kcal: $0.kcal) })
+    }
 
     var body: some View {
         NavigationStack {
@@ -122,7 +133,8 @@ struct PlanView: View {
     private var week: some View {
         let days = WeekPlan.days()
         let plan = store.plan
-        let missed = PlanMoves.missed(plan)
+        let logged = loggedMeals
+        let missed = PlanMoves.missed(plan, logged: logged)
         return WithTraining(dates: days) { training in ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 header(days)
@@ -144,6 +156,7 @@ struct PlanView: View {
                                 entries: MealSlot.allCases.map { PlanMoves.entry(plan, day: day, slot: $0) },
                                 pantry: store.pantry,
                                 writing: swap.writing,
+                                logged: logged[Calendar.current.startOfDay(for: day)] ?? [:],
                                 exercise: training.day(on: day).map { ($0, training.state(for: $0)) },
                                 openExercise: { exerciseDate = $0.date },
                                 open: { entry in if let recipe = entry.recipe { route = RecipeRoute(recipe: recipe, planEntry: entry.id) } },

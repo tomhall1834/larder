@@ -111,8 +111,11 @@ import Testing
                                    exercises: [CustomExercise(name: "Spin class", sets: 1, seconds: 2700, howTo: "Steady.", move: "cycle")])
         #expect(CustomSession.from(json: custom.json) == custom)
         #expect(CustomSession.from(json: "") == nil)
-        let setup = TrainingSetup(changes: [day(3): .longCardio], customs: [day(3): custom])
-        let thursday = setup.week(containing: monday)[3]
+        // A week well ahead, so the day isn't in the past ("Not recorded") whenever the tests run.
+        let later = calendar.date(byAdding: .weekOfYear, value: 520, to: monday)!
+        let laterThursday = calendar.date(byAdding: .day, value: 3, to: later)!
+        let setup = TrainingSetup(changes: [laterThursday: .longCardio], customs: [laterThursday: custom])
+        let thursday = setup.week(containing: later)[3]
         #expect(thursday.custom == custom)
         #expect(thursday.title == "Spin class")
         #expect(thursday.minutes == 45)
@@ -120,7 +123,7 @@ import Testing
         #expect(thursday.exercises(week: 1).map(\.name) == ["Spin class"])
         #expect(DayState(thursday, week: [], workouts: [], marked: []).subtitle == "45 min · raises your heart rate")
         // Cycling for 45 minutes counts it as done.
-        #expect(TrainingPlanner.isDone(thursday, workouts: [WorkoutRecord(start: day(3), minutes: 45, activity: .cycle)], marked: []))
+        #expect(TrainingPlanner.isDone(thursday, workouts: [WorkoutRecord(start: laterThursday, minutes: 45, activity: .cycle)], marked: []))
     }
 
     @Test func customStrengthRunsOnTheWatch() {
