@@ -576,7 +576,7 @@ struct LogFoodView: View {
                         .accessibilityAddTraits(.isImage)
                 }
                 AdaptiveStack(alignment: .firstTextBaseline, spacing: 10) {
-                    TextField("Name", text: draftBinding(\.name), axis: .vertical)
+                    TextField("Name", text: draftBinding(\.name, from: draft), axis: .vertical)
                         .font(.dm(.headline))
                         .foregroundStyle(.ink)
                         .focused($focus, equals: .name)
@@ -748,8 +748,11 @@ struct LogFoodView: View {
 
     // MARK: Actions
 
-    private func draftBinding<T>(_ keyPath: WritableKeyPath<LogDraft, T>) -> Binding<T> {
-        Binding(get: { model.draft![keyPath: keyPath] }, set: { model.draft?[keyPath: keyPath] = $0 })
+    /// The draft can go (logged, or another food picked) while a field is still on screen, so the
+    /// field keeps the value it had rather than reading a draft that isn't there (crash, Tommy 12/12).
+    private func draftBinding<T>(_ keyPath: WritableKeyPath<LogDraft, T>, from shown: LogDraft) -> Binding<T> {
+        Binding(get: { model.draft?[keyPath: keyPath] ?? shown[keyPath: keyPath] },
+                set: { model.draft?[keyPath: keyPath] = $0 })
     }
 
     private var kcalBinding: Binding<Int> {
