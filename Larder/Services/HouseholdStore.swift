@@ -560,27 +560,14 @@ final class HouseholdStore {
         return added
     }
 
-    /// Ticked: into the basket and into the pantry. Unticked: back out of the pantry.
+    /// Ticked: into the basket as bought, not yet in the larder, so it can be scanned in (Tommy, 12/12).
+    /// Unticked: off the basket, and back out of the larder if it was added.
     func setBought(_ id: ShoppingItem.ID, _ bought: Bool, now: Date = .now) throws {
         guard let entity: ShoppingItemEntity = fetchOne("ShoppingItem", id: id) else { return }
         let item = entity.value
         if bought {
             guard !item.isBought else { return }
-            // A staple bought goes back to Have in the spice rack, not in as a new item (LARD-140).
-            if let staple = stapleEntity(named: item.name) {
-                staple.staple = StapleStatus.have.rawValue
-                entity.boughtAt = now
-                entity.pantryItemID = staple.id
-                try save()
-                return
-            }
-            let pantryItem = item.pantryItem(now: now)
-            let household = currentHousehold()
-            let pantryEntity: PantryItemEntity = insert("PantryItem", in: household)
-            pantryEntity.apply(pantryItem)
-            pantryEntity.household = household
             entity.boughtAt = now
-            entity.pantryItemID = pantryItem.id
         } else {
             guard item.isBought else { return }
             if let pantryID = item.pantryItemID, let pantryEntity = self.entity(for: pantryID) {
@@ -589,6 +576,30 @@ final class HouseholdStore {
             }
             entity.boughtAt = nil
             entity.pantryItemID = nil
+        }
+        try save()
+    }
+
+    /// "Add to larder": bought (if it wasn't already) and into the larder, as it says on the list.
+    func addBoughtToLarder(_ ids: [ShoppingItem.ID], now: Date = .now) throws {
+        for id in ids {
+            guard let entity: ShoppingItemEntity = fetchOne("ShoppingItem", id: id) else { continue }
+            let item = entity.value
+            guard item.pantryItemID == nil else { continue }
+            // A staple bought goes back to Have in the spice rack, not in as a new item (LARD-140).
+            if let staple = stapleEntity(named: item.name) {
+                staple.staple = StapleStatus.have.rawValue
+                entity.boughtAt = entity.boughtAt ?? now
+                entity.pantryItemID = staple.id
+                continue
+            }
+            let pantryItem = item.pantryItem(now: now)
+            let household = currentHousehold()
+            let pantryEntity: PantryItemEntity = insert("PantryItem", in: household)
+            pantryEntity.apply(pantryItem)
+            pantryEntity.household = household
+            entity.boughtAt = entity.boughtAt ?? now
+            entity.pantryItemID = pantryItem.id
         }
         try save()
     }
@@ -661,7 +672,16 @@ final class HouseholdStore {
 
     /// "Clear" on the basket: bought items leave the list (they're already in the pantry).
     func clearBought() throws {
-        for entity in shoppingEntities() where entity.boughtAt != nil { context.delete(entity) }
+        for entity in shoppingEntities() where entity.boughtAt != nil {
+            // Bought but not added (to be scanned in): a plan item is hidden, not deleted, so
+            // "Update from plan" doesn't put it back on the list while the larder still lacks it.
+            if entity.pantryItemID == nil, entity.value.origin == .plan {
+                entity.boughtAt = nil
+                entity.isDismissed = true
+            } else {
+                context.delete(entity)
+            }
+        }
         try save()
     }
 

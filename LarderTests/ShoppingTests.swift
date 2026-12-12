@@ -161,19 +161,22 @@ struct PantryRestockTests {
 
 @MainActor
 struct ShoppingStoreTests {
-    @Test func tickingAddsToThePantryAndUntickingTakesItBack() throws {
+    @Test func tickingIsBoughtOnlyAndAddToLarderPutsItAway() throws {
         let store = HouseholdStore(kind: .inMemory)
         try store.addToShopping([ShoppingItem(name: "Leeks", quantity: 2, aisle: .fresh)])
         let id = try #require(store.shopping.first?.id)
 
         try store.setBought(id, true)
         #expect(store.shopping[0].isBought)
+        #expect(store.pantry.isEmpty) // to be scanned in, or added below
+
+        try store.addBoughtToLarder([id])
         let added = try #require(store.pantry.first)
         #expect(added.name == "Leeks")
         #expect(added.quantity == 2)
         #expect(added.location == .fridge)
 
-        try store.setBought(id, true) // ticking twice doesn't add twice
+        try store.addBoughtToLarder([id]) // adding twice doesn't add twice
         #expect(store.pantry.count == 1)
 
         try store.setBought(id, false)
@@ -285,5 +288,28 @@ struct KitchenTests {
         #expect(ColumnSplit.index([4, 4, 4, 4]) == 2)
         #expect(ColumnSplit.index([10, 3, 3]) == 1)
         #expect(ColumnSplit.index([3]) == 1)
+    }
+}
+
+@MainActor
+struct ShoppingBoughtTests {
+    @Test func addToLarderStraightFromTheListMarksItBought() throws {
+        let store = HouseholdStore(kind: .inMemory)
+        try store.addToShopping([ShoppingItem(name: "Milk", aisle: .fresh)])
+        let id = try #require(store.shopping.first?.id)
+        try store.addBoughtToLarder([id])
+        #expect(store.shopping[0].isBought)
+        #expect(store.pantry.map(\.name) == ["Milk"])
+    }
+
+    @Test func clearingKeepsABoughtPlanItemOffTheList() throws {
+        let store = HouseholdStore(kind: .inMemory)
+        let item = ShoppingItem(name: "Leeks", aisle: .fresh, origin: .plan)
+        try store.addToShopping([item])
+        let id = try #require(store.shopping.first?.id)
+        try store.setBought(id, true)
+        try store.clearBought()
+        #expect(store.shopping.filter(\.isActive).isEmpty)
+        #expect(store.shopping.filter(\.isBought).isEmpty)
     }
 }

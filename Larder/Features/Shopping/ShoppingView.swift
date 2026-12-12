@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The shared shopping list: what this week's plan needs that the pantry doesn't have,
-/// plus anything typed in. Grouped by aisle. Ticked items go into the pantry.
+/// plus anything typed in. Grouped by aisle. Ticked items are bought; "Add to larder" puts them in
+/// the larder, or they can be scanned in (Tommy, 12/12).
 /// "Send to Reminders" keeps a Reminders list in step, both ways.
 /// Unfolded, the aisles split into two columns.
 struct ShoppingView: View {
@@ -14,9 +15,12 @@ struct ShoppingView: View {
     @SceneStorage("shopping.draft") private var draft = ""
     @FocusState private var adding: Bool
     @State private var saveError: String?
+    @State private var scanning = false
 
     private var active: [ShoppingItem] { store.shopping.filter(\.isActive) }
     private var basket: [ShoppingItem] { store.shopping.filter(\.isBought).sorted { ($0.boughtAt ?? .distantPast) > ($1.boughtAt ?? .distantPast) } }
+    /// Bought, not in the larder yet.
+    private var toPutAway: [ShoppingItem] { basket.filter { $0.pantryItemID == nil } }
 
     private var aisles: [(aisle: ShoppingAisle, items: [ShoppingItem])] {
         ShoppingAisle.allCases.compactMap { aisle in
@@ -48,6 +52,7 @@ struct ShoppingView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .tint(.accent)
+        .fullScreenCover(isPresented: $scanning) { ScanSheet() }
         .onQuickAction([.sendToReminders, .addToList]) { action in
             switch action {
             case .sendToReminders: Task { await reminders.sync(store) }
@@ -82,7 +87,7 @@ struct ShoppingView: View {
             ForEach(aisles, id: \.aisle) { group in
                 Section {
                     ForEach(group.items) { item in
-                        ShoppingRow(item: item) { toggle(item) }
+                        ShoppingRow(item: item, toggle: { toggle(item) }, addToLarder: { addToLarder([item]) })
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                 Button("Remove", systemImage: "trash", role: .destructive) {
                                     change { try store.removeFromShopping(item.id) }
@@ -122,11 +127,31 @@ struct ShoppingView: View {
             if showBasket, !basket.isEmpty {
                 Section {
                     ForEach(basket) { item in
-                        ShoppingRow(item: item) { toggle(item) }
+                        ShoppingRow(item: item, toggle: { toggle(item) }, addToLarder: { addToLarder([item]) })
+                    }
+                    if !toPutAway.isEmpty {
+                        AdaptiveStack(spacing: 10) {
+                            Button {
+                                addToLarder(toPutAway)
+                            } label: {
+                                Label(toPutAway.count == 1 ? "Add it to larder" : "Add all \(toPutAway.count) to larder", systemImage: "tray.and.arrow.down")
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .buttonStyle(.styleCOutline)
+                            Button {
+                                scanning = true
+                            } label: {
+                                Label("Scan it in", systemImage: "camera.viewfinder")
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .buttonStyle(.styleCOutline)
+                        }
+                        .font(.dm(.subheadline).weight(.semibold))
+                        .padding(.vertical, 6)
                     }
                 } header: {
                     HStack {
-                        Text("IN THE BASKET · ADDED TO THE PANTRY")
+                        Text("IN THE BASKET")
                             .font(.dm(.caption).weight(.semibold))
                             .foregroundStyle(.muted)
                         Spacer()
@@ -244,7 +269,7 @@ struct ShoppingView: View {
                 ProgressView("Sending to \u{201C}\(reminders.listName)\u{201D}…")
                     .font(.dm(.caption))
             }
-            Text(reminders.lastMessage ?? "Send to Reminders puts this list in \u{201C}\(reminders.listName)\u{201D}. Share that list so you both see it; ticked items go into the larder.")
+            Text(reminders.lastMessage ?? "Send to Reminders puts this list in \u{201C}\(reminders.listName)\u{201D}. Share that list so you both see it; ticked items show here as bought.")
                 .font(.dm(.caption))
                 .foregroundStyle(.muted)
                 .multilineTextAlignment(.center)
@@ -271,6 +296,13 @@ struct ShoppingView: View {
         reminders.setCompleted(item, bought)
     }
 
+    private func addToLarder(_ items: [ShoppingItem]) {
+        let fresh = items.filter { !$0.isBought }
+        Feedback.play(.tick)
+        withLarderAnimation { change { try store.addBoughtToLarder(items.map(\.id)) } }
+        for item in fresh { reminders.setCompleted(item, true) }
+    }
+
     private func refresh() async {
         change { try store.updateShoppingFromPlan() }
         if reminders.isEnabled { await reminders.sync(store) }
@@ -284,9 +316,36 @@ struct ShoppingView: View {
 private struct ShoppingRow: View {
     let item: ShoppingItem
     var toggle: () -> Void
+    var addToLarder: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var inLarder: Bool { item.pantryItemID != nil }
+
     var body: some View {
+        HStack(spacing: 8) {
+            tickButton
+            if inLarder {
+                Label("In larder", systemImage: "checkmark")
+                    .labelStyle(.titleAndIcon)
+                    .font(.dm(.caption).weight(.semibold))
+                    .foregroundStyle(.accenttext)
+                    .accessibilityLabel("In the larder")
+            } else {
+                Button(action: addToLarder) {
+                    Image(systemName: "tray.and.arrow.down")
+                        .font(.dm(.body).weight(.semibold))
+                        .foregroundStyle(.accenttext)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Add \(item.name) to larder")
+                .accessibilityHint("Marks it bought and puts it in the larder")
+            }
+        }
+    }
+
+    private var tickButton: some View {
         Button(action: toggle) {
             HStack(spacing: 12) {
                 ZStack {
@@ -323,7 +382,9 @@ private struct ShoppingRow: View {
         .buttonStyle(.pressable)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(item.isBought ? [.isButton, .isSelected] : .isButton)
-        .accessibilityHint(item.isBought ? "Takes it back out of the larder" : "Ticks it off and adds it to the larder")
+        .accessibilityHint(item.isBought
+                           ? (inLarder ? "Unticks it and takes it back out of the larder" : "Unticks it")
+                           : "Ticks it off as bought. It isn't added to the larder until you add or scan it.")
     }
 }
 

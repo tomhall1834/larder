@@ -58,6 +58,8 @@ import Testing
         try store.setStaple("Olive oil", .out)
         let line = try #require(store.shopping.first)
         try store.setBought(line.id, true)
+        #expect(store.staple(named: "olive oil")?.staple == .out) // bought, not put away yet
+        try store.addBoughtToLarder([line.id])
         #expect(store.staple(named: "olive oil")?.staple == .have)
         #expect(store.pantry.count == 1)
         try store.setBought(line.id, false)

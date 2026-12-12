@@ -82,7 +82,7 @@ final class ShoppingReminders {
     }
 
     /// Pushes the list to Reminders and pulls back anything ticked there.
-    /// Items ticked in Reminders are marked bought, which adds them to the pantry.
+    /// Items ticked in Reminders are marked bought (not added to the larder until added or scanned).
     func sync(_ store: HouseholdStore) async {
         guard !isSyncing else { return }
         if permission == .notAsked { await requestAccess() }
@@ -137,7 +137,7 @@ final class ShoppingReminders {
 
             var parts: [String] = []
             if !made.isEmpty { parts.append("Added \(made.count) to \(calendar.title)") }
-            if !actions.bought.isEmpty { parts.append("\(actions.bought.count) ticked in Reminders went into the larder") }
+            if !actions.bought.isEmpty { parts.append("\(actions.bought.count) ticked in Reminders marked bought") }
             lastMessage = parts.isEmpty ? "\(calendar.title) is up to date" : parts.joined(separator: ". ")
         } catch {
             eventStore.reset()
