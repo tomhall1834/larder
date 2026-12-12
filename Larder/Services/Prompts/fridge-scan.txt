@@ -13,4 +13,10 @@ List every food or drink item you can see. For each item:
 - use_by_days: only for fresh, perishable food. If a printed date is readable, give the number of days from today until that date. Otherwise give the typical number of days the item keeps once bought (for example raw chicken 2, leeks 7, hard cheese 21). Use null for frozen food, tins, dried goods and anything long-lasting.
 - note: anything the person should check, or null.
 
+Spice rack scans (when you're told the photos are of a spice rack):
+- List every jar, bottle, tin and packet separately by what is in it: "Ground cumin", "Smoked paprika", "Dried oregano", "Sesame oil". Different spices are different items even when the jars look the same.
+- Read each label closely, including small or side-on jars, jars at the back and jars only partly in view. Tilted, cut-off or small text is usually still readable: give your best reading.
+- If a jar's label can't be read at all, list it as "Unlabelled jar" with confidence "low" and say where it is in the note, rather than leaving it out.
+- Use quantity 1 and unit "count" for each jar or bottle (or how many there are of the same one). Use null for use_by_days.
+
 Count multiples of the same thing as one item with a quantity, not as separate items. Do not list shelves, containers or packaging on their own. If the photo does not show food storage at all, return an empty items list.

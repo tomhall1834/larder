@@ -33,13 +33,17 @@ final class ScanModel {
     /// Changes on "Start again", so replies for an old scan are ignored.
     private var run = UUID()
 
-    init(location: StorageLocation, service: (any FridgeScanService)? = nil) {
+    /// Scanning the spice rack (Tommy, 12/12): what's found goes in the rack as Have.
+    let rack: Bool
+
+    init(location: StorageLocation, rack: Bool = false, service: (any FridgeScanService)? = nil) {
         self.location = location
-        self.service = service ?? Self.defaultService
+        self.rack = rack
+        self.service = service ?? Self.defaultService(rack: rack)
     }
 
-    static var defaultService: any FridgeScanService {
-        ClaudeFixtures.enabled("-LarderScanFixture") ? FixtureFridgeScanService() : ClaudeFridgeScanService()
+    static func defaultService(rack: Bool) -> any FridgeScanService {
+        ClaudeFixtures.enabled("-LarderScanFixture") ? FixtureFridgeScanService() : ClaudeFridgeScanService(rack: rack)
     }
 
     var unsureCount: Int { items.filter { !$0.isConfident }.count }
@@ -68,7 +72,9 @@ final class ScanModel {
 
     private func read(_ frames: [UIImage]) {
         photos.append(frames[frames.count / 2])
-        let jpegs = frames.compactMap { ScanImage.jpeg(from: $0, maxLongEdge: frames.count > 1 ? ScanImage.frameLongEdge : ScanImage.maxLongEdge) }
+        // Spice jar labels are small, so a rack video's frames go at full size.
+        let edge = frames.count > 1 && !rack ? ScanImage.frameLongEdge : ScanImage.maxLongEdge
+        let jpegs = frames.compactMap { ScanImage.jpeg(from: $0, maxLongEdge: edge) }
         guard jpegs.count == frames.count else {
             failed.append(frames)
             lastError = frames.count > 1 ? "That video couldn't be read. Try another one." : "That photo couldn't be read. Try another one."
@@ -125,7 +131,9 @@ final class ScanModel {
         } else if !failed.isEmpty {
             phase = .failed(lastError ?? FridgeScanError.unreadable.message)
         } else {
-            phase = .failed(photos.count == 1
+            phase = .failed(rack
+                ? "Nothing found. Try again closer, with the labels facing the camera and the light on."
+                : photos.count == 1
                 ? "No food found in that photo. Try again with the door open and the light on."
                 : "No food found in those photos. Try again with the door open and the light on.")
         }
@@ -161,6 +169,13 @@ final class ScanModel {
 
     func remove(_ id: ScannedItem.ID) {
         items.removeAll { $0.id == id }
+    }
+
+    /// The names for the spice rack, without duplicates or unnamed jars.
+    var stapleNames: [String] {
+        var seen = Set<String>()
+        return items.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seen.insert(RecipeMatching.normalised($0)).inserted }
     }
 
     /// Items ready for the pantry, all in the location chosen at the top.

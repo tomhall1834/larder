@@ -110,4 +110,26 @@ import Testing
         #expect(store.staples.map(\.name) == ["Black pepper", "Paprika", "Salt"])
         #expect(store.staples.allSatisfy { $0.staple == .have })
     }
+
+    @Test func aRackScanMovesCupboardSpicesIntoTheRack() throws {
+        let store = HouseholdStore.preview([PantryItem(name: "Ground cumin", location: .cupboard, quantity: 1, unit: .count),
+                                            PantryItem(name: "Cumin seeds", location: .fridge)])
+        try store.addStaples(["Ground cumin", "Smoked paprika", "smoked paprika"])
+        #expect(store.staples.map(\.name) == ["Ground cumin", "Smoked paprika"])
+        #expect(store.pantry.count == 3)
+    }
+
+    @Test func aRackScanListsEachJarOnceByName() {
+        let model = ScanModel(location: .cupboard, rack: true, service: FixtureFridgeScanService(delay: .zero))
+        model.items = [ScannedItem(name: "Paprika", quantity: 1, unit: .count, isConfident: true),
+                       ScannedItem(name: " paprika ", quantity: 1, unit: .count, isConfident: true),
+                       ScannedItem(name: "", quantity: 1, unit: .count, isConfident: false),
+                       ScannedItem(name: "Bay leaves", quantity: 1, unit: .count, isConfident: true)]
+        #expect(model.stapleNames == ["Paprika", "Bay leaves"])
+    }
+
+    @Test func longerVideosGiveMoreFramesUpToSixteen() {
+        #expect(VideoFrames.times(seconds: 12, count: VideoFrames.maxFrames).count == 8)
+        #expect(VideoFrames.times(seconds: 45, count: VideoFrames.maxFrames).count == 16)
+    }
 }

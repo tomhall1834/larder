@@ -8,12 +8,35 @@ struct SpiceRackView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage("spiceRack.asked") private var asked = false
     @State private var picking = false
+    @State private var scanning = false
     @State private var newName = ""
     @State private var actionError: String?
     @FocusState private var adding: Bool
 
     var body: some View {
         List {
+            // Empty: said in the list, not over it, so "Add a staple" can still be tapped (Tommy, 12/12).
+            if store.staples.isEmpty, asked {
+                Section {
+                    VStack(spacing: 6) {
+                        Image(systemName: "takeoutbag.and.cup.and.straw")
+                            .font(.dm(.title2))
+                            .foregroundStyle(.muted)
+                            .accessibilityHidden(true)
+                        Text("Nothing in the spice rack")
+                            .font(.dm(.headline))
+                            .foregroundStyle(.ink)
+                        Text("Add salt, oils, herbs and spices to keep track of them: type one below, scan the rack, or pick from the usual staples.")
+                            .font(.dm(.subheadline))
+                            .foregroundStyle(.muted)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .accessibilityElement(children: .combine)
+                }
+                .listRowBackground(Color.clear)
+            }
             Section {
                 ForEach(store.staples) { item in
                     StapleRow(item: item) { status in set(item.name, status) }
@@ -35,35 +58,30 @@ struct SpiceRackView: View {
                     .foregroundStyle(.muted)
             }
             .listRowBackground(Color.surface)
-            if !store.staples.isEmpty {
-                Section {
-                    Button("Pick from the usual staples…", systemImage: "checklist") { picking = true }
-                        .font(.dm(.body))
-                        .foregroundStyle(.accenttext)
-                }
-                .listRowBackground(Color.surface)
+            Section {
+                Button("Scan the spice rack…", systemImage: "camera.viewfinder") { scanning = true }
+                    .frame(minHeight: 44)
+                Button("Pick from the usual staples…", systemImage: "checklist") { picking = true }
+                    .frame(minHeight: 44)
+            } footer: {
+                Text("A photo of each shelf, or a slow video with the labels facing you.")
+                    .font(.dm(.caption))
+                    .foregroundStyle(.muted)
             }
+            .font(.dm(.body))
+            .foregroundStyle(.accenttext)
+            .listRowBackground(Color.surface)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .clearOfTabBars()
-        .overlay {
-            if store.staples.isEmpty, asked {
-                ContentUnavailableView {
-                    Label("Nothing in the spice rack", systemImage: "takeoutbag.and.cup.and.straw")
-                } description: {
-                    Text("Add salt, oils, herbs and spices to keep track of them.")
-                } actions: {
-                    Button("Pick from the usual staples") { picking = true }
-                        .buttonStyle(.styleCFilled)
-                        .tint(.accent)
-                        .foregroundStyle(Color.onaccent)
-                }
-                .allowsHitTesting(true)
-                .padding(.top, 80)
+        .onAppear { if !asked, store.staples.isEmpty { picking = true } }
+        .fullScreenCover(isPresented: $scanning, onDismiss: { asked = true }) {
+            ScanView { names in
+                try withLarderAnimation { try store.addStaples(names) }
+                Feedback.play(.tick)
             }
         }
-        .onAppear { if !asked, store.staples.isEmpty { picking = true } }
         .sheet(isPresented: $picking, onDismiss: { asked = true }) {
             StaplePicker(have: Set(store.staples.map { RecipeMatching.normalised($0.name) })) { names in
                 save { try store.addStaples(names) }

@@ -628,11 +628,19 @@ final class HouseholdStore {
         _ = try updateShoppingFromPlan(now: now)
     }
 
-    /// The first-time "Which of these do you keep?": each one goes in the rack as Have.
+    /// "Which of these do you keep?" and a spice rack scan: each one goes in the rack as Have.
+    /// One already in the cupboard as food (say, from an earlier cupboard scan) moves into the rack
+    /// rather than being there twice (Tommy, 12/12).
     func addStaples(_ names: [String], now: Date = .now) throws {
         let household = currentHousehold()
         var seen = Set(staples.map { RecipeMatching.normalised($0.name) })
         for name in names where seen.insert(RecipeMatching.normalised(name)).inserted {
+            let key = RecipeMatching.normalised(name)
+            if let food = pantry.first(where: { !$0.isStaple && $0.location == .cupboard && RecipeMatching.normalised($0.name) == key }),
+               let entity = entity(for: food.id) {
+                entity.staple = StapleStatus.have.rawValue
+                continue
+            }
             let entity: PantryItemEntity = insert("PantryItem", in: household)
             entity.apply(PantryItem(name: name, location: .cupboard, source: .manual, addedAt: now, staple: .have))
             entity.household = household

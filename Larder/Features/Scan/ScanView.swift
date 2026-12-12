@@ -16,8 +16,17 @@ struct ScanView: View {
     @State private var editing: ScannedItem?
     @State private var saveError: String?
 
+    /// Where a finished scan goes, for the spice rack (Tommy, 12/12).
+    var addToRack: (([String]) throws -> Void)?
+
     init(location: StorageLocation, service: (any FridgeScanService)? = nil) {
         _model = State(initialValue: ScanModel(location: location, service: service))
+    }
+
+    /// A spice rack scan: everything found goes in the rack as Have.
+    init(rackService service: (any FridgeScanService)? = nil, add: @escaping ([String]) throws -> Void) {
+        _model = State(initialValue: ScanModel(location: .cupboard, rack: true, service: service))
+        addToRack = add
     }
 
     var body: some View {
@@ -102,12 +111,19 @@ struct ScanView: View {
                 }
                 .accessibilityLabel("Close")
                 Spacer(minLength: 0)
-                Picker("Location", selection: $model.location) {
-                    ForEach(StorageLocation.allCases) { Text($0.title).tag($0) }
+                if model.rack {
+                    Text("Spice rack")
+                        .font(.dm(.headline))
+                    Spacer(minLength: 0)
+                    Color.clear.frame(width: 44, height: 44)
+                } else {
+                    Picker("Location", selection: $model.location) {
+                        ForEach(StorageLocation.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 320)
+                    .environment(\.colorScheme, .dark)
                 }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 320)
-                .environment(\.colorScheme, .dark)
             }
             .foregroundStyle(Color.onaccent)
 
@@ -137,9 +153,11 @@ struct ScanView: View {
                     }
                 } else {
                     VStack(spacing: 8) {
-                        Image(systemName: "refrigerator")
+                        Image(systemName: model.rack ? "takeoutbag.and.cup.and.straw" : "refrigerator")
                             .font(.dm(.largeTitle))
-                        Text("Take a photo of each shelf of the \(model.location.title.lowercased()), or of your shopping. They're added up into one list.")
+                        Text(model.rack
+                             ? "Take a photo of each shelf of the rack, close enough to read the jars. They're added up into one list."
+                             : "Take a photo of each shelf of the \(model.location.title.lowercased()), or of your shopping. They're added up into one list.")
                             .font(.dm(.subheadline))
                             .multilineTextAlignment(.center)
                     }
@@ -176,7 +194,7 @@ struct ScanView: View {
     }
 
     private func addVideo(_ url: URL) async {
-        let frames = await VideoFrames.extract(from: url)
+        let frames = await VideoFrames.extract(from: url, longEdge: model.rack ? ScanImage.maxLongEdge : ScanImage.frameLongEdge)
         try? FileManager.default.removeItem(at: url)
         model.addVideo(frames: frames)
     }
@@ -186,7 +204,9 @@ struct ScanView: View {
             Text("Add from a photo")
                 .font(.larderSection)
                 .foregroundStyle(.ink)
-            Text("Take as many photos as you need, or a slow video along each shelf. Claude reads the weights on the labels where it can, lists what it sees and adds it all up; you check the list before anything is added.")
+            Text(model.rack
+                 ? "Take a photo of each shelf, or a slow video along the rack with the labels facing you. Claude reads each jar and lists what it sees; you check the list before anything is added."
+                 : "Take as many photos as you need, or a slow video along each shelf. Claude reads the weights on the labels where it can, lists what it sees and adds it all up; you check the list before anything is added.")
                 .font(.dm(.subheadline))
                 .foregroundStyle(.muted)
             HStack(spacing: 10) {
@@ -243,6 +263,9 @@ struct ScanView: View {
                             .font(.dm(.footnote))
                             .foregroundStyle(.muted)
                     }
+                    if model.rack {
+                        chips(model.items)
+                    } else {
                     ForEach(StorageLocation.allCases.filter(model.locations.contains)) { place in
                         if model.locations.count > 1 {
                             Text(place.title.uppercased())
@@ -251,6 +274,7 @@ struct ScanView: View {
                                 .padding(.top, 4)
                         }
                         chips(model.items.filter { ($0.location ?? model.location) == place })
+                    }
                     }
                     if model.reading > 0 {
                         Label { Text(model.reading == 1 ? "Reading 1 more photo…" : "Reading \(model.reading) more photos…") }
@@ -270,7 +294,7 @@ struct ScanView: View {
                                 .frame(minHeight: 44)
                         }
                     }
-                    if model.locations.count == 1, let only = model.locations.first, only != model.location, model.reading == 0 {
+                    if !model.rack, model.locations.count == 1, let only = model.locations.first, only != model.location, model.reading == 0 {
                         Button("Move all to the \(model.location.title.lowercased())", systemImage: "arrow.right.circle") {
                             model.moveAll(to: model.location)
                         }
@@ -314,13 +338,17 @@ struct ScanView: View {
                 barcodeButton(prominent: false)
                 Button {
                     do {
-                        try store.add(model.pantryItems())
+                        if let addToRack {
+                            try addToRack(model.stapleNames)
+                        } else {
+                            try store.add(model.pantryItems())
+                        }
                         dismiss()
                     } catch {
-                        saveError = "Couldn't add these to the larder. Please try again."
+                        saveError = model.rack ? "Couldn't add these to the spice rack. Please try again." : "Couldn't add these to the larder. Please try again."
                     }
                 } label: {
-                    Text(model.items.isEmpty ? "Nothing to add" : "Add \(model.items.count) to larder")
+                    Text(model.items.isEmpty ? "Nothing to add" : model.rack ? "Add \(model.items.count) to spice rack" : "Add \(model.items.count) to larder")
                         .font(.dm(.body).weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 50)
                 }
@@ -503,6 +531,18 @@ struct CameraPicker: UIViewControllerRepresentable {
 
 #Preview("Scan · dark") {
     ScanView(location: .fridge, service: FixtureFridgeScanService())
+        .environment(HouseholdStore.preview([]))
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Spice rack scan · light") {
+    ScanView(rackService: FixtureFridgeScanService()) { _ in }
+        .environment(HouseholdStore.preview([]))
+        .preferredColorScheme(.light)
+}
+
+#Preview("Spice rack scan · dark") {
+    ScanView(rackService: FixtureFridgeScanService()) { _ in }
         .environment(HouseholdStore.preview([]))
         .preferredColorScheme(.dark)
 }

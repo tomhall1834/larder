@@ -33,13 +33,24 @@ enum FridgeScanError: Error, Equatable {
 /// Real scans: Claude vision with the prompt and schema in Services/Prompts.
 struct ClaudeFridgeScanService: FridgeScanService {
     var client = ClaudeClient()
+    /// A scan of the spice rack (Tommy, 12/12): every jar, bottle and packet, read label by label.
+    var rack = false
 
     func scan(jpeg: Data, location: StorageLocation) async throws(FridgeScanError) -> ScanParseResult {
-        try await read([jpeg], text: "This photo is of my \(location.title.lowercased()). List the food you can see.")
+        try await read([jpeg], text: "This photo is of my \(place(location)). \(ask)")
     }
 
     func scan(frames: [Data], location: StorageLocation) async throws(FridgeScanError) -> ScanParseResult {
-        try await read(frames, text: "These \(frames.count) photos are frames, in order, from one video panning across my \(location.title.lowercased()). The same item often shows in several frames: list each item once. List the food you can see.")
+        try await read(frames, text: "These \(frames.count) photos are frames, in order, from one video panning across my \(place(location)). The same item often shows in several frames: list each item once, but list every different item, even one that shows in only one frame. \(ask)")
+    }
+
+    private func place(_ location: StorageLocation) -> String {
+        rack ? "spice rack (herbs, spices, oils, sauces and other staples)" : location.title.lowercased()
+    }
+
+    private var ask: String {
+        rack ? "This is a spice rack scan: follow the spice rack rules. List every jar, bottle and packet you can see."
+             : "List the food you can see."
     }
 
     private func read(_ images: [Data], text: String) async throws(FridgeScanError) -> ScanParseResult {
