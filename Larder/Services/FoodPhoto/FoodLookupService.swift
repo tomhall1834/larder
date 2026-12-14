@@ -15,9 +15,10 @@ enum FoodLookupParser {
             else { return nil }
             let name = String(rawName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
             guard !name.isEmpty else { return nil }
-            let unit = (food["unit"] as? String) == "ml" ? "ml" : "g"
-            let grams = number(food["portion_g"]).map { min(max($0, 1), FoodLimits.maxGrams) }
             let portion = (food["portion"] as? String).map { String($0.prefix(40)) }.flatMap { $0.isEmpty ? nil : $0 }
+            // Claude sometimes calls a drink grams (Tommy, 14/12), so a drink's name or portion overrides it.
+            let unit = (food["unit"] as? String) == "ml" || isDrink(name: name, portion: portion) ? "ml" : "g"
+            let grams = number(food["portion_g"]).map { min(max($0, 1), FoodLimits.maxGrams) }
             let confidence = (food["confidence"] as? String).flatMap(EstimateConfidence.init(rawValue:)) ?? .low
             let nutrition = FoodLimits.clean(Nutrition(kcal: kcal, protein: number(food["protein_per_100"]) ?? 0,
                                                        carbs: number(food["carbs_per_100"]) ?? 0,
@@ -27,6 +28,16 @@ enum FoodLookupParser {
             return FoodCandidate(name: name, nutrition: nutrition, source: .claude(confidence), amount: .per100(unit: unit),
                                  detail: detail, startQuantity: grams)
         }
+    }
+
+    /// A drink by its name ("Flat white", "Orange juice") or its portion ("1 glass", "330 ml").
+    static func isDrink(name: String, portion: String?) -> Bool {
+        if UsualGroup.guess(name: name, amount: nil, kind: .snack) == .drinks { return true }
+        let words = Set(CoFIDSearch.words(name))
+        if words.contains("milk") && !words.contains("chocolate") { return true }
+        guard let portion = portion?.lowercased() else { return false }
+        if UsualGroup.isLiquidAmount(portion) { return true }
+        return ["glass", "bottle", "pint", "mug", "shot", "carton", "ml"].contains { portion.contains($0) }
     }
 
     private static func number(_ value: Any?) -> Double? {

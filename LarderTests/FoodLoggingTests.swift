@@ -106,7 +106,8 @@ struct BarcodeNutritionTests {
         let candidate = try OpenFoodFacts.candidate(from: data("""
         {"status":1,"product":{"product_name":"Oat milk","nutriments":{"energy-kj_100g":"184","proteins_100g":"1,0"}}}
         """))
-        #expect(candidate.amount == .per100(unit: "g"))
+        // A drink, so per 100 ml (Tommy, 14/12).
+        #expect(candidate.amount == .per100(unit: "ml"))
         #expect(candidate.nutrition.roundedKcal == 44)
         #expect(candidate.nutrition.protein == 1)
     }

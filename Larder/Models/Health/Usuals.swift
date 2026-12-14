@@ -12,6 +12,66 @@ enum UsualKind: String, CaseIterable, Identifiable, Sendable {
     static func saving(for meal: Meal) -> UsualKind { meal == .snack ? .snack : .meal }
 }
 
+/// Where a usual sits on Log food's list (Tommy, 14/12: the list got long). Worked out from the name
+/// and amount unless the person picked one. Meals and combos sit under Meals.
+enum UsualGroup: String, CaseIterable, Identifiable, Sendable {
+    case drinks, fruit, snacks, misc, meals
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .drinks: "Drinks"
+        case .fruit: "Fruit"
+        case .snacks: "Snacks"
+        case .misc: "Misc"
+        case .meals: "Meals"
+        }
+    }
+
+    /// What a snack-sized usual is, from its name and amount ("330 ml" is a drink).
+    static func guess(name: String, amount: String?, kind: UsualKind) -> UsualGroup {
+        let words = Set(CoFIDSearch.words(name))
+        let text = UsualBook.key(name)
+        func has(_ list: [String]) -> Bool {
+            list.contains { term in
+                if term.contains(" ") { return text.contains(term) }
+                let plurals = [term, term + "s", term + "es"] + (term.hasSuffix("y") ? [term.dropLast() + "ies"] : [])
+                return plurals.contains { words.contains($0) }
+            }
+        }
+        if (has(drinkWords) && !has(notDrinkWords)) || Self.isLiquidAmount(amount) { return .drinks }
+        if kind == .combo || (kind == .meal && !has(fruitWords) && !has(snackWords)) { return .meals }
+        if has(fruitWords) { return .fruit }
+        if has(miscWords) { return .misc }
+        return .snacks
+    }
+
+    static func isLiquidAmount(_ amount: String?) -> Bool {
+        guard let amount = amount?.lowercased() else { return false }
+        return amount.range(of: #"\d\s*(ml|l|litres?|liters?|cl)\b"#, options: .regularExpression) != nil
+    }
+
+    static let drinkWords = ["coffee", "latte", "cappuccino", "flat white", "americano", "espresso", "mocha", "tea",
+                             "juice", "smoothie", "milkshake", "shake", "water", "cola", "coke", "pepsi", "lemonade",
+                             "squash", "beer", "lager", "ale", "cider", "wine", "prosecco", "gin", "vodka", "whisky",
+                             "rum", "drink", "kombucha", "hot chocolate", "oat milk", "pint", "can of", "red bull",
+                             "monster", "lucozade", "energy drink", "fanta", "sprite", "tonic", "soda"]
+    /// Foods named after a drink: "Tea cake", "Rum and raisin ice cream", "Coffee walnut cake".
+    static let notDrinkWords = ["cake", "teacake", "biscuit", "ice cream", "bread", "bun", "cookie", "loaf", "sponge",
+                                "fudge", "truffle", "pudding", "trifle", "gateau", "tiramisu", "chocolate bar"]
+    static let fruitWords = ["apple", "banana", "orange", "satsuma", "clementine", "tangerine", "pear", "grape",
+                             "berry", "blueberry", "strawberry", "raspberry", "blackberry", "melon", "watermelon",
+                             "pineapple", "mango", "kiwi", "peach", "nectarine", "plum", "cherry", "apricot", "fruit",
+                             "fig", "date", "raisin", "sultana", "lychee", "papaya", "pomegranate", "grapefruit"]
+    static let snackWords = ["bar", "crisp", "chocolate", "biscuit", "cookie", "nut", "almond", "cashew", "peanut",
+                             "popcorn", "cracker", "rice cake", "yoghurt", "yogurt", "cake", "muffin", "flapjack",
+                             "pretzel", "sweet", "jelly", "gum", "brownie", "doughnut", "donut", "snack", "kitkat",
+                             "twix", "mars", "snickers", "hula hoops", "pringles", "oatcake", "seed", "trail mix"]
+    static let miscWords = ["sauce", "butter", "oil", "sugar", "honey", "ketchup", "mayo", "mayonnaise", "dressing",
+                            "jam", "spread", "syrup", "whey", "protein powder", "creatine", "vitamin", "supplement",
+                            "milk", "cream", "gravy", "stock", "salt", "pepper", "relish", "chutney", "hummus", "dip"]
+}
+
 /// One thing inside a combo, e.g. "Flat white" in "Weekday breakfast".
 struct UsualPart: Codable, Equatable, Sendable {
     var name: String
@@ -50,6 +110,8 @@ final class Usual {
     var partsJSON: String?
     /// For usuals saved from a photo estimate: "low", "medium" or "high" (guardrails, rule 5).
     var confidence: String?
+    /// The group the person picked on Log food's list; nil means worked out from the name (Tommy, 14/12).
+    var groupRaw: String?
 
     init(name: String, kind: UsualKind, nutrition: Nutrition, detail: String = "", amount: String? = nil, now: Date = .now) {
         createdAt = now
@@ -66,6 +128,11 @@ final class Usual {
     }
 
     var nutrition: Nutrition { Nutrition(kcal: Double(kcal), protein: proteinG, carbs: carbsG, fat: fatG) }
+
+    /// The picked group, else the one its name suggests.
+    var group: UsualGroup {
+        groupRaw.flatMap(UsualGroup.init(rawValue:)) ?? UsualGroup.guess(name: name, amount: amount, kind: kind)
+    }
 
     var parts: [UsualPart] {
         get {
@@ -142,6 +209,15 @@ enum UsualBook {
     /// The one-tap chips on Log food.
     static func chips(_ usuals: [Usual], limit: Int = chipLimit) -> [Usual] {
         Array(byUse(usuals).prefix(limit))
+    }
+
+    /// Log food's list in groups, each by use (Tommy, 14/12). For a snack, drinks, fruit, snacks and
+    /// misc come first and meals last; for a meal, meals first. Empty groups are left out.
+    static func shelves(_ usuals: [Usual], for meal: Meal) -> [(group: UsualGroup, usuals: [Usual])] {
+        let order: [UsualGroup] = meal == .snack ? [.drinks, .fruit, .snacks, .misc, .meals]
+                                                 : [.meals, .drinks, .fruit, .snacks, .misc]
+        let sorted = byUse(usuals)
+        return order.map { group in (group, sorted.filter { $0.group == group }) }.filter { !$0.usuals.isEmpty }
     }
 
     /// Combos, then meals, then snacks, each by use. Empty groups are left out.
@@ -295,6 +371,8 @@ struct UsualDraft: Equatable {
     var parts: [UsualPart] = []
     /// Kept from a photo estimate, and shown in the form (guardrails, rule 5).
     var confidence: String?
+    /// nil: worked out from the name.
+    var group: UsualGroup?
 
     init() {}
 
@@ -308,6 +386,7 @@ struct UsualDraft: Equatable {
         detail = usual.detail
         parts = usual.parts
         confidence = usual.confidence
+        group = usual.groupRaw.flatMap(UsualGroup.init(rawValue:))
     }
 
     var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -338,6 +417,7 @@ struct UsualDraft: Equatable {
     func apply(to usual: Usual) {
         usual.name = String(trimmedName.prefix(80))
         usual.kind = kind
+        usual.groupRaw = group?.rawValue
         usual.set(nutrition)
         if kind == .combo {
             usual.parts = parts

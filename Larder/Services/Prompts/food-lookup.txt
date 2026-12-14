@@ -4,7 +4,7 @@ Return up to 3 foods, most likely first. For each:
 - name: a short, everyday UK name, e.g. "Sourdough bread", "Sourdough bread, wholemeal". British spellings.
 - portion: a typical single portion in words, e.g. "1 slice", "1 medium bowl", "1 can".
 - portion_g: the weight (or millilitres for drinks) of that portion.
-- unit: "g" for foods, "ml" for drinks.
+- unit: "g" for foods, "ml" for anything drunk: coffee and tea drinks, milk, juice, smoothies, shakes, soft and energy drinks, beer, wine and spirits. A drink is always "ml", never "g".
 - kcal_per_100, protein_per_100, carbs_per_100, fat_per_100: per 100 g (or 100 ml), from typical UK products or recipes.
 - confidence: "high" for a plain, well-known food with steady values (bread, fruit, a standard drink), "medium" when recipes or brands vary, "low" when you are unsure what they mean.
 

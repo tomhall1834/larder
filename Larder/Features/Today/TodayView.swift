@@ -516,7 +516,10 @@ private struct TodayDayView: View {
                     if let goal {
                         let target = CalorieTarget.today(goal.todayGoal, activeKcal: activeKcal)
                         let energy = EnergyBalance(goal: goal.todayGoal, target: target, eaten: eaten)
-                        EnergyBalanceView.summary(energy, isToday: isToday)
+                        // The chart first (Tommy, 14/12), then the numbers behind it.
+                        EnergyDayChart(day: EnergyDay(date: day, balance: energy, logged: !logged.isEmpty, isToday: isToday))
+                            .padding(16)
+                            .styleCCard(padding: 0)
                         EnergyBalanceView(balance: energy, day: day, isToday: isToday)
                             .padding(16)
                             .styleCCard(padding: 0)

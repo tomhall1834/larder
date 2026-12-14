@@ -28,6 +28,8 @@ struct LogFoodView: View {
     @State private var larderChanges: [PantryChange] = []
     /// The usual tapped, while asking how many.
     @State private var askingCount: Usual?
+    /// Usual groups folded away on this sheet; all open to start.
+    @State private var collapsedShelves: Set<UsualGroup> = []
     @Query private var usuals: [Usual]
     @FocusState private var focus: Field?
 
@@ -150,9 +152,9 @@ struct LogFoodView: View {
 
     @ViewBuilder
     private var usualChips: some View {
-        // Every usual, most used first (Tommy, 08/12: four wasn't enough).
-        let chips = UsualBook.chips(usuals, limit: .max)
-        if !chips.isEmpty {
+        // Every usual, in groups (Tommy, 14/12: the list got long), each most used first.
+        let shelves = UsualBook.shelves(usuals, for: meal)
+        if !shelves.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 AdaptiveStack(alignment: .firstTextBaseline, spacing: 0) {
                     Text("YOUR USUALS")
@@ -165,13 +167,28 @@ struct LogFoodView: View {
                         .foregroundStyle(.accenttext)
                         .frame(minHeight: 44)
                 }
-                // One per line at accessibility sizes, where chips become full-width cards.
-                let layout = typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(FlowLayout(spacing: 8))
-                layout {
-                    ForEach(chips) { usual in
-                        UsualChip(usual: usual) { askingCount = usual }
+                ForEach(shelves, id: \.group) { shelf in
+                    DisclosureGroup(isExpanded: Binding(
+                        get: { !collapsedShelves.contains(shelf.group) },
+                        set: { open in
+                            if open { collapsedShelves.remove(shelf.group) } else { collapsedShelves.insert(shelf.group) }
+                        })) {
+                        // One per line at accessibility sizes, where chips become full-width cards.
+                        let layout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(FlowLayout(spacing: 8))
+                        layout {
+                            ForEach(shelf.usuals) { usual in
+                                UsualChip(usual: usual) { askingCount = usual }
+                            }
+                        }
+                        .padding(.top, 6)
+                    } label: {
+                        Text("\(shelf.group.title) · \(shelf.usuals.count)")
+                            .font(.dm(.subheadline).weight(.semibold))
+                            .foregroundStyle(.ink)
+                            .frame(minHeight: 36)
                     }
+                    .tint(.muted)
                 }
             }
         }

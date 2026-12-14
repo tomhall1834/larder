@@ -33,6 +33,14 @@ struct UsualEditorView: View {
                     }
                     .pickerStyle(.segmented)
                     .listRowBackground(Color.surface)
+                    if draft.kind != .combo {
+                        // Where it sits on Log food's list (Tommy, 14/12).
+                        Picker("Group", selection: $draft.group) {
+                            Text("Automatic (\(UsualGroup.guess(name: draft.name, amount: usual?.amount, kind: draft.kind).title))")
+                                .tag(UsualGroup?.none)
+                            ForEach(UsualGroup.allCases) { Text($0.title).tag(UsualGroup?.some($0)) }
+                        }
+                    }
                 }
                 .listRowBackground(Color.surface)
 

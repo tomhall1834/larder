@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Today's balance beside the ring (Tommy, 07/12): out (resting for the day plus active so far),
-/// in (eaten), how far under against the aim, and "If I eat X today, burn Y".
+/// The numbers under the energy chart (Tommy, 07/12 and 14/12): out (resting for the day plus active
+/// so far), in (eaten), and "If I eat X today, burn Y".
 struct EnergyBalanceView: View {
     let balance: EnergyBalance
     let day: Date
@@ -11,24 +11,6 @@ struct EnergyBalanceView: View {
     @State private var eat: Int?
 
     private var planned: Int { eat ?? balance.suggestedEat }
-
-    /// Beside the ring: the heading and how far under or over.
-    static func summary(_ balance: EnergyBalance, isToday: Bool = true) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(isToday ? "TODAY'S BALANCE" : "THE DAY'S BALANCE")
-                .font(.dm(.caption).weight(.semibold))
-                .foregroundStyle(.muted)
-            Text(balance.balanceText)
-                .font(.dm(.headline))
-                .foregroundStyle(balance.isOnTrack ? Color.accenttext : Color.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            if balance.kgPerWeek > 0 {
-                Text("For \(balance.kgPerWeek.formatted()) kg a week")
-                    .font(.dm(.caption))
-                    .foregroundStyle(.muted)
-            }
-        }
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

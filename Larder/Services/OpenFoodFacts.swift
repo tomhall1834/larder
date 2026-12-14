@@ -27,7 +27,7 @@ struct OpenFoodFacts: Sendable {
     /// Open Food Facts asks every app to identify itself. Deliberately no personal contact details.
     static let userAgent = "Stockfit/0.1 (iOS; personal use)"
     static let fields = "code,product_name,product_name_en,generic_name,brands,quantity,product_quantity,product_quantity_unit"
-    static let nutritionFields = "code,product_name,product_name_en,generic_name,brands,serving_size,serving_quantity,nutriments"
+    static let nutritionFields = "code,product_name,product_name_en,generic_name,brands,serving_size,serving_quantity,nutriments,quantity,nutrition_data_per"
 
     var session: URLSession = .shared
     private static let log = Logger(subsystem: "com.tommyhall.Larder", category: "OpenFoodFacts")
@@ -264,7 +264,12 @@ extension OpenFoodFacts {
             return FoodCandidate(name: displayName, nutrition: perServing, source: source, amount: .portion, detail: detail)
         }
         guard let per100 = nutrition("100g") else { throw .noNutrition }
-        let detail = [brand, "per 100 g"].compactMap(\.self).joined(separator: " · ")
-        return FoodCandidate(name: displayName, nutrition: per100, source: source, amount: .per100(unit: "g"), detail: detail)
+        // A drink's label is per 100 ml (Tommy, 14/12): Open Food Facts keeps it under "100g" anyway.
+        let quantity = product["quantity"] as? String
+        let perML = (product["nutrition_data_per"] as? String) == "100ml" || UsualGroup.isLiquidAmount(quantity)
+            || FoodLookupParser.isDrink(name: displayName, portion: nil)
+        let unit = perML ? "ml" : "g"
+        let detail = [brand, "per 100 \(unit)"].compactMap(\.self).joined(separator: " · ")
+        return FoodCandidate(name: displayName, nutrition: per100, source: source, amount: .per100(unit: unit), detail: detail)
     }
 }
