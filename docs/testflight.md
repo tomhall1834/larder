@@ -4,6 +4,18 @@ The paid account exists (14/12): the team (`U4N588NNG4`) and `LARDER_CLOUDKIT: "
 
 Larder is for personal use (see `README.md`), so use **internal testing only**. No external testers, no public link and no App Store release.
 
+## Uploading a build (Tommy, in Xcode's Organizer)
+
+The command line can't upload: it has no App Store Connect sign-in (decision 65). Xcode's Organizer uses Tommy's own sign-in, so he uploads.
+
+1. **Archive** (the agent does this): `xcodebuild -scheme Larder -configuration Release -destination 'generic/platform=iOS' -archivePath build/Archive/Larder.xcarchive -allowProvisioningUpdates archive`, then `open build/Archive/Larder.xcarchive`, which adds it to the Organizer. Bump `CURRENT_PROJECT_VERSION` in `project.yml` first: every upload needs a higher build number.
+2. In Xcode: **Window → Organizer → Archives**, pick **Larder**, the newest archive (Stockfit 1.0, the build number in the Version column).
+3. **Distribute App** → **TestFlight Internal Only** → **Distribute**.
+4. If Xcode asks you to sign in to App Store Connect, sign in with your Apple Account.
+5. Signing is automatic. If it asks to create a distribution certificate or profiles, let it.
+6. Export compliance: there's no question, because `ITSAppUsesNonExemptEncryption` is NO (HTTPS only).
+7. Done: Xcode says "App uploaded". In App Store Connect → Stockfit → TestFlight the build shows **Processing** for 5 to 20 minutes, then it's ready. Internal testers in a group get it automatically; the TestFlight app on the phone installs it, and the Watch app comes with it.
+
 ## Before the first upload (once)
 
 - [ ] **Developer account:** join the Apple Developer Program (paid), and note the Team ID (10 characters) under developer.apple.com → Account → Membership details.
