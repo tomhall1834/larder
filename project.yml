@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    DEVELOPMENT_TEAM: "" # set your Apple Team ID here (then run `xcodegen generate`)
+    DEVELOPMENT_TEAM: U4N588NNG4 # Thomas Hall, paid Individual team (Tommy, 14/12)
     TARGETED_DEVICE_FAMILY: "1" # iPhone only (including iPhone Duo)
     # Version people see, and a build number that only goes up (tools/set-build-number.sh).
     # The Watch app and its complications must match the iPhone app, so all targets share these.
@@ -19,7 +19,7 @@ settings:
     # this device and the app is signed to run locally (no developer team
     # needed). YES = CloudKit sync and household sharing, iCloud + push
     # entitlements, automatic signing with DEVELOPMENT_TEAM.
-    LARDER_CLOUDKIT: "NO"
+    LARDER_CLOUDKIT: "YES" # on with the paid team, Development environment (Design order 14/12)
 
 settingGroups:
   signing: # target-level, so it overrides XcodeGen's iOS signing preset

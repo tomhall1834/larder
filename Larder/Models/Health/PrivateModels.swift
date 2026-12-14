@@ -1,3 +1,4 @@
+import OSLog
 import Foundation
 import SwiftData
 
@@ -113,6 +114,24 @@ enum PrivateStore {
     static let cloudKitContainerID = "iCloud.com.tommyhall.Larder.Private"
     static let schema = Schema([GoalRecord.self, FoodLogEntry.self, Usual.self, FitnessPlanRecord.self, SessionMark.self, SessionChange.self, SavedExercise.self, ExtraSession.self, WaterEntry.self])
 
+    /// Where the store lives, pinned (14/12). SwiftData's default moves into the App Group's folder
+    /// once the app has an App Group, which the paid team added: the food logs, goals and weight
+    /// already in the app's own folder would then look gone. So the app's own folder is used
+    /// whenever a store is there; a store only in the App Group's folder (an older simulator build)
+    /// is kept where it is.
+    static var storeURL: URL {
+        let support = URL.applicationSupportDirectory
+        let own = support.appending(path: "Private.store")
+        if FileManager.default.fileExists(atPath: own.path(percentEncoded: false)) { return own }
+        if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.tommyhall.Larder")?
+            .appending(path: "Library/Application Support/Private.store"),
+           FileManager.default.fileExists(atPath: group.path(percentEncoded: false)) {
+            return group
+        }
+        try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        return own
+    }
+
     @MainActor
     static func makeContainer(inMemory: Bool = false) -> ModelContainer {
         #if CLOUDKIT
@@ -120,11 +139,14 @@ enum PrivateStore {
         #else
         let cloudKit: ModelConfiguration.CloudKitDatabase = .none
         #endif
-        let configuration = ModelConfiguration("Private", schema: schema, isStoredInMemoryOnly: inMemory,
-                                               cloudKitDatabase: cloudKit)
+        let configuration = inMemory
+            ? ModelConfiguration("Private", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: cloudKit)
+            : ModelConfiguration("Private", schema: schema, url: storeURL, cloudKitDatabase: cloudKit)
         do {
             return try ModelContainer(for: schema, configurations: configuration)
         } catch {
+            Logger(subsystem: "com.tommyhall.Larder", category: "PrivateStore")
+                .error("Private store failed to open: \(error.localizedDescription, privacy: .public)")
             // Fall back to memory so the app still opens; nothing private is lost from disk.
             let memory = ModelConfiguration("Private", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
             // swiftlint:disable:next force_try
