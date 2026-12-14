@@ -301,9 +301,17 @@ final class HouseholdStore {
             added.append(copy)
             count += 1
         }
-        try setBook(added: Array(added.suffix(RecipeBook.maxAdded)), removed: bookRemoved.subtracting(recipes.map { RecipeMatching.normalised($0.title) }))
+        try setBook(added: RecipeBook.trimmed(added), removed: bookRemoved.subtracting(recipes.map { RecipeMatching.normalised($0.title) }))
         return count
     }
+
+    /// The bookmark on a recipe (Tommy, 14/12): saved to the shared book, or unsaved.
+    func toggleSaved(_ recipe: Recipe) throws {
+        try setBook(added: RecipeBook.trimmed(RecipeBook.toggleSaved(recipe, added: bookAdded)),
+                    removed: bookRemoved.subtracting([RecipeMatching.normalised(recipe.title)]))
+    }
+
+    func isSaved(_ title: String) -> Bool { RecipeBook.isSaved(title, added: bookAdded) }
 
     /// "Not for us": out of the book for both of you. `restore` puts it back.
     func removeFromBook(_ title: String) throws {

@@ -85,6 +85,8 @@ struct Recipe: Identifiable, Hashable, Codable, Sendable {
     var fatG: Double? = nil
     /// Ingredients left out of this meal (Tommy, 10/12), to put back.
     var leftOut: [Ingredient]? = nil
+    /// Saved to the recipe book with the bookmark (Tommy, 14/12). Only set on the book's own copies.
+    var saved: Bool? = nil
 
     /// One serving's calories and macros, for the food log. Nil without a calorie estimate.
     var nutritionPerServing: Nutrition? {

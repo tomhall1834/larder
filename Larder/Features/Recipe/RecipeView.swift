@@ -89,6 +89,18 @@ struct RecipeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .keepsScreenAwake(awake)
         .toolbar {
+            // Save to the shared recipe book (Tommy, 14/12).
+            ToolbarItem(placement: .primaryAction) {
+                let saved = store.isSaved(recipe.title)
+                Button {
+                    withLarderAnimation { try? store.toggleSaved(recipe) }
+                    Feedback.play(.success)
+                } label: {
+                    Label(saved ? "Saved" : "Save", systemImage: saved ? "bookmark.fill" : "bookmark")
+                }
+                .accessibilityLabel(saved ? "Saved in the recipe book" : "Save to the recipe book")
+                .accessibilityHint(saved ? "Takes it out of Saved" : "Keeps it in the recipe book for both of you")
+            }
             if let entry {
                 ToolbarItem(placement: .primaryAction) {
                     // Swap, or take it out of the plan (Tommy, 09/12).

@@ -246,6 +246,7 @@ struct RootView: View {
     static func larderMode(for name: String) -> LarderMode? {
         switch name {
         case "shop": .shopping
+        case "recipes", "book": .recipes
         case "larder", "pantry": .larder
         default: nil
         }
@@ -257,7 +258,7 @@ struct RootView: View {
         case "plan": "week"
         case "train": "fitness"
         case "kitchen": "today"
-        case "pantry", "shop": "larder"
+        case "pantry", "shop", "recipes", "book": "larder"
         default: tabs.contains(name) ? name : "today"
         }
     }
@@ -309,14 +310,14 @@ private struct RealWidth: ViewModifier {
 }
 
 extension EnvironmentValues {
-    /// Switches the root tab ("week", "larder", "today", "fitness", "settings"; "shop" opens the
-    /// Larder tab's shopping list), e.g. "Build shopping list" on the Week tab.
+    /// Switches the root tab ("week", "larder", "today", "fitness", "settings"; "shop" and "recipes"
+    /// open the Larder tab's shopping list and recipe book), e.g. "Build shopping list" on the Week tab.
     @Entry var openTab: @MainActor (String) -> Void = { _ in }
 }
 
 /// The Larder tab (LARD-135): the larder, or the shopping list, under one switch.
 enum LarderMode: String {
-    case larder, shopping
+    case larder, shopping, recipes
 }
 
 struct LarderTab: View {
@@ -335,24 +336,32 @@ struct LarderTab: View {
     var body: some View {
         VStack(spacing: 0) {
             StyleCSwitch(options: [(LarderMode.larder, "Larder"),
-                                   (LarderMode.shopping, toBuy > 0 ? "Shopping list · \(toBuy)" : "Shopping list")],
+                                   (LarderMode.shopping, toBuy > 0 ? "Shopping · \(toBuy)" : "Shopping"),
+                                   (LarderMode.recipes, "Recipes")],
                          selection: Binding(get: { current }, set: { mode = $0.rawValue }))
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .background(Color.bg)
-            // The list slides the way the switch moves: Larder from the left, Shopping from the right.
+            // The list slides the way the switch moves: Larder from the left, Recipes from the right.
             ZStack {
                 switch current {
                 case .larder: NavigationStack { PantryView() }.transition(slide(from: .leading))
                 case .shopping: ShoppingView().transition(slide(from: .trailing))
+                case .recipes: NavigationStack { RecipeBookView(embedded: true) }.transition(slide(from: .trailing))
                 }
             }
             .frame(maxHeight: .infinity)
             .clipped()
         }
         .background(Color.bg)
-        .titleBand("Larder", subtitle: current == .larder
-            ? "\(food) thing\(food == 1 ? "" : "s") in"
-            : "Shopping list · \(toBuy) to buy")
+        .titleBand("Larder", subtitle: subtitle)
+    }
+
+    private var subtitle: String {
+        switch current {
+        case .larder: "\(food) thing\(food == 1 ? "" : "s") in"
+        case .shopping: "Shopping list · \(toBuy) to buy"
+        case .recipes: "Recipe book · \(store.recipeBook.count) recipes"
+        }
     }
 }

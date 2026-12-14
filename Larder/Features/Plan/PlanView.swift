@@ -80,7 +80,6 @@ struct PlanView: View {
                 switch screen {
                 case .ideas: IdeasView()
                 case .progress: ProgressScreen()
-                case .book: RecipeBookView()
                 }
             }
         }
@@ -243,7 +242,7 @@ struct PlanView: View {
         VStack(spacing: 8) {
             shoppingButton
             HStack(spacing: 8) {
-                Button { screen = .book } label: {
+                Button { openTab("recipes") } label: {
                     Label("Recipe book", systemImage: "book")
                         .font(.dm(.subheadline).weight(.semibold))
                         .foregroundStyle(.ink)
@@ -447,5 +446,5 @@ private struct DefrostLabelStyle: LabelStyle {
 
 /// Screens pushed from the Week tab's header.
 enum WeekScreen: Hashable {
-    case ideas, progress, book
+    case ideas, progress
 }
