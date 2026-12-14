@@ -23,12 +23,13 @@ struct LarderApp: App {
     init() {
         StyleC.applyBarAppearance()
         CloudKitSchemaSetup.runIfAsked()
-        privateStore = PrivateStore.makeContainer()
+        privateStore = PrivateStore.makeContainer(inMemory: UITestMode.on)
         PrivateStore.tidy(privateStore)
         PrivateStore.seedUsualsIfAsked(in: privateStore)
         PrivateStore.seedTrainingIfAsked(in: privateStore)
         ClaudeSpendLedger.seedIfAsked()
-        let household = HouseholdStore()
+        // UI tests (`-LarderUITest`, DEBUG) run on sample data in memory, never the real stores.
+        let household = UITestMode.on ? HouseholdStore.preview(withPlan: true, withBatches: true) : HouseholdStore()
         let health = HealthModel()
         _household = State(initialValue: household)
         _health = State(initialValue: health)
@@ -52,6 +53,17 @@ struct LarderApp: App {
                 .modelContainer(privateStore)
                 .task { watchLink.start(container: privateStore) }
         }
+    }
+}
+
+/// `-LarderUITest` (DEBUG only): sample household data and a private store in memory.
+enum UITestMode {
+    static var on: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-LarderUITest")
+        #else
+        false
+        #endif
     }
 }
 
@@ -126,6 +138,9 @@ struct RootView: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barsHeight = $0 }
             .ignoresSafeArea(.keyboard)
+            // The UI tests check every screen's last row scrolls clear of these (Tommy, 14/12).
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("tabBars")
         }
         .environment(\.horizontalSizeClass, .compact)
         .tint(.accent)

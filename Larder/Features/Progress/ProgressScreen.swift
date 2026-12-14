@@ -54,6 +54,7 @@ struct ProgressScreen: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
         }
+        .clearOfTabBars()
         .background(Color.bg)
         .navigationTitle("Progress")
         .toolbarTitleDisplayMode(.inlineLarge)

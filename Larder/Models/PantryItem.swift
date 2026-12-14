@@ -85,6 +85,10 @@ struct PantryItem: Identifiable, Hashable, Codable, Sendable {
 
     var isStaple: Bool { staple != nil }
 
+    /// Leftovers or a batch portion: a meal already cooked. Its ingredients were used when it was
+    /// cooked, so it's eaten as a meal and never counts as an ingredient for a recipe (Tommy, 14/12).
+    var isCookedMeal: Bool { source == .batch || unit == .portion }
+
     /// "6", "900 g", "2 packs", "1.5 l".
     var quantityText: String {
         let number = quantity.formatted(.number.precision(.fractionLength(0...2)))

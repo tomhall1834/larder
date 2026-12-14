@@ -279,8 +279,10 @@ struct DefrostReminderTests {
         calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now))!
     }
 
+    /// A homemade meal is eaten in portions: a cooked meal only stands in for a "portion" ingredient.
     func line(_ names: [String], on offset: Int) -> String? {
-        RecipeMatching.defrostLine(names.map { Ingredient(name: $0, quantity: 1) }, in: [salmon, chilli, peas, leeks],
+        let ingredients = names.map { Ingredient(name: $0, quantity: 1, unit: $0.contains("chilli") ? "portion" : "count") }
+        return RecipeMatching.defrostLine(ingredients, in: [salmon, chilli, peas, leeks],
                                    cookingOn: day(offset), now: now, calendar: calendar)
     }
 

@@ -156,15 +156,23 @@ enum RecipeMatching {
     }
 
     static func match(_ ingredient: Ingredient, in pantry: [PantryItem]) -> PantryItem? {
-        if let id = ingredient.pantryID, let item = pantry.first(where: { $0.id == id }), item.staple != .out { return item }
+        if let id = ingredient.pantryID, let item = pantry.first(where: { $0.id == id }), item.staple != .out,
+           canUse(item, for: ingredient) { return item }
         return candidates(ingredient, in: pantry).first
+    }
+
+    /// A cooked meal (leftovers, a batch portion) can only be a "portion" ingredient, as in a meal
+    /// eaten from the freezer; its own ingredients were used when it was cooked.
+    static func canUse(_ item: PantryItem, for ingredient: Ingredient) -> Bool {
+        !item.isCookedMeal || ingredient.unit == PantryUnit.portion.rawValue
     }
 
     /// Every pantry item this ingredient could be, to use first at the front.
     static func candidates(_ ingredient: Ingredient, in pantry: [PantryItem]) -> [PantryItem] {
         let key = normalised(ingredient.name)
         // A staple marked Out isn't in the kitchen (LARD-140).
-        let pantry = pantry.filter { $0.staple != .out }
+        // Leftovers and batch portions only stand in for a meal eaten from them (Tommy, 14/12).
+        let pantry = pantry.filter { $0.staple != .out && canUse($0, for: ingredient) }
         let byName = key.isEmpty ? [] : pantry.filter { item in
             let name = normalised(item.name)
             return !name.isEmpty && (name == key || containsWord(name, key) || containsWord(key, name))

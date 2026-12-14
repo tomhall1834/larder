@@ -95,7 +95,7 @@ enum RecipeBook {
     /// soonest use-by, then the fewest things to buy.
     static func suggested(_ book: [Recipe], pantry: [PantryItem], meal: MealType? = nil, limit: Int = 5,
                           now: Date = .now, calendar: Calendar = .current) -> [Suggestion] {
-        let food = pantry.filter { !$0.isStaple }
+        let food = pantry.filter { !$0.isStaple && !$0.isCookedMeal }
         let scored: [(Suggestion, Double)] = book.compactMap { recipe in
             if let meal, !recipe.meals.contains(meal) { return nil }
             let items: [PantryItem]

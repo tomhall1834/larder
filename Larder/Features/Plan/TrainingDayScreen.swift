@@ -161,6 +161,7 @@ private struct TrainingDayList: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .clearOfTabBars()
         .background(Color.bg)
         .navigationTitle(date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
         .navigationBarTitleDisplayMode(.inline)

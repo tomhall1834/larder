@@ -24,6 +24,7 @@ struct IdeasView: View {
     var embedded = false
 
     @Environment(HouseholdStore.self) private var store
+    @Environment(\.tabBarsHeight) private var barsHeight
     @Environment(IdeasModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -49,6 +50,8 @@ struct IdeasView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
+                // Pushed over a tab, the last card scrolls clear of the bars (Tommy, 14/12).
+                .padding(.bottom, barsHeight)
             }
             // Asking puts the keyboard away and scrolls to the answers (Tommy, 09/12).
             .onChange(of: model.asked) { _, asked in

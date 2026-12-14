@@ -128,4 +128,41 @@ import Testing
         let book = [recipe("Chicken rice", ["Chicken thighs", "Rice", "Olive oil"])]
         #expect(RecipeBook.suggested(book, pantry: pantry, now: now, calendar: calendar).isEmpty)
     }
+
+    // MARK: Leftovers aren't ingredients (Tommy, 14/12)
+
+    @Test func leftoversDontMatchAnIngredient() {
+        let soup = PantryItem(name: "Leek & potato soup", location: .fridge, quantity: 2, unit: .portion, useBy: day(1))
+        let batch = PantryItem(name: "Chicken curry", location: .freezer, quantity: 4, unit: .portion, source: .batch)
+        let leeks = Ingredient(name: "Leeks", quantity: 2, unit: "count")
+        let chicken = Ingredient(name: "Chicken", quantity: 400, unit: "g")
+        #expect(RecipeMatching.match(leeks, in: [soup, batch]) == nil)
+        #expect(RecipeMatching.match(chicken, in: [soup, batch]) == nil)
+        // Even when Claude pointed at it.
+        var pointed = leeks
+        pointed.pantryID = soup.id
+        #expect(RecipeMatching.match(pointed, in: [soup]) == nil)
+        // A meal eaten from the freezer still finds its portions.
+        let portion = Ingredient(name: "Chicken curry", quantity: 2, unit: "portion")
+        #expect(RecipeMatching.match(portion, in: [batch])?.id == batch.id)
+    }
+
+    @Test func leftoversDontMakeASuggestion() {
+        let pantry = [
+            PantryItem(name: "Leek & potato soup", location: .fridge, quantity: 2, unit: .portion, useBy: day(1)),
+            PantryItem(name: "Leeks", location: .fridge, quantity: 3, useBy: day(4)),
+        ]
+        let pie = recipe("Chicken and leek pie", ["Chicken thighs", "Leeks", "Potatoes"])
+        #expect(RecipeBook.suggested([pie], pantry: pantry, now: now, calendar: calendar).isEmpty)
+    }
+
+    @Test func claudeIsNotSentLeftoversAsIngredients() {
+        let pantry = [
+            PantryItem(name: "Leek & potato soup", location: .fridge, quantity: 2, unit: .portion),
+            PantryItem(name: "Leeks", location: .fridge, quantity: 3),
+        ]
+        let text = IdeasPrompt.pantryList(pantry, now: now, calendar: calendar).text
+        #expect(text.contains("Leeks"))
+        #expect(!text.contains("soup"))
+    }
 }

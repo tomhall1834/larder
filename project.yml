@@ -36,6 +36,8 @@ targets:
   Larder:
     type: application
     platform: iOS
+    scheme:
+      testTargets: [LarderTests] # UI tests have their own scheme: they're slower
     sources: [Larder, Shared, LiveActivities]
     dependencies:
       - target: LarderWatch
@@ -114,6 +116,17 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: Larder
+  LarderUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [LarderUITests]
+    settings:
+      groups: [signing]
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Larder
+    dependencies:
+      - target: Larder
   LarderWatch:
     type: application
     platform: watchOS
@@ -165,3 +178,13 @@ targets:
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
         CODE_SIGN_ENTITLEMENTS: LarderWatchWidgets/LarderWatchWidgets.entitlements
         "CODE_SIGN_IDENTITY[sdk=watchos*]": $(LARDER_SIGN_IDENTITY_$(LARDER_CLOUDKIT))
+
+schemes:
+  # Every screen's last row scrolls clear of the quick actions and tab bar (Tommy, 14/12).
+  LarderUITests:
+    build:
+      targets:
+        Larder: all
+        LarderUITests: [test]
+    test:
+      targets: [LarderUITests]

@@ -67,15 +67,16 @@ struct RecipeBookView: View {
     private var content: some View {
         if sizeClass == .regular, showsSuggestions {
             HStack(spacing: 0) {
-                List { suggestedSection }
+                List { suggestedSection }.clearOfTabBars()
                 Rectangle().fill(Color.line).frame(width: StyleC.border)
-                List { browseSections }
+                List { browseSections }.clearOfTabBars()
             }
         } else {
             List {
                 if showsSuggestions { suggestedSection }
                 browseSections
             }
+            .clearOfTabBars()
         }
     }
 
