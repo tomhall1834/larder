@@ -22,6 +22,7 @@ struct LarderApp: App {
 
     init() {
         StyleC.applyBarAppearance()
+        CloudKitSchemaSetup.runIfAsked()
         privateStore = PrivateStore.makeContainer()
         PrivateStore.tidy(privateStore)
         PrivateStore.seedUsualsIfAsked(in: privateStore)

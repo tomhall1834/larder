@@ -492,3 +492,9 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 - `LARDER_CLOUDKIT` is `YES`. Automatic signing (`xcodebuild -allowProvisioningUpdates`) registered the App IDs, the App Group `group.com.tommyhall.Larder` and both iCloud containers. Debug builds use the CloudKit Development environment (`aps-environment` development).
 - The store files stay where they were, so data already on the phone is kept and uploads on first launch.
 - Still to ask Tommy before doing: the App Store Connect record, uploads, TestFlight testers, deploying the schema to Production, StoreKit, and any bundle id rename.
+
+## 65. TestFlight and the Production schema (Tommy's OK in chat, 14/12)
+- Tommy said yes to the App Store Connect record, TestFlight uploads with himself as an internal tester, and deploying the CloudKit schema to Production. The record "Stockfit" (bundle id com.tommyhall.Larder, SKU larder, English (U.K.)) was created on 14/12.
+- The Development schema fills in only as records sync, so on 14/12 `CD_Household` lacked `bookAddedJSON` and `bookRemoved`, and the private container may lack types nobody has used. Deploying that would leave those fields unable to sync in Production, where types and fields can't be created on the fly.
+- So before deploying: a Debug build on a phone signed in to iCloud is launched with `-InitCloudKitSchema` (`CloudKitSchemaSetup`). It runs `initializeCloudKitSchema` for the household model and for the SwiftData private model (via `NSManagedObjectModel.makeManagedObjectModel(for:)`) on throwaway store files, never the real stores. Then Deploy Schema Changes in the CloudKit Console, for both containers.
+- TestFlight builds use Production, so sync in them only works after that deploy. Uploading needs Xcode's App Store Connect sign-in, which Tommy does himself.

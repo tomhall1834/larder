@@ -112,7 +112,8 @@ final class FoodLogEntry {
 /// the Core Data household store (docs/decisions.md, section 4).
 enum PrivateStore {
     static let cloudKitContainerID = "iCloud.com.tommyhall.Larder.Private"
-    static let schema = Schema([GoalRecord.self, FoodLogEntry.self, Usual.self, FitnessPlanRecord.self, SessionMark.self, SessionChange.self, SavedExercise.self, ExtraSession.self, WaterEntry.self])
+    static let modelTypes: [any PersistentModel.Type] = [GoalRecord.self, FoodLogEntry.self, Usual.self, FitnessPlanRecord.self, SessionMark.self, SessionChange.self, SavedExercise.self, ExtraSession.self, WaterEntry.self]
+    static let schema = Schema(modelTypes)
 
     /// Where the store lives, pinned (14/12). SwiftData's default moves into the App Group's folder
     /// once the app has an App Group, which the paid team added: the food logs, goals and weight
