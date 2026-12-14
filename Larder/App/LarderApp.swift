@@ -70,6 +70,7 @@ struct RootView: View {
     @Environment(QuickActions.self) private var quickActions
     @Environment(\.modelContext) private var privateContext
     @Environment(HealthModel.self) private var health
+    @Environment(TodayNavigation.self) private var todayNavigation
     @Environment(\.scenePhase) private var scenePhase
     private let notifications = LarderNotifications.shared
     @AppStorage(Welcome.doneKey) private var welcomeDone = false
@@ -120,7 +121,7 @@ struct RootView: View {
                         .background(Color.bg.ignoresSafeArea(edges: sizeClass == .regular ? [.horizontal, .bottom] : .horizontal))
                 }
                 // Folded: the bottom tabs. Unfolded, the rail takes their place.
-                if sizeClass != .regular { StyleCTabBar(selection: $tab) }
+                if sizeClass != .regular { StyleCTabBar(selection: barSelection) }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barsHeight = $0 }
             .ignoresSafeArea(.keyboard)
@@ -128,6 +129,14 @@ struct RootView: View {
         .environment(\.horizontalSizeClass, .compact)
         .tint(.accent)
         .font(.dm(.body))
+    }
+
+    /// The tab bar and rail: tapping Today always comes back to today, from a past day too (Tommy, 14/12).
+    private var barSelection: Binding<String> {
+        Binding(get: { tab }, set: { new in
+            if new == "today" { todayNavigation.show(daysBack: 0) }
+            tab = new
+        })
     }
 
     var body: some View {
@@ -150,7 +159,7 @@ struct RootView: View {
             if showsRail {
                 HStack(spacing: 0) {
                     if railEdge == .trailing { Spacer(minLength: 0) }
-                    StyleCSideRail(selection: $tab, edge: railEdge, width: railWidth)
+                    StyleCSideRail(selection: barSelection, edge: railEdge, width: railWidth)
                         .padding(.bottom, safeInsets.bottom)
                     if railEdge == .leading { Spacer(minLength: 0) }
                 }

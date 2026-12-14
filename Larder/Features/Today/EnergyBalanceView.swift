@@ -5,15 +5,17 @@ import SwiftUI
 struct EnergyBalanceView: View {
     let balance: EnergyBalance
     let day: Date
+    /// A past day (Tommy, 14/12) shows what happened, without the "If I eat" helper.
+    var isToday = true
 
     @State private var eat: Int?
 
     private var planned: Int { eat ?? balance.suggestedEat }
 
     /// Beside the ring: the heading and how far under or over.
-    static func summary(_ balance: EnergyBalance) -> some View {
+    static func summary(_ balance: EnergyBalance, isToday: Bool = true) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("TODAY'S BALANCE")
+            Text(isToday ? "TODAY'S BALANCE" : "THE DAY'S BALANCE")
                 .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
             Text(balance.balanceText)
@@ -31,13 +33,19 @@ struct EnergyBalanceView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 3) {
-                row("Out", balance.activeKcal == nil ? "A usual day (no Watch data yet)" : "Resting (whole day)",
+                row("Out", balance.activeKcal == nil ? (isToday ? "A usual day (no Watch data yet)" : "A usual day (no Watch data)") : "Resting (whole day)",
                     balance.restingKcal.formatted())
-                row(nil, "Active so far (Watch)", balance.activeKcal.map { "+\($0.formatted())" } ?? "–")
+                row(nil, isToday ? "Active so far (Watch)" : "Active (Watch)", balance.activeKcal.map { "+\($0.formatted())" } ?? "–")
                 Divider().overlay(Color.linesoft).gridCellColumns(3)
                 row(nil, "Burned", balance.burnedKcal.formatted(), bold: true)
                 row("In", "Eaten", balance.eatenKcal.formatted(), bold: true)
             }
+            if isToday { ifIEat }
+        }
+        .onChange(of: day) { eat = nil }
+    }
+
+    private var ifIEat: some View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text("If I eat")
@@ -62,8 +70,6 @@ struct EnergyBalanceView: View {
             }
             .padding(10)
             .background(Color.bg, in: .rect(cornerRadius: StyleC.radius))
-        }
-        .onChange(of: day) { eat = nil }
     }
 
     private func row(_ group: String?, _ label: String, _ value: String, bold: Bool = false) -> some View {

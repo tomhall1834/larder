@@ -173,7 +173,15 @@ private struct TodayDayView: View {
     private var target: TodayTarget? {
         goal.map { CalorieTarget.today($0.todayGoal, activeKcal: activeKcal) }
     }
-    private var activeKcal: Double? { isToday ? health.snapshot.todayActiveKcal : nil }
+    /// Today from the Watch so far; a past day from Health's total for that day (Tommy, 14/12).
+    private var activeKcal: Double? {
+        if isToday { return health.snapshot.todayActiveKcal }
+        return health.snapshot.dailyActive.first { Calendar.current.isDate($0.date, inSameDayAs: day) }?.value
+    }
+    /// The day's workouts from Health, for the Exercise tile.
+    private var dayWorkouts: [WorkoutRecord] {
+        health.snapshot.workouts.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }
+    }
     private var eaten: Int { logged.reduce(0) { $0 + $1.kcal } }
 
     var body: some View {
@@ -361,7 +369,7 @@ private struct TodayDayView: View {
         if let goal {
             let target = CalorieTarget.today(goal.todayGoal, activeKcal: activeKcal)
             let balance = DayBalance(target: target.kcal, eaten: eaten)
-            Button { if isToday { showingBalance = true } } label: {
+            Button { showingBalance = true } label: {
                 AdaptiveStack(spacing: 16) {
                     ZStack {
                         Circle().stroke(Color.accenttint, lineWidth: 11)
@@ -388,15 +396,14 @@ private struct TodayDayView: View {
                     .accessibilityLabel(balance.spokenLabel)
                     VStack(alignment: .leading, spacing: 8) {
                         macroRows
-                        if isToday {
-                            Text("Tap for today's balance")
-                                .font(.dm(.caption).weight(.bold))
-                                .foregroundStyle(.accenttext)
-                        } else {
+                        if !isToday {
                             Text("\(eaten.formatted()) kcal logged of \(target.kcal.formatted())")
                                 .font(.dm(.caption))
                                 .foregroundStyle(.muted)
                         }
+                        Text(isToday ? "Tap for today's balance" : "Tap for the day's balance")
+                            .font(.dm(.caption).weight(.bold))
+                            .foregroundStyle(.accenttext)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -405,8 +412,7 @@ private struct TodayDayView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.pressable)
-            .allowsHitTesting(isToday)
-            .accessibilityHint(isToday ? "Shows what you've burned and eaten today" : "")
+            .accessibilityHint(isToday ? "Shows what you've burned and eaten today" : "Shows what you burned and ate that day")
         } else {
             Button { openTab("settings"); quickActions.send(.editGoal) } label: {
                 VStack(alignment: .leading, spacing: 6) {
@@ -435,17 +441,26 @@ private struct TodayDayView: View {
     private var tiles: some View {
         AdaptiveStack(spacing: 10) {
             tile("Active (Watch)",
-                 value: health.snapshot.todayActiveKcal.map { "\(Int($0.rounded()).formatted()) kcal" } ?? "–",
-                 detail: GoalText.activeTileDetail(target))
+                 value: activeKcal.map { "\(Int($0.rounded()).formatted()) kcal" } ?? "–",
+                 detail: isToday ? GoalText.activeTileDetail(target) : "That day, from Apple Health")
             // Opens the day's training, where each Health workout opens its breakdown (LARD-113).
             Button { exerciseDate = day } label: {
-                tile("Exercise",
-                     value: health.snapshot.todayWorkout.map { "\($0.minutes) min" } ?? "–",
-                     detail: health.snapshot.todayWorkout?.name ?? "No workouts yet")
+                Group {
+                if isToday {
+                    tile("Exercise",
+                         value: health.snapshot.todayWorkout.map { "\($0.minutes) min" } ?? "–",
+                         detail: health.snapshot.todayWorkout?.name ?? "No workouts yet")
+                } else {
+                    let minutes = dayWorkouts.reduce(0) { $0 + $1.minutes }
+                    tile("Exercise",
+                         value: dayWorkouts.isEmpty ? "–" : "\(minutes) min",
+                         detail: dayWorkouts.first?.name ?? (dayWorkouts.isEmpty ? "No workouts" : "Workout"))
+                }
+                }
                     .contentShape(.rect)
             }
             .buttonStyle(.pressable)
-            .accessibilityHint("Shows today's training")
+            .accessibilityHint(isToday ? "Shows today's training" : "Shows that day's training")
         }
         .overlay {
             if health.status == .notAsked {
@@ -499,10 +514,10 @@ private struct TodayDayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if let goal {
-                        let target = CalorieTarget.today(goal.todayGoal, activeKcal: health.snapshot.todayActiveKcal)
+                        let target = CalorieTarget.today(goal.todayGoal, activeKcal: activeKcal)
                         let energy = EnergyBalance(goal: goal.todayGoal, target: target, eaten: eaten)
-                        EnergyBalanceView.summary(energy)
-                        EnergyBalanceView(balance: energy, day: day)
+                        EnergyBalanceView.summary(energy, isToday: isToday)
+                        EnergyBalanceView(balance: energy, day: day, isToday: isToday)
                             .padding(16)
                             .styleCCard(padding: 0)
                     }
@@ -511,7 +526,7 @@ private struct TodayDayView: View {
                 .padding(20)
             }
             .background(Color.bg)
-            .navigationTitle("Today's balance")
+            .navigationTitle(isToday ? "Today's balance" : "\(FoodLogDay.title(for: day, today: today))'s balance")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .pinnedConfirm) { Button("Done") { showingBalance = false } }
