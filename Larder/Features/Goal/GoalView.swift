@@ -104,10 +104,6 @@ struct GoalView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { focus = nil }
-                }
             }
             .safeAreaInset(edge: .bottom) { saveBar.dynamicTypeSize(...DynamicTypeSize.accessibility1) }
         }
@@ -326,16 +322,18 @@ struct GoalView: View {
     }
 
     private var saveBar: some View {
-        Button(action: save) {
-            Text("Save goal")
+        // While typing it hides the keyboard instead: the keyboard's own toolbar Done was cut off
+        // by the sheet's edge on the folded Duo (Tommy, 15/12).
+        Button { if focus != nil { focus = nil } else { save() } } label: {
+            Text(focus != nil ? "Done" : "Save goal")
                 .font(.dm(.body).weight(.semibold))
                 .foregroundStyle(Color.onaccent)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(plan == nil ? Color.linestrong : Color.accent, in: .rect(cornerRadius: StyleC.radius))
+                .background(plan == nil && focus == nil ? Color.linestrong : Color.accent, in: .rect(cornerRadius: StyleC.radius))
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)
-        .disabled(plan == nil)
+        .disabled(plan == nil && focus == nil)
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
         .background(Color.bg)

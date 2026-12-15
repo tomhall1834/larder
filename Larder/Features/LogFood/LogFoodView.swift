@@ -105,10 +105,6 @@ struct LogFoodView: View {
                     }
                     .accessibilityLabel("Change meal, now \(meal.title)")
                 }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { focus = nil }
-                }
             }
             .safeAreaInset(edge: .bottom) { logBar }
         }
@@ -743,7 +739,11 @@ struct LogFoodView: View {
         let items = model.items
         let finished = items.isEmpty
         let enabled = finished || model.draft.map(\.isLoggable) != false
-        return Button { if finished { done() } else { log() } } label: {
+        // While typing it hides the keyboard instead: the keyboard's own toolbar Done was cut off
+        // by the sheet's edge on the folded Duo (Tommy, 15/12).
+        return Button {
+            if finished && focus != nil { focus = nil } else if finished { done() } else { log() }
+        } label: {
             Text(finished ? "Done"
                  : !enabled ? "Log"
                  : items.count > 1 ? "Log \(items.count) things · \(model.totalKcal.formatted()) kcal"

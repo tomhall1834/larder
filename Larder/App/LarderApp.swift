@@ -129,12 +129,12 @@ struct RootView: View {
                     // Unfolded, the bar spans the content column, lined up with the cards, and its
                     // background runs to the bottom edge, as there's no tab bar under it.
                     QuickActionBar(actions: actions) { quickActions.send($0) }
-                        .frame(maxWidth: sizeClass == .regular ? .infinity : 640)
+                        .frame(maxWidth: showsRail ? .infinity : 640)
                         .frame(maxWidth: .infinity)
-                        .background(Color.bg.ignoresSafeArea(edges: sizeClass == .regular ? [.horizontal, .bottom] : .horizontal))
+                        .background(Color.bg.ignoresSafeArea(edges: showsRail ? [.horizontal, .bottom] : .horizontal))
                 }
-                // Folded: the bottom tabs. Unfolded, the rail takes their place.
-                if sizeClass != .regular { StyleCTabBar(selection: barSelection) }
+                // No vertical bar and compact: the bottom tabs. Otherwise the rail takes their place.
+                if !showsRail { StyleCTabBar(selection: barSelection) }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barsHeight = $0 }
             .ignoresSafeArea(.keyboard)
@@ -230,7 +230,9 @@ struct RootView: View {
         }
     }
 
-    private var showsRail: Bool { sizeClass == .regular }
+    /// The rail goes in the system's vertical bar wherever there is one (the Duo open and closed,
+    /// HIG), and in regular width; the bottom bar only on a compact screen without one (Tommy, 15/12).
+    private var showsRail: Bool { sizeClass == .regular || verticalBarEdge != .none }
     private var railEdge: HorizontalEdge { verticalBarEdge.railEdge }
     /// The system column on the rail's edge, from the safe area.
     private var railColumn: CGFloat { railEdge == .leading ? safeInsets.leading : safeInsets.trailing }
