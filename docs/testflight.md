@@ -1,6 +1,6 @@
 # TestFlight checklist
 
-The paid account exists (14/12): the team (`U4N588NNG4`) and `LARDER_CLOUDKIT: "YES"` are set in `project.yml`, and signing registered the bundle IDs, the App Group and both iCloud containers (decisions §64). App Store Connect, TestFlight and the Production schema deploy are still to do. Work through it from top to bottom.
+The paid account exists (14/12): the team (`U4N588NNG4`) and `LARDER_CLOUDKIT: "YES"` are set in `project.yml`, and signing registered the bundle IDs, the App Group and both iCloud containers (decisions §64). App Store Connect, TestFlight and the Production schema deploy were done on 15/12: build 135, internal group "Household", both containers deployed. Work through it from top to bottom.
 
 Larder is for personal use (see `README.md`), so use **internal testing only**. No external testers, no public link and no App Store release.
 
