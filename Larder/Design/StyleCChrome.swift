@@ -333,7 +333,7 @@ private struct NavyStatusArea: ViewModifier {
 /// The five tabs down the side when the Duo is unfolded (LARD-145). Apple puts the vertical bar on
 /// the trailing edge (HIG "Designing for iPhone Duo"), under the status bar and camera, so the rail
 /// sits in that column on whichever edge the system reports, navy like the title band so the light
-/// status bar stays readable. Week, Larder, Today and Fitness from the top, Settings at the bottom.
+/// status bar stays readable. All five tabs in one group from the top, Settings last (Tommy, 15/12).
 /// Folded, `StyleCTabBar` is used instead.
 struct StyleCSideRail: View {
     @Binding var selection: String
@@ -344,16 +344,12 @@ struct StyleCSideRail: View {
     /// How far the camera reaches down the column, from its reserved region (iOS 27.1+).
     @State private var reservedTop: CGFloat = 0
 
-    private var top: [StyleCTabBar.Item] { StyleCTabBar.items.filter { $0.id != "settings" } }
-    private var bottom: [StyleCTabBar.Item] { StyleCTabBar.items.filter { $0.id == "settings" } }
-
     var body: some View {
         VStack(spacing: 6) {
-            ForEach(top) { item in
+            ForEach(StyleCTabBar.items) { item in
                 if item.id == "today" { today(item) } else { tab(item) }
             }
-            Spacer(minLength: 12)
-            ForEach(bottom) { tab($0) }
+            Spacer(minLength: 0)
         }
         .padding(.top, reservedTop + 12)
         .padding(.bottom, 12)

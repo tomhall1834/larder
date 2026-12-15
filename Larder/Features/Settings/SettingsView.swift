@@ -103,6 +103,13 @@ struct SettingsView: View {
                     .onSubmit(model.saveKey)
                     .frame(minHeight: 44)
 
+                // The system paste button: no "allow paste" prompt, and the key isn't shown.
+                PasteButton(payloadType: String.self) { strings in
+                    Task { @MainActor in model.paste(strings) }
+                }
+                .tint(.accent)
+                .frame(minHeight: 44)
+
                 Button("Save key", action: model.saveKey)
                     .disabled(!model.draftLooksValid)
                     .frame(minHeight: 44)
@@ -121,6 +128,15 @@ struct SettingsView: View {
                 }
                 .frame(minHeight: 44)
 
+                Button("Copy key") { Task { await model.copyKey() } }
+                    .frame(minHeight: 44)
+
+                if let notice = model.copyNotice {
+                    Text(notice)
+                        .font(.dm(.footnote))
+                        .foregroundStyle(.muted)
+                }
+
                 Button("Replace key") {
                     model.isEditingKey = true
                     keyFieldFocused = true
@@ -129,11 +145,11 @@ struct SettingsView: View {
 
                 Button("Remove key", role: .destructive) { confirmingRemove = true }
                     .frame(minHeight: 44)
-                    .confirmationDialog("Remove the Claude API key from this phone?",
+                    .confirmationDialog("Remove the Claude API key from your devices?",
                                         isPresented: $confirmingRemove, titleVisibility: .visible) {
                         Button("Remove key", role: .destructive, action: model.removeKey)
                     } message: {
-                        Text("Scans and meal ideas won't work until you add a key again.")
+                        Text("It goes from this phone and your other devices signed in to your Apple ID. Scans and meal ideas won't work until you add a key again.")
                     }
             }
 
@@ -149,7 +165,7 @@ struct SettingsView: View {
                 Text("That doesn't look like a Claude API key. Keys start with “sk-ant-”.")
                     .foregroundStyle(.dangertext)
             } else {
-                Text("Used for fridge scans, meal photos and recipe ideas. Stored only in this phone's Keychain.")
+                Text("Used for fridge scans, meal photos and recipe ideas. Kept in your iCloud Keychain, so it's on your other devices signed in to your Apple ID too. To give it to someone else, copy it and share it from the Passwords app.")
                     .foregroundStyle(.muted)
             }
         }

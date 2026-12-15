@@ -194,6 +194,8 @@ struct RootView: View {
         // Keeps the shopping list in step with the plan and pantry, as the Kitchen tab used to.
         .task(id: store.plan.map(\.id) + store.pantry.map(\.id)) { _ = try? store.updateShoppingFromPlan() }
         .task { TrainingRecords.ensurePlan(context: privateContext) }
+        // A Claude key saved before it synced moves to iCloud Keychain, so a new phone gets it (Tommy, 15/12).
+        .task { try? ClaudeAPIKey().moveToSyncIfNeeded() }
         .task { checkWelcome() }
         // Notifications (LARD-139): planned again whenever the app comes and goes; Health writes
         // that failed while locked are made on open; a tapped notification opens its tab.
