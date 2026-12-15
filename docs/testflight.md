@@ -6,7 +6,9 @@ Larder is for personal use (see `README.md`), so use **internal testing only**. 
 
 ## Uploading a build (Tommy, in Xcode's Organizer)
 
-The command line can't upload: it has no App Store Connect sign-in (decision 65). Xcode's Organizer uses Tommy's own sign-in, so he uploads.
+The command line can't upload: it has no App Store Connect sign-in (decision 65). Xcode's Organizer uses Tommy's own sign-in. With Tommy's OK in chat the agent can click through the Organizer itself (computer use, Xcode at click tier), as for build 135 on 15/12.
+
+If the upload says "No orientations were specified… iPad multitasking", the app was built for iPad too: the Larder target must set `TARGETED_DEVICE_FAMILY: "1"` itself, because XcodeGen's target default (1,2) beats the project setting.
 
 1. **Archive** (the agent does this): `xcodebuild -scheme Larder -configuration Release -destination 'generic/platform=iOS' -archivePath build/Archive/Larder.xcarchive -allowProvisioningUpdates archive`, then `open build/Archive/Larder.xcarchive`, which adds it to the Organizer. Bump `CURRENT_PROJECT_VERSION` in `project.yml` first: every upload needs a higher build number.
 2. In Xcode: **Window → Organizer → Archives**, pick **Larder**, the newest archive (Stockfit 1.0, the build number in the Version column).
