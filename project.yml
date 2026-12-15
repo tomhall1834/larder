@@ -58,6 +58,8 @@ targets:
         UIStatusBarStyle: UIStatusBarStyleLightContent
         UIAppFonts: [DMSans.ttf, DMSerifDisplay-Regular.ttf] # style C (LARD-135), SIL OFL, licences beside them
         CKSharingSupported: true
+        # Portrait and both landscapes, the iPhone default made explicit; the Duo resizes freely.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSSupportsLiveActivities: true # LARD-146 to LARD-150
         CFBundleURLTypes: # stockfit:// links from Live Activities
           - CFBundleURLName: com.tommyhall.Larder
@@ -81,6 +83,7 @@ targets:
         LARDER_SWIFT_CONDITION_NO: ""
         LARDER_SWIFT_CONDITION_YES: CLOUDKIT
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(LARDER_SWIFT_CONDITION_$(LARDER_CLOUDKIT))
+        TARGETED_DEVICE_FAMILY: "1" # XcodeGen's target default is 1,2, which beat the project setting (build 135 upload failed)
   LarderLiveActivities:
     type: app-extension
     platform: iOS
@@ -100,6 +103,7 @@ targets:
       groups: [signing]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tommyhall.Larder.LiveActivities
+        TARGETED_DEVICE_FAMILY: "1"
         # The widgets read today's plan from the App Group, which needs the paid account (Tommy, 10/12).
         LARDER_WIDGET_ENTITLEMENTS_NO: ""
         LARDER_WIDGET_ENTITLEMENTS_YES: LarderLiveActivities/LarderLiveActivities.entitlements
