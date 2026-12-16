@@ -18,11 +18,45 @@ struct TodayWidgetTests {
 
     private var day: Date { calendar.startOfDay(for: tuesday(9)) }
 
-    private func snapshot(now: Date, logged: [String] = [], eaten: Int = 0, target: Int? = 2000) -> TodaySnapshot {
+    private func snapshot(now: Date, logged: [String] = [], eaten: Int = 0, target: Int? = 2000,
+                          foods: [TodayWidgetFeed.LoggedFood]? = nil) -> TodaySnapshot {
         let plan = [PlanEntry(day: day, slot: .lunch, recipe: Recipe.samples[1]),
                     PlanEntry(day: day, slot: .dinner, recipe: Recipe.samples[0])]
-        return TodayWidgetFeed.make(plan: plan, loggedMeals: logged, eatenKcal: eaten, targetKcal: target,
+        // By default each logged meal is one food, and `eaten` goes on a snack.
+        let foods = foods ?? logged.map { TodayWidgetFeed.LoggedFood(meal: $0, name: "Something", kcal: 0) }
+            + (eaten > 0 ? [TodayWidgetFeed.LoggedFood(meal: "snack", name: "Snack", kcal: eaten)] : [])
+        return TodayWidgetFeed.make(plan: plan, logged: foods, targetKcal: target,
                                     times: DayTimes(), now: now, calendar: calendar)
+    }
+
+    /// Once a meal's logged the widget shows what was eaten, and snacks show too (Tommy, 16/12).
+    @Test func loggedMealsShowWhatWasEaten() {
+        let foods: [TodayWidgetFeed.LoggedFood] = [
+            .init(meal: "breakfast", name: "Toast", kcal: 250), .init(meal: "breakfast", name: "Flat white", kcal: 110),
+            .init(meal: "lunch", name: "Soup", kcal: 300), .init(meal: "snack", name: "Apple", kcal: 80),
+            .init(meal: "snack", name: "Crisps", kcal: 130), .init(meal: "snack", name: "Biscuit", kcal: 90)]
+        let today = snapshot(now: tuesday(15), foods: foods)
+        #expect(today.meals[0].logged)
+        #expect(today.meals[0].shownTitle == "Toast, Flat white")
+        #expect(today.meals[0].shownKcal == 360)
+        // Lunch was planned but something else was eaten.
+        #expect(today.meals[1].title == Recipe.samples[1].title)
+        #expect(today.meals[1].shownTitle == "Soup")
+        #expect(today.meals[1].shownKcal == 300)
+        // Dinner isn't logged yet: the plan.
+        #expect(!today.meals[2].logged)
+        #expect(today.meals[2].shownTitle == Recipe.samples[0].title)
+        #expect(today.meals[2].shownKcal == 650)
+        #expect(today.snacks == "Apple + 2 more")
+        #expect(today.snackKcal == 300)
+        #expect(today.eatenKcal == 960)
+    }
+
+    @Test func oldSnapshotsStillLoad() throws {
+        let json = #"{"day":0,"meals":[{"slot":"lunch","logged":false}],"eatenKcal":0}"#
+        let old = try JSONDecoder().decode(TodaySnapshot.self, from: Data(json.utf8))
+        #expect(old.snacks == nil)
+        #expect(old.meals[0].ate == nil)
     }
 
     @Test func todaysMealsInOrderWithWhatsPlanned() {

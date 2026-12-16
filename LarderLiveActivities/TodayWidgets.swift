@@ -163,7 +163,7 @@ struct TodayPlanView: View {
                     if large { largeRow(meal) } else { compactRow(meal) }
                 }
                 if large {
-                    snackRow
+                    snackRow(snapshot)
                     Spacer(minLength: 0)
                 }
             }
@@ -197,14 +197,15 @@ struct TodayPlanView: View {
                 tick(meal)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(meal.name).font(.caption2.weight(.semibold)).foregroundStyle(Color.muted)
-                    Text(meal.title ?? "Nothing planned").font(.subheadline).foregroundStyle(meal.title == nil ? Color.muted : Color.ink)
+                    Text(meal.shownTitle ?? "Nothing planned").font(.subheadline)
+                        .foregroundStyle(meal.shownTitle == nil ? Color.muted : Color.ink)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                if let kcal = meal.kcal { Text("\(kcal.formatted()) kcal").font(.caption).foregroundStyle(Color.muted) }
+                if let kcal = meal.shownKcal { Text("\(kcal.formatted()) kcal").font(.caption).foregroundStyle(Color.muted) }
             }
         }
-        .accessibilityLabel("\(meal.name): \(meal.title ?? "nothing planned")\(meal.logged ? ", logged" : ""). Log \(meal.slot)")
+        .accessibilityLabel(rowLabel(meal))
     }
 
     private func largeRow(_ meal: TodaySnapshot.Meal) -> some View {
@@ -214,12 +215,14 @@ struct TodayPlanView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text([meal.name, meal.time.map { $0.formatted(date: .omitted, time: .shortened) }].compactMap { $0 }.joined(separator: " · "))
                         .font(.caption2.weight(.semibold)).foregroundStyle(Color.muted)
-                    Text(meal.title ?? "Nothing planned").font(.subheadline.weight(.semibold))
-                        .foregroundStyle(meal.title == nil ? Color.muted : Color.ink).lineLimit(1)
+                    Text(meal.shownTitle ?? "Nothing planned").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(meal.shownTitle == nil ? Color.muted : Color.ink).lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                if let kcal = meal.kcal { Text("\(kcal.formatted()) kcal").font(.caption).foregroundStyle(Color.muted) }
+                if let kcal = meal.shownKcal { Text("\(kcal.formatted()) kcal").font(.caption).foregroundStyle(Color.muted) }
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(rowLabel(meal))
             if !meal.logged {
                 HStack(spacing: 8) {
                     if let id = meal.entryID {
@@ -239,13 +242,29 @@ struct TodayPlanView: View {
         }
     }
 
-    private var snackRow: some View {
+    /// Snacks aren't planned: what's been logged, and a button for another (Tommy, 16/12).
+    private func snackRow(_ snapshot: TodaySnapshot) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: "plus.circle").foregroundStyle(Color.accent).frame(width: 20).accessibilityHidden(true)
-            Text("Snack").font(.subheadline).foregroundStyle(Color.ink)
+            Image(systemName: snapshot.snacks == nil ? "plus.circle" : "checkmark.circle.fill")
+                .foregroundStyle(Color.accent).frame(width: 20).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Snack").font(snapshot.snacks == nil ? .subheadline : .caption2.weight(.semibold))
+                    .foregroundStyle(snapshot.snacks == nil ? Color.ink : Color.muted)
+                if let snacks = snapshot.snacks {
+                    Text([snacks, snapshot.snackKcal.map { "\($0.formatted()) kcal" }].compactMap { $0 }.joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(Color.ink).lineLimit(1)
+                }
+            }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 4)
             logLink("snack", label: "Log snack").font(.caption.weight(.semibold)).frame(width: 110)
         }
+    }
+
+    private func rowLabel(_ meal: TodaySnapshot.Meal) -> String {
+        let what = meal.shownTitle ?? "nothing planned"
+        let kcal = meal.shownKcal.map { ", \($0.formatted()) kcal" } ?? ""
+        return "\(meal.name): \(what)\(kcal)\(meal.logged ? ", logged" : "")"
     }
 
     private func tick(_ meal: TodaySnapshot.Meal) -> some View {
@@ -363,10 +382,11 @@ extension TodaySnapshot {
         let today = Calendar.current.startOfDay(for: .now)
         func at(_ hour: Int) -> Date { today.addingTimeInterval(Double(hour) * 3600) }
         return TodaySnapshot(day: today, meals: [
-            Meal(slot: "breakfast", title: "Banana and peanut butter overnight oats", kcal: 420, time: at(8), entryID: "A", logged: true),
+            Meal(slot: "breakfast", title: "Banana and peanut butter overnight oats", kcal: 420, time: at(8), entryID: "A", logged: true,
+                 ate: "Porridge & banana, Flat white", ateKcal: 490),
             Meal(slot: "lunch", title: "Chicken Caesar salad", kcal: 430, time: at(13), entryID: "B", logged: false),
             Meal(slot: "dinner", title: "Chicken fajitas", kcal: 560, time: at(19), entryID: "C", logged: false),
-        ], targetKcal: 2000, eatenKcal: 640)
+        ], targetKcal: 2000, eatenKcal: 640, snacks: "Apple", snackKcal: 150)
     }
 }
 

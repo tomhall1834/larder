@@ -19,8 +19,14 @@ struct TodaySnapshot: Codable, Equatable, Sendable {
         /// The plan entry, for Ate as planned.
         var entryID: String?
         var logged: Bool
+        /// What was logged for this meal, e.g. "Toast, Flat white" (Tommy, 16/12). Nil when nothing is.
+        var ate: String?
+        var ateKcal: Int?
 
         var id: String { slot }
+        /// What the widget shows: what was eaten once logged, otherwise the plan.
+        var shownTitle: String? { logged ? ate ?? title : title }
+        var shownKcal: Int? { logged && ateKcal != nil ? ateKcal : kcal }
         var name: String { slot.prefix(1).uppercased() + slot.dropFirst() }
     }
 
@@ -30,6 +36,9 @@ struct TodaySnapshot: Codable, Equatable, Sendable {
     /// Nil until a goal is set.
     var targetKcal: Int?
     var eatenKcal: Int
+    /// Today's snacks, as for a meal's `ate` (Tommy, 16/12).
+    var snacks: String?
+    var snackKcal: Int?
 
     static let appGroup = "group.com.tommyhall.Larder"
     static let defaultsKey = "widgets.today"
@@ -62,6 +71,16 @@ struct TodaySnapshot: Codable, Equatable, Sendable {
             guard meal.title != nil, !meal.logged else { return false }
             guard let time = meal.time else { return true }
             return time.addingTimeInterval(3600) > now
+        }
+    }
+
+    /// Names in the order they were logged: "Toast", "Toast, Flat white", "Toast + 2 more".
+    static func summary(_ names: [String]) -> String? {
+        let names = names.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        switch names.count {
+        case 0: return nil
+        case 1, 2: return names.joined(separator: ", ")
+        default: return "\(names[0]) + \(names.count - 1) more"
         }
     }
 
