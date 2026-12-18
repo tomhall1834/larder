@@ -4,19 +4,19 @@ The paid account exists (14/12): the team (`U4N588NNG4`) and `LARDER_CLOUDKIT: "
 
 Larder is for personal use (see `README.md`), so use **internal testing only**. No external testers, no public link and no App Store release.
 
-## Uploading a build (Tommy, in Xcode's Organizer)
+## Uploading a build (shared API key, from 18/12)
 
-The command line can't upload: it has no App Store Connect sign-in (decision 65). Xcode's Organizer uses Tommy's own sign-in. With Tommy's OK in chat the agent can click through the Organizer itself (computer use, Xcode at click tier), as for build 135 on 15/12.
+Uploads go through the shared App Store Connect API team key (Design 18/12). There's no Xcode sign-in and no Organizer clicking. Larder's old key (D9X35WG24Y) is revoked. Read `~/.appstoreconnect/README.md`. Never copy, print, log or commit the `.p8` file; refer to it only by path. **Ask Tommy in chat before every upload.**
 
 If the upload says "No orientations were specified… iPad multitasking", the app was built for iPad too: the Larder target must set `TARGETED_DEVICE_FAMILY: "1"` itself, because XcodeGen's target default (1,2) beats the project setting.
 
-1. **Archive** (the agent does this): `xcodebuild -scheme Larder -configuration Release -destination 'generic/platform=iOS' -archivePath build/Archive/Larder.xcarchive -allowProvisioningUpdates archive`, then `open build/Archive/Larder.xcarchive`, which adds it to the Organizer. Bump `CURRENT_PROJECT_VERSION` in `project.yml` first: every upload needs a higher build number.
-2. In Xcode: **Window → Organizer → Archives**, pick **Larder**, the newest archive (Stockfit 1.0, the build number in the Version column).
-3. **Distribute App** → **TestFlight Internal Only** → **Distribute**.
-4. If Xcode asks you to sign in to App Store Connect, sign in with your Apple Account.
-5. Signing is automatic. If it asks to create a distribution certificate or profiles, let it.
-6. Export compliance: there's no question, because `ITSAppUsesNonExemptEncryption` is NO (HTTPS only).
-7. Done: Xcode says "App uploaded". In App Store Connect → Stockfit → TestFlight the build shows **Processing** for 5 to 20 minutes, then it's ready. Internal testers in a group get it automatically; the TestFlight app on the phone installs it, and the Watch app comes with it.
+1. **Bump** `CURRENT_PROJECT_VERSION` in `project.yml` above the last uploaded build (138 on 17/12), then run `xcodegen`.
+2. **Archive:** `xcodebuild -scheme Larder -configuration Release -destination 'generic/platform=iOS' -archivePath build/Archive/Larder.xcarchive -allowProvisioningUpdates DEVELOPMENT_TEAM=U4N588NNG4 CODE_SIGN_STYLE=Automatic archive`. `LARDER_CLOUDKIT: "YES"` comes from `project.yml`.
+3. **Upload:** `~/.appstoreconnect/upload-testflight.sh build/Archive/Larder.xcarchive`.
+4. Export compliance: there's no question, because `ITSAppUsesNonExemptEncryption` is NO (HTTPS only).
+5. Done: in App Store Connect → Stockfit → TestFlight the build shows **Processing** for 5 to 20 minutes, then it's ready. Internal testers in "Household" get it automatically, and the Watch app comes with it.
+
+Fallback, only if the script fails: open the archive (`open build/Archive/Larder.xcarchive`), then in Xcode go to **Window → Organizer → Archives**, pick the newest Larder archive, and choose **Distribute App → App Store Connect → Distribute** (as for builds 135 to 138).
 
 ## Before the first upload (once)
 
@@ -97,7 +97,7 @@ If the upload says "No orientations were specified… iPad multitasking", the ap
   - the glance and a complication show today's numbers;
   - Start opens the Workout app;
   - "Mark as done" shows up on the iPhone, including when the iPhone app was closed.
-- [ ] Archive and upload: Xcode → Product → Archive (scheme Larder, "Any iOS Device"), then Distribute App → App Store Connect → Upload. The Watch app is included automatically.
+- [ ] Archive and upload as in "Uploading a build" above. The Watch app is included automatically.
 - [ ] Wait for processing (an email arrives), then add the build to the internal group.
 - [ ] Tag the commit: `git tag v1.0-build42 && git push --tags`.
 - [ ] Settings → About shows "1.0 (build N)", so you can tell which build is installed.
