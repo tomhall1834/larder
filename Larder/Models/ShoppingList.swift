@@ -307,3 +307,14 @@ enum ShoppingDiff {
         return changes
     }
 }
+
+/// What a larder change put back on the shopping list (Tommy, 21/12), for the larder's undo bar.
+enum PantryShoppingNote {
+    /// " · Chicken thighs on the shopping list for your plan", or "" when nothing was added.
+    static func text(_ changes: ShoppingChanges) -> String {
+        let names = changes.inserts.map(\.name)
+        guard let first = names.first else { return "" }
+        let what = names.count == 1 ? first : names.count == 2 ? "\(first) and \(names[1])" : "\(first) and \(names.count - 1) more"
+        return " · \(what) on the shopping list for your plan"
+    }
+}

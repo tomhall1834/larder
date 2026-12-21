@@ -35,6 +35,7 @@ struct RecipeView: View {
     @State private var editingIngredients = false
     @State private var changingIngredient: Ingredient.ID?
     @State private var addingIngredient = false
+    @State private var addingToWeek = false
     private let estimator: any IngredientNutritionService = ClaudeIngredientNutritionService.current
 
     init(route: RecipeRoute) {
@@ -46,6 +47,13 @@ struct RecipeView: View {
     private var entry: PlanEntry? { planEntryID.flatMap { id in store.plan.first { $0.id == id } } }
     private var recipe: Recipe { entry?.recipe ?? full ?? route.recipe }
     private var ingredients: [Ingredient] { recipe.ingredients(forServings: servings) }
+    /// The recipe at the servings shown, for planning it.
+    private var plannable: Recipe {
+        var copy = recipe
+        copy.ingredients = ingredients
+        copy.servings = servings
+        return copy
+    }
 
     var body: some View {
         ScrollView {
@@ -130,6 +138,9 @@ struct RecipeView: View {
         // If the background write stopped without a recipe, this page asks for it itself.
         .onChange(of: swapModel.writing.contains(recipe.id)) { _, writing in
             if !writing, recipe.isOutline { Task { await loadFullRecipe() } }
+        }
+        .sheet(isPresented: $addingToWeek) {
+            AddToWeekSheet(recipe: plannable) { text in message = text }
         }
         .sheet(item: $cooking) { item in
             CookedItSheet(changes: item.changes,
@@ -581,6 +592,53 @@ struct RecipeView: View {
         }
     }
 
+    /// Not planned yet (Tommy, 21/12): into this week, and what's missing onto the list.
+    private var addToWeekButton: some View {
+        Button { addingToWeek = true } label: {
+            Label("Add to week", systemImage: "calendar.badge.plus")
+                .font(.dm(.body).weight(.semibold))
+                .lineLimit(1)
+                .foregroundStyle(Color.onaccent)
+                .padding(.horizontal, 10)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(Color.hero, in: .rect(cornerRadius: StyleC.radius))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityHint("Pick a day. What you don't have goes on the shopping list")
+    }
+
+    @ViewBuilder
+    private var missingAndLogButtons: some View {
+        if !RecipeMatching.missing(ingredients, in: store.pantry).isEmpty {
+            Button(action: addMissing) {
+                Text("Add missing")
+                    .font(.dm(.body).weight(.semibold))
+                    .lineLimit(1)
+                    .foregroundStyle(.ink)
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .overlay(RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.ink, lineWidth: 1))
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityHint("Adds what you don't have to the shopping list")
+        }
+        Button {
+            cooking = CookingSheetItem(changes: PantryDeduction.changes(for: ingredients, pantry: store.pantry))
+        } label: {
+            Text("Log it")
+                .font(.dm(.body).weight(.semibold))
+                .lineLimit(1)
+                .foregroundStyle(Color.onaccent)
+                .padding(.horizontal, 10)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(Color.accent, in: .rect(cornerRadius: StyleC.radius))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+    }
+
     private var cookedBar: some View {
         VStack(spacing: 6) {
             if let entry, let cookedAt = entry.cookedAt {
@@ -610,30 +668,16 @@ struct RecipeView: View {
                 }
                 ratingRow
             } else {
-                HStack(spacing: 10) {
-                    if !RecipeMatching.missing(ingredients, in: store.pantry).isEmpty {
-                        Button(action: addMissing) {
-                            Text("Add missing")
-                                .font(.dm(.body).weight(.semibold))
-                                .foregroundStyle(.ink)
-                                .frame(maxWidth: .infinity, minHeight: 50)
-                                .overlay(RoundedRectangle(cornerRadius: StyleC.radius).stroke(Color.ink, lineWidth: 1))
-                                .contentShape(.rect)
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityHint("Adds what you don't have to the shopping list")
+                // One row when it fits; "Add to week" on its own row above when it doesn't (big text).
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        if entry == nil { addToWeekButton }
+                        missingAndLogButtons
                     }
-                    Button {
-                        cooking = CookingSheetItem(changes: PantryDeduction.changes(for: ingredients, pantry: store.pantry))
-                    } label: {
-                        Text("Log it")
-                            .font(.dm(.body).weight(.semibold))
-                            .foregroundStyle(Color.onaccent)
-                            .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(Color.accent, in: .rect(cornerRadius: StyleC.radius))
-                            .contentShape(.rect)
+                    VStack(spacing: 10) {
+                        if entry == nil { addToWeekButton }
+                        HStack(spacing: 10) { missingAndLogButtons }
                     }
-                    .buttonStyle(.pressable)
                 }
                 Text("\"Log it\" takes the ingredients out of your larder")
                     .font(.dm(.caption))

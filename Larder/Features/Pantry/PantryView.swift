@@ -309,9 +309,10 @@ struct PantryView: View {
         change(message, before: items) { try store.delete(items.map(\.id)) }
     }
 
-    private func change(_ message: String, before: [PantryItem], _ action: () throws -> Void) {
+    private func change(_ message: String, before: [PantryItem], _ action: () throws -> ShoppingChanges) {
         do {
-            try action()
+            let shopping = try action()
+            let message = message + PantryShoppingNote.text(shopping)
             let note = PantryUndo(message: message, before: before)
             withAnimation { undo = note }
             Task {

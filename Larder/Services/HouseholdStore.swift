@@ -202,32 +202,48 @@ final class HouseholdStore {
 
     func add(_ item: PantryItem) throws { try add([item]) }
 
-    func update(_ item: PantryItem) throws {
-        guard let entity = entity(for: item.id) else { return }
+    // Changing or removing larder items checks the week's plan again (Tommy, 21/12): anything a planned
+    // meal still needs goes back on the shopping list, and Undo takes it off again. The result says what
+    // changed on the list, so the larder can say so.
+
+    @discardableResult
+    func update(_ item: PantryItem) throws -> ShoppingChanges {
+        guard let entity = entity(for: item.id) else { return ShoppingChanges() }
         entity.apply(item)
         try save()
+        return shoppingAfterLarderChange()
     }
 
-    func delete(_ id: PantryItem.ID) throws {
+    @discardableResult
+    func delete(_ id: PantryItem.ID) throws -> ShoppingChanges {
         try delete([id])
     }
 
     /// Removes several items in one save (multi-select, LARD-71).
-    func delete(_ ids: [PantryItem.ID]) throws {
+    @discardableResult
+    func delete(_ ids: [PantryItem.ID]) throws -> ShoppingChanges {
         let entities = ids.compactMap { entity(for: $0) }
-        guard !entities.isEmpty else { return }
+        guard !entities.isEmpty else { return ShoppingChanges() }
         entities.forEach(context.delete)
         try save()
+        return shoppingAfterLarderChange()
     }
 
     /// Undo: puts items back exactly as they were, updating ones that still exist
     /// and re-adding ones that were removed (same ids).
-    func restore(_ items: [PantryItem]) throws {
+    @discardableResult
+    func restore(_ items: [PantryItem]) throws -> ShoppingChanges {
         var missing: [PantryItem] = []
         for item in items {
             if let entity = entity(for: item.id) { entity.apply(item) } else { missing.append(item) }
         }
         if missing.isEmpty { try save() } else { try add(missing) }
+        return shoppingAfterLarderChange()
+    }
+
+    /// The larder changed itself; a failure here leaves the list as it was, and the next change retries.
+    private func shoppingAfterLarderChange() -> ShoppingChanges {
+        (try? updateShoppingFromPlan()) ?? ShoppingChanges()
     }
 
     private func entity(for id: UUID) -> PantryItemEntity? {
