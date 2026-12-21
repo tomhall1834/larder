@@ -4,7 +4,7 @@ import SwiftUI
 /// plus anything typed in. Grouped by aisle. Ticked items are bought; "Add to larder" puts them in
 /// the larder, or they can be scanned in (Tommy, 12/12).
 /// "Send to Reminders" keeps a Reminders list in step, both ways.
-/// Unfolded, the aisles split into two columns.
+/// Unfolded, it's one list with a fixed panel beside it: the count, adding, and the aisles to jump to.
 struct ShoppingView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(ShoppingReminders.self) private var reminders
@@ -36,12 +36,12 @@ struct ShoppingView: View {
         NavigationStack {
             Group {
                 if sizeClass == .regular {
-                    let split = ColumnSplit.index(aisles.map { $0.items.count + 1 })
-                    HStack(alignment: .top, spacing: 0) {
-                        list(aisles: Array(aisles.prefix(split)), header: true, basket: false)
-                        // Line the second column up with the first one's aisles, below its title.
-                        list(aisles: Array(aisles.dropFirst(split)), header: false, basket: true)
-                            .contentMargins(.top, 64, for: .scrollContent)
+                    // One list, and a panel beside it that doesn't scroll (Tommy, 21/12): the count,
+                    // adding, and the aisles to jump to.
+                    ScrollViewReader { proxy in
+                        list(aisles: aisles, header: false, basket: true)
+                            .padding(.trailing, SidePanelMetrics.width)
+                            .overlay(alignment: .trailing) { SidePanel { sidePanel(proxy) } }
                     }
                 } else {
                     list(aisles: aisles, header: true, basket: true)
@@ -101,6 +101,7 @@ struct ShoppingView: View {
                         .foregroundStyle(.muted)
                 }
                 .listRowBackground(Color.surface)
+                .id(group.aisle.rawValue)
             }
 
             if header, active.isEmpty {
@@ -172,6 +173,77 @@ struct ShoppingView: View {
         .scrollContentBackground(.hidden)
         .clearOfTabBars()
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    /// Unfolded: what's left to buy, adding, and each aisle to jump to. Parts drop out when the window
+    /// is short, so the panel never needs to scroll.
+    private func sidePanel(_ proxy: ScrollViewProxy) -> some View {
+        ViewThatFits(in: .vertical) {
+            VStack(alignment: .leading, spacing: 12) { panelTop; aisleLinks(proxy); coveredNote }
+            VStack(alignment: .leading, spacing: 12) { panelTop; aisleLinks(proxy) }
+            VStack(alignment: .leading, spacing: 12) { panelTop }
+        }
+    }
+
+    private var panelTop: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(active.isEmpty
+                     ? (store.plan.isEmpty ? "Nothing to buy yet. Plan some meals, or add things here." : "Nothing to buy for this week's plan.")
+                     : "For this week's plan · \(active.count) item\(active.count == 1 ? "" : "s")")
+                    .font(.dm(.subheadline))
+                    .foregroundStyle(.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    shoppingTripButton
+                    Spacer(minLength: 0)
+                    if reminders.permission == .granted, !reminders.lists.isEmpty { optionsMenu }
+                }
+            }
+            addRow
+                .padding(.horizontal, 12)
+                .background(Color.surface, in: .rect(cornerRadius: StyleC.radius))
+        }
+    }
+
+    @ViewBuilder
+    private func aisleLinks(_ proxy: ScrollViewProxy) -> some View {
+        if !aisles.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                SidePanelHeading(text: "Aisles")
+                ForEach(aisles, id: \.aisle) { group in
+                    Button {
+                        Feedback.play(.tap)
+                        withAnimation { proxy.scrollTo(group.aisle.rawValue, anchor: .top) }
+                    } label: {
+                        HStack {
+                            Text(group.aisle.title).foregroundStyle(.ink)
+                            Spacer()
+                            Text("\(group.items.count)").monospacedDigit().foregroundStyle(.muted)
+                        }
+                        .font(.dm(.subheadline))
+                        .frame(minHeight: 34)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("\(group.aisle.title), \(group.items.count) to buy")
+                    .accessibilityHint("Scrolls the list to this aisle")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var coveredNote: some View {
+        if !store.shoppingCovered.isEmpty {
+            Text(coveredText)
+                .font(.dm(.footnote))
+                .foregroundStyle(.accenttext)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.accenttint, in: .rect(cornerRadius: StyleC.radius))
+        }
     }
 
     private var headerView: some View {

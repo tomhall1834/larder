@@ -521,3 +521,9 @@ Tommy: the draft only suggested meals from what was in, so there was no real sho
 ## 69. Recipes go into the week from the recipe; larder changes re-check the plan (Tommy, 21/12/2026)
 - A recipe that isn't planned (from the book, an idea, an import) has **Add to week**. It opens a sheet listing the next seven days and Breakfast, Lunch or Dinner, and says which planned meal it replaces. Adding it runs the plan-based shopping update, so what the larder lacks goes on the list. **Add missing** and **Log it** stay.
 - Editing, using up or removing a larder item (`HouseholdStore.update`, `delete`, `restore`) now re-runs `updateShoppingFromPlan`. Whatever a planned meal this week still needs goes back on the list, and the larder's undo bar says so ("… · Leeks on the shopping list for your plan"). Undo takes it off again. Items you swiped off the list stay hidden, as before.
+
+## 70. One scrolling list per screen on the unfolded Duo (Tommy, 21/12/2026)
+- Two lists scrolling side by side were awkward to use. Each screen now has one scrolling list. Beside it on Larder and Shopping there's a fixed panel (`SidePanel`) that doesn't scroll. When the window is short, the panel shows less (`ViewThatFits`) rather than scrolling.
+- Larder: one list, with the panel showing what to use soon (tap to edit, "All N" filters to Use soon). Shopping: one list, with the panel holding the count, I'm shopping, Add something, the aisles (tap to jump to one) and what's left off. Recipes: one list, with the suggestions as a row of cards across the top.
+- Week (plan and Ideas) and the Plan board keep two columns: the two sides do different jobs, and you drag ideas from one onto the other.
+- The panel sits in an overlay on the list rather than in an HStack, because the HStack broke where the search bar and the chips above the list sat.

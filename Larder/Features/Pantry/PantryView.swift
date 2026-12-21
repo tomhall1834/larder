@@ -3,7 +3,7 @@ import SwiftUI
 /// Pantry: everything in the fridge, freezer and cupboard, grouped by location,
 /// use-by soonest first. Every row has a "−1" button (long-press for an amount); tap a row to
 /// edit or remove it; Select removes several at once. Every change can be undone for 10 s (LARD-71).
-/// Unfolded (regular width) it shows two columns of groups side by side.
+/// Unfolded (regular width) it's one list, with a fixed panel beside it: what to use soon, and where things are.
 struct PantryView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -125,14 +125,65 @@ struct PantryView: View {
             emptyState
         } else if groups.isEmpty {
             ContentUnavailableView.search(text: search)
-        } else if sizeClass == .regular, groups.count > 1 {
-            let (left, right) = PantrySorting.columns(groups)
-            HStack(alignment: .top, spacing: 0) {
-                list(left)
-                list(right)
-            }
+        } else if sizeClass == .regular {
+            // One list, and a panel beside it that doesn't scroll (Tommy, 21/12).
+            // In the list's trailing inset, so the navigation bar and search still track the one list.
+            list(groups)
+                .padding(.trailing, SidePanelMetrics.width)
+                .overlay(alignment: .trailing) { SidePanel { sidePanel } }
         } else {
             list(groups)
+        }
+    }
+
+    /// Unfolded: what to use soon. It shows fewer items when the window is short, so it never needs to
+    /// scroll; the filter chips above already pick a place, and Cook? sits in the bar below.
+    private var sidePanel: some View {
+        ViewThatFits(in: .vertical) {
+            soonPanel(showing: 8)
+            soonPanel(showing: 5)
+            soonPanel(showing: 3)
+            soonPanel(showing: 1)
+        }
+    }
+
+    @ViewBuilder
+    private func soonPanel(showing limit: Int) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                SidePanelHeading(text: "Use soon")
+                Spacer(minLength: 6)
+                if soonItems.count > limit, !soonOnly {
+                    Button("All \(soonItems.count)") { filterRaw = "soon" }
+                        .font(.dm(.subheadline).weight(.semibold))
+                        .frame(minHeight: 34)
+                        .accessibilityLabel("Show all \(soonItems.count) to use soon")
+                }
+            }
+            if soonItems.isEmpty {
+                Text("Nothing needs using in the next 3 days.")
+                    .font(.dm(.subheadline))
+                    .foregroundStyle(.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(soonItems.prefix(limit)) { item in
+                        Button { editing = item } label: {
+                            HStack {
+                                Text(item.name).foregroundStyle(.ink).lineLimit(1)
+                                Spacer(minLength: 6)
+                                Text(UseByLabel.text(useBy: item.useBy, addedAt: item.addedAt, location: item.location))
+                                    .font(.dm(.caption).weight(.semibold))
+                                    .foregroundStyle(.warntext)
+                            }
+                            .font(.dm(.subheadline))
+                            .frame(minHeight: 34)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                }
+            }
         }
     }
 

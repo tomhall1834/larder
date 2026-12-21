@@ -5,7 +5,7 @@ import SwiftUI
 /// Week tab still opens it. "Suggested from your stock" leads with book recipes that use what's in.
 /// Swaps and Plan my week use the book before asking Claude. "Refresh" adds a few new ideas in one go;
 /// "Not for us" takes one out for both of you, as does a thumbs down after cooking.
-/// Unfolded, the suggestions and the browser sit side by side.
+/// Unfolded, it's one list, with the suggestions as a row of cards across the top.
 struct RecipeBookView: View {
     /// True inside the Larder tab: the band above shows the title, the bar keeps search.
     var embedded = false
@@ -67,12 +67,13 @@ struct RecipeBookView: View {
 
     @ViewBuilder
     private var content: some View {
-        if sizeClass == .regular, showsSuggestions {
-            HStack(spacing: 0) {
-                List { suggestedSection }.clearOfTabBars()
-                Rectangle().fill(Color.line).frame(width: StyleC.border)
-                List { browseSections }.clearOfTabBars()
+        if sizeClass == .regular {
+            // One list (Tommy, 21/12): the suggestions are a row of cards across the top.
+            List {
+                if showsSuggestions { suggestedRow }
+                browseSections
             }
+            .clearOfTabBars()
         } else {
             List {
                 if showsSuggestions { suggestedSection }
@@ -164,6 +165,59 @@ struct RecipeBookView: View {
             Text("Suggested from your stock")
         } footer: {
             Text("Book recipes that use at least two things you have, the soonest use-by first.")
+        }
+    }
+
+    /// Unfolded: the suggestions side by side, scrolling sideways, so the page keeps one up-and-down list.
+    private var suggestedRow: some View {
+        Section {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(suggestions) { suggestion in
+                        Button { route = RecipeRoute(recipe: suggestion.recipe, planEntry: nil) } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                titleLine(suggestion.recipe)
+                                    .lineLimit(2)
+                                Text("Uses " + suggestion.uses.prefix(4).joined(separator: ", "))
+                                    .font(.dm(.subheadline))
+                                    .foregroundStyle(.accenttext)
+                                    .lineLimit(2)
+                                Spacer(minLength: 0)
+                                Text(RecipeBookText.suggestionDetail(suggestion))
+                                    .font(.dm(.caption))
+                                    .foregroundStyle(.muted)
+                            }
+                            .padding(14)
+                            .frame(width: 240, height: 150, alignment: .topLeading)
+                            .background(Color.surface, in: .rect(cornerRadius: StyleC.radius))
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.pressable)
+                        .contextMenu { saveAction(suggestion.recipe) }
+                    }
+                    Button { showingIdeas = true } label: {
+                        Label("More ideas from Claude", systemImage: "sparkles")
+                            .font(.dm(.subheadline).weight(.semibold))
+                            .foregroundStyle(.accenttext)
+                            .padding(14)
+                            .frame(width: 160, height: 150)
+                            .background(Color.accenttint, in: .rect(cornerRadius: StyleC.radius))
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityHint("Asks Claude for meals from what's in the larder")
+                }
+                .padding(.horizontal, 20)
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            if suggestions.isEmpty {
+                Text(RecipeBookText.noSuggestions(pantryIsEmpty: store.pantry.allSatisfy(\.isStaple)))
+                    .font(.dm(.subheadline))
+                    .foregroundStyle(.muted)
+            }
+        } header: {
+            Text("Suggested from your stock")
         }
     }
 
