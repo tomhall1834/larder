@@ -547,6 +547,23 @@ struct RecipeView: View {
                 .font(.dm(.caption).weight(.semibold))
                 .foregroundStyle(.muted)
                 .padding(.top, sizeClass == .regular ? 0 : 4)
+            if let url = RecipeImport.sourceURL(recipe) {
+                // Imported (Tommy, 21/12): the method stays on the site it came from.
+                Link(destination: url) {
+                    Label("Method on \(RecipeImport.sourceName(recipe) ?? url.host() ?? "the web")", systemImage: "arrow.up.right.square")
+                        .font(.dm(.subheadline).weight(.semibold))
+                        .foregroundStyle(.accenttext)
+                        .frame(minHeight: 44)
+                }
+                .accessibilityHint("Opens the recipe page in Safari")
+            } else {
+                methodSteps
+            }
+        }
+    }
+
+    private var methodSteps: some View {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(recipe.method.enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(index + 1).")

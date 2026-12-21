@@ -20,6 +20,7 @@ struct RecipeBookView: View {
     @State private var message: String?
     @State private var route: RecipeRoute?
     @State private var showingIdeas = false
+    @State private var browsingGoodFood = false
 
     private var source: RecipeBookSource { RecipeBookSource(rawValue: sourceRaw) ?? .all }
     private var meal: MealType? { MealType(rawValue: mealRaw) }
@@ -61,6 +62,7 @@ struct RecipeBookView: View {
             .safeAreaInset(edge: .top, spacing: 0) { filterChips }
             .navigationDestination(item: $route) { RecipeView(route: $0) }
             .navigationDestination(isPresented: $showingIdeas) { IdeasView() }
+            .fullScreenCover(isPresented: $browsingGoodFood) { RecipeBrowserView() }
     }
 
     @ViewBuilder
@@ -169,6 +171,29 @@ struct RecipeBookView: View {
 
     @ViewBuilder
     private var browseSections: some View {
+        if search.isEmpty {
+            // One recipe at a time from BBC Good Food, read only when tapped (Tommy, 21/12).
+            Section {
+                Button { browsingGoodFood = true } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Add from \(RecipeImport.siteName)")
+                                .font(.dm(.body).weight(.semibold))
+                                .foregroundStyle(.ink)
+                            Text("Open a recipe there and add its ingredients")
+                                .font(.dm(.caption))
+                                .foregroundStyle(.muted)
+                        }
+                    } icon: {
+                        Image(systemName: "globe").foregroundStyle(.accenttext)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityHint("Opens BBC Good Food inside Stockfit")
+            }
+        }
         if let message {
             Section { Label(message, systemImage: "sparkles").font(.dm(.subheadline)).foregroundStyle(.ink2) }
         }

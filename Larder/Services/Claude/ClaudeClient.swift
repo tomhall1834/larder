@@ -11,7 +11,7 @@ enum ClaudeConfig {
 
     static func model(for kind: ClaudeSpend.Kind) -> String {
         switch kind {
-        case .foodLookup, .mealIdeas, .recipeAsk: lightModel
+        case .foodLookup, .mealIdeas, .recipeAsk, .recipeImport: lightModel
         case .fridgeScan, .recipeDetail, .foodPhoto, .weekPlan, .training: model
         }
     }
