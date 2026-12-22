@@ -10,7 +10,7 @@ Uploads go through the shared App Store Connect API team key (Design 18/12). The
 
 If the upload says "No orientations were specified… iPad multitasking", the app was built for iPad too: the Larder target must set `TARGETED_DEVICE_FAMILY: "1"` itself, because XcodeGen's target default (1,2) beats the project setting.
 
-1. **Bump** `CURRENT_PROJECT_VERSION` in `project.yml` above the last uploaded build (140 on 21/12), then run `xcodegen`.
+1. **Bump** `CURRENT_PROJECT_VERSION` in `project.yml` above the last uploaded build (141 on 22/12), then run `xcodegen`.
 2. **Archive:** `xcodebuild -scheme Larder -configuration Release -destination 'generic/platform=iOS' -archivePath build/Archive/Larder.xcarchive -allowProvisioningUpdates DEVELOPMENT_TEAM=U4N588NNG4 CODE_SIGN_STYLE=Automatic archive`. `LARDER_CLOUDKIT: "YES"` comes from `project.yml`.
 3. **Upload:** `~/.appstoreconnect/upload-testflight.sh build/Archive/Larder.xcarchive`.
 4. Export compliance: there's no question, because `ITSAppUsesNonExemptEncryption` is NO (HTTPS only).
