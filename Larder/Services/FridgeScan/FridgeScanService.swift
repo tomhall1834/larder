@@ -41,7 +41,7 @@ struct ClaudeFridgeScanService: FridgeScanService {
     }
 
     func scan(frames: [Data], location: StorageLocation) async throws(FridgeScanError) -> ScanParseResult {
-        try await read(frames, text: "These \(frames.count) photos are frames, in order, from one video panning across my \(place(location)). The same item often shows in several frames: list each item once, but list every different item, even one that shows in only one frame. \(ask)")
+        try await read(frames, text: "These \(frames.count) photos are frames, in order, from one video panning across my \(place(location)). The same item often shows in several frames: list each item once, but list every different item, even one that shows in only one frame. \(ask)", effort: "high")
     }
 
     private func place(_ location: StorageLocation) -> String {
@@ -53,13 +53,15 @@ struct ClaudeFridgeScanService: FridgeScanService {
              : "List the food you can see."
     }
 
-    private func read(_ images: [Data], text: String) async throws(FridgeScanError) -> ScanParseResult {
+    /// Video frames use high effort (Tommy, 22/12): matching items across many frames is the hard part.
+    private func read(_ images: [Data], text: String, effort: String = "medium") async throws(FridgeScanError) -> ScanParseResult {
         guard let prompt = Prompts.text("fridge-scan"), let schema = Prompts.data("fridge-scan.schema", ext: "json") else {
             throw .claude(.badResponse)
         }
         let reply: String
         do {
-            reply = try await client.jsonReply(.fridgeScan, system: prompt, imagesJPEG: images, text: text, schemaJSON: schema)
+            reply = try await client.jsonReply(.fridgeScan, system: prompt, imagesJPEG: images, text: text, schemaJSON: schema,
+                                             effort: effort)
         } catch {
             throw .claude(error)
         }

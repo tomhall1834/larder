@@ -130,8 +130,8 @@ import Testing
         #expect(model.stapleNames == ["Paprika", "Bay leaves"])
     }
 
-    @Test func longerVideosGiveMoreFramesUpToSixteen() {
-        #expect(VideoFrames.times(seconds: 12, count: VideoFrames.maxFrames).count == 8)
-        #expect(VideoFrames.times(seconds: 45, count: VideoFrames.maxFrames).count == 16)
+    @Test func longerVideosGiveMoreFramesUpToThirty() {
+        #expect(VideoFrames.times(seconds: 12, count: VideoFrames.maxFrames).count == 12)
+        #expect(VideoFrames.times(seconds: 45, count: VideoFrames.maxFrames).count == 30)
     }
 }

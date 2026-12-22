@@ -198,7 +198,8 @@ struct ClaudeClient: Sendable {
         if options.stream { body["stream"] = true }
         if options.thinkingOff { body["thinking"] = Self.thinkingOff(for: options.model) }
 
-        var request = URLRequest(url: ClaudeConfig.endpoint, timeoutInterval: 120)
+        // Many images (a video's frames) take longer to upload and read.
+        var request = URLRequest(url: ClaudeConfig.endpoint, timeoutInterval: options.images.count > 4 ? 240 : 120)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.setValue(key, forHTTPHeaderField: "x-api-key")
